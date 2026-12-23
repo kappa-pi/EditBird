@@ -1,0 +1,195 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { JSDOM } from "jsdom";
+import "../../src/engine/css-text.js";
+import "../../src/engine/output-rules.js";
+import { RULE_SAMPLES } from "./samples.js";
+
+const { CS } = globalThis;
+const { window } = new JSDOM("");
+const lint = (html, options) => CS.out.lintHtml(html, { window, ...options });
+
+const table = (cellAttr, tableAttr = "cellspacing=\"0\" cellpadding=\"0\" "
+  + "style=\"border-collapse: collapse\"") =>
+  `<table ${tableAttr}><tbody><tr><td ${cellAttr}></td></tr></tbody></table>`;
+const SIZED = "width=\"10\" style=\"width: 10px";
+
+// rule id: [severity, HTML that breaks it, HTML that keeps it]
+const CASES = {
+  "inline-only": ["error", "<style>p { color: red }</style><p>x</p>",
+    "<p style=\"color: #ff0000\">x</p>"],
+  "class-format": ["error", "<p class=\"MsoNormal\">x</p>", "<pre class=\"moz-quote-pre\">x</pre>"],
+  "pt-sizes": ["error", "<span style=\"font-size: 14px\">x</span>",
+    "<span style=\"font-size: 10.5pt\">x</span>"],
+  "pt-spacing": ["error", "<p style=\"margin: 1em 0\">x</p>",
+    "<p style=\"margin: 6pt 0\">x</p>"],
+  "pt-borders": ["error", table(`${SIZED}; border: 1px solid #000000"`),
+    table(`${SIZED}; border: 1pt solid #000000"`)],
+  "px-sizes": ["error", table("width=\"10\" style=\"width: 7pt\""), table(`${SIZED}"`)],
+  "margin-blocks": ["error", "<span style=\"margin: 6pt 0pt\">x</span>",
+    "<p style=\"margin: 6pt 0pt\">x</p>"],
+  "margin-negative": ["error", "<p style=\"margin: 0pt 0pt 0pt -6pt\">x</p>",
+    "<p style=\"margin: 0pt; text-indent: -18pt\">x</p>"],
+  "margin-both": ["error", "<p style=\"margin-top: 6pt\">x</p>",
+    "<p style=\"margin-top: 6pt; margin-bottom: 0pt\">x</p>"],
+  "box-on-cell": ["error", "<p style=\"padding: 6pt\">x</p>",
+    table(`${SIZED}; padding: 6pt; border-left: 3pt solid #000000"`)],
+  "boxes-as-tables": ["error", "<div style=\"border: 1pt solid #000000\">x</div>",
+    table(`${SIZED}; border: 1pt solid #000000"`)],
+  "table-attrs": ["error", table(`${SIZED}"`, "cellpadding=\"0\""), table(`${SIZED}"`)],
+  "cell-width": ["error", table("width=\"10\""), table(`${SIZED}"`)],
+  "cell-font": ["warn", "<table><tbody><tr><td>x</td></tr></tbody></table>",
+    "<table><tbody><tr><td style=\"font-family: serif; font-size: 11pt\">x</td></tr></tbody></table>"],
+  "cell-bgcolor": ["error", table(`${SIZED}; background-color: #ff0000"`),
+    table(`bgcolor="#ff0000" ${SIZED}; background-color: #ff0000"`)],
+  "img-size": ["error", "<img src=\"cid:a@example.com\" style=\"width: 10px\">",
+    "<img src=\"cid:a@example.com\" width=\"10\" height=\"10\">"],
+  "img-wrap": ["error", "<img width=\"1\" height=\"1\" style=\"float: left\">",
+    "<img width=\"1\" height=\"1\" align=\"left\" hspace=\"8\" style=\"float: left\">"],
+  "list-start": ["error", "<ol start=\"3\"><li>x</li></ol>",
+    "<ol start=\"3\"><li value=\"3\">x</li></ol>"],
+  "line-height-exact": ["error", "<p style=\"line-height: 12pt\">x</p>",
+    "<p style=\"line-height: 12pt; mso-line-height-rule: exactly\">x</p>"],
+  "word-ignored": ["warn", "<img width=\"1\" height=\"1\" style=\"box-shadow: 1px 1px #000000\">",
+    "<img width=\"1\" height=\"1\">"],
+  "border-max": ["error", table(`${SIZED}; border: 7pt solid #000000"`),
+    table(`${SIZED}; border: 6pt solid #000000"`)],
+  "font-stack": ["error", "<span style=\"font-family: Times New Roman\">x</span>",
+    "<span style=\"font-family: 'Times New Roman', serif\">x</span>"],
+  "color-hex": ["error", "<span style=\"color: rgb(255, 0, 0)\">x</span>",
+    "<span style=\"color: #FF0000; background-color: transparent\">x</span>"],
+  "html-size": ["warn", `<p>${"x".repeat(93000)}</p>`,
+    `<img width="1" height="1" src="data:image/png;base64,${"A".repeat(200000)}">`],
+  "address-local": ["error", "<img width=\"1\" height=\"1\" src=\"blob:abc\">",
+    "<img width=\"1\" height=\"1\" src=\"cid:a@example.com\">"],
+  "data-cs": ["error", "<p data-cs-work=\"1\">x</p>",
+    "<p data-cs-style=\"quote\" data-cs-num=\"1\">x</p>"],
+  "mso-only": ["error", "<p style=\"mso-pagination: none\">x</p>",
+    "<p style=\"mso-line-height-rule: exactly\">x</p>"],
+  "ui-markup": ["error", "<p onclick=\"x()\">x</p>", "<p title=\"onclick\">x</p>"],
+};
+
+test("every rule id has a case here", () => {
+  assert.deepEqual(Object.keys(CASES).sort(), CS.out.rules().sort());
+});
+
+for (const [rule, [severity, bad, good]] of Object.entries(CASES)) {
+  test(`${rule} reports the failing sample`, () => {
+    const found = lint(bad).filter((f) => f.rule === rule);
+    assert.ok(found.length > 0, `no ${rule} finding`);
+    assert.equal(found[0].severity, severity);
+    assert.ok(found[0].where && found[0].message);
+  });
+  test(`${rule} accepts the passing sample`, () => {
+    assert.deepEqual(lint(good).filter((f) => f.rule === rule), []);
+  });
+}
+
+for (const [name, html] of Object.entries(RULE_SAMPLES)) {
+  test(`sample has no errors: ${name}`, () => {
+    const expected = name === "framed picture" ? ["word-ignored", "word-ignored"] : [];
+    assert.deepEqual(lint(html).map((f) => f.rule), expected);
+  });
+}
+
+test("a margin beside a floated picture is accepted", () => {
+  const html = "<img width=\"1\" height=\"1\" align=\"left\" hspace=\"8\" "
+    + "style=\"float: left; margin: 0pt 6pt\">";
+  assert.deepEqual(lint(html), []);
+  assert.deepEqual(lint(html.replace("margin: 0pt 6pt", "margin-right: 6pt")), []);
+});
+
+test("margin on a list or a division is a warning, not an error", () => {
+  const found = lint("<ul style=\"margin: 0pt\"><li>x</li></ul>");
+  assert.deepEqual(found.map((f) => [f.rule, f.severity]), [["margin-blocks", "warn"]]);
+});
+
+test("where names the element", () => {
+  const found = lint("<p>a</p><p><span style=\"font-size: 1em\">b</span></p>");
+  assert.equal(found[0].where, "body>p[2]>span[1]");
+});
+
+test("every rule id is documented", async () => {
+  const doc = await readFile(new URL("../../docs/output-rules.md", import.meta.url), "utf8");
+  for (const rule of CS.out.rules()) assert.ok(doc.includes(`\`${rule}\``), rule);
+});
+
+test("fontStack builds a chain that ends in a generic family", () => {
+  assert.equal(CS.out.fontStack("aptos"), "Aptos, Calibri, Arial, Helvetica, sans-serif");
+  assert.equal(CS.out.fontStack("Times New Roman"), "'Times New Roman', Times, serif");
+  assert.equal(CS.out.fontStack("Consolas"), "Consolas, 'Courier New', monospace");
+});
+
+test("fontStack covers every listed font", () => {
+  for (const name of ["Aptos", "Calibri", "Cambria", "Arial", "Helvetica", "Verdana", "Tahoma",
+    "Trebuchet MS", "Georgia", "Times New Roman", "Garamond", "Courier New", "Consolas",
+    "Segoe UI"]) {
+    const stack = CS.out.fontStack(name);
+    assert.match(stack, /, (serif|sans-serif|monospace)$/, name);
+    assert.deepEqual(lint(`<span style="font-family: ${stack}">x</span>`), [], name);
+  }
+});
+
+test("fontStack gives an unknown name a generic family and quotes spaces", () => {
+  assert.equal(CS.out.fontStack("Foo"), "Foo, sans-serif");
+  assert.equal(CS.out.fontStack("Foo Bar"), "'Foo Bar', sans-serif");
+  assert.equal(CS.out.fontStack("x\"; color: red"), "'x color red', sans-serif");
+  assert.equal(CS.out.fontStack(""), "sans-serif");
+});
+
+const rules = (html, options) => lint(html, options).map((f) => f.rule);
+
+test("a local address in srcset is found", () => {
+  const img = (srcset) => `<img src="cid:a@example.com" width="1" height="1" srcset="${srcset}">`;
+  assert.deepEqual(rules(img("file:///tmp/x.png 1x")), ["address-local"]);
+  assert.deepEqual(rules(img("https://example.com/a.png 1x,\n BLOB:abc 2x")), ["address-local"]);
+  assert.deepEqual(rules(img("https://example.com/a.png?u=file:x 1x, cid:b@example.com 2x")), []);
+});
+
+test("a list that starts at 1 is not a restarted list", () => {
+  assert.deepEqual(rules("<ol start=\"1\"><li>a</li></ol>"), []);
+});
+
+test("a line drawn with one border on hr is accepted", () => {
+  assert.deepEqual(rules("<hr style=\"border: none; border-top: 1pt solid #808080\">"), []);
+  assert.deepEqual(rules("<p style=\"border-top: 1pt solid #808080\">x</p>"), ["box-on-cell"]);
+});
+
+test("a padding of zero is accepted outside cells", () => {
+  assert.deepEqual(rules("<p style=\"padding: 0pt; margin: 0pt\">x</p>"), []);
+  assert.deepEqual(rules("<div style=\"padding: 0pt 3pt\">x</div>"), ["box-on-cell"]);
+});
+
+test("a picture with align needs hspace or vspace", () => {
+  const img = (more) => `<img width="1" height="1" align="left" ${more} style="float: left">`;
+  assert.deepEqual(rules(img("")), ["img-wrap"]);
+  assert.deepEqual(rules(img("hspace=\"0\"")), []);
+  assert.deepEqual(rules(img("vspace=\"4\"")), []);
+  assert.deepEqual(rules("<img width=\"1\" height=\"1\" align=\"middle\">"), []);
+});
+
+for (const [name, open, close] of [
+  ["a quote", "<blockquote type=\"cite\">", "</blockquote>"],
+  ["the line above a quote", "<div class=\"moz-cite-prefix\">", "</div>"],
+  ["a forwarded message", "<div class=\"moz-forward-container\">", "</div>"],
+  ["a signature", "<div class=\"moz-signature\">", "</div>"],
+]) {
+  test(`skipFenced leaves out ${name}`, () => {
+    const bad = "<span style=\"font-size: 9px\">x</span>";
+    const html = `${open}<div>${bad}</div>${close}`;
+    assert.deepEqual(rules(html), []);
+    assert.deepEqual(rules(html, { skipFenced: false }), ["pt-sizes"]);
+    assert.deepEqual(rules(html + bad), ["pt-sizes"]);
+  });
+}
+
+test("a class formatted by a quoted style sheet is still an error on own text", () => {
+  const html = "<p class=\"note\">x</p><blockquote type=\"cite\"><style>.note { color: red }</style>"
+    + "<p class=\"note\">y</p></blockquote>";
+  assert.deepEqual(lint(html).map((f) => [f.rule, f.severity]), [["class-format", "error"]]);
+});

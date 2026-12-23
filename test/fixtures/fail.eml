@@ -1,0 +1,28 @@
+From: Alex Example <alex@example.com>
+To: Sam Example <sam@example.org>
+Subject: Invented sample message with faults
+Date: Sat, 01 Jan 2000 00:00:00 +0000
+Message-ID: <sample-fail@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="part-boundary"
+
+--part-boundary
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+<html><body>
+<p style="font-size: 14px">Wrong unit.</p>
+<img src="cid:missing@example.com" width="1" height="1">
+<img src="data:image/png;base64,iVBORw0KGgo=" width="1" height="1">
+</body></html>
+
+--part-boundary
+Content-Type: image/png; name="dot.png"
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="dot.png"
+Content-ID: <unused@example.com>
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpH
+XwAAAABJRU5ErkJggg==
+
+--part-boundary--

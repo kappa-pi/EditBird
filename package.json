@@ -1,0 +1,31 @@
+{
+  "name": "compose-studio",
+  "version": "0.1.0",
+  "description": "Compose add-on for Thunderbird and Betterbird with richer formatting",
+  "private": true,
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24.15"
+  },
+  "composeStudio": {
+    "updateUrl": "https://example.invalid/compose-studio/updates.json"
+  },
+  "scripts": {
+    "test": "node --test \"test/unit/*.test.js\"",
+    "lint": "eslint .",
+    "build": "node tools/build.mjs",
+    "lint:output": "node tools/lint-output.mjs test/fixtures/pass.eml test/fixtures/reply.eml",
+    "check:vendor": "node tools/check-vendor.mjs",
+    "check:scrub": "node tools/scrub-check.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "dompurify": "^3.5.2",
+    "eslint": "^10.17.0",
+    "fflate": "^0.8.4",
+    "globals": "^17.15.1",
+    "jsdom": "^31.3.0",
+    "postal-mime": "^4.3.0"
+  }
+}

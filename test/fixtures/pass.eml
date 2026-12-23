@@ -1,0 +1,41 @@
+From: Alex Example <alex@example.com>
+To: Sam Example <sam@example.org>
+Subject: Invented sample message
+Date: Sat, 01 Jan 2000 00:00:00 +0000
+Message-ID: <sample-pass@example.com>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="part-boundary"
+
+--part-boundary
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<!DOCTYPE html>
+<html>
+<head><meta http-equiv=3D"content-type" content=3D"text/html; charset=3DUTF-=
+8"></head>
+<body>
+<p style=3D"margin-top: 0pt; margin-bottom: 6pt; font-family: Aptos, Calibri=
+, Arial, sans-serif; font-size: 11pt; color: #1f3864">Caf=C3=A9 quote for th=
+e garden shed.</p>
+<table width=3D"200" cellspacing=3D"0" cellpadding=3D"4" style=3D"width: 200=
+px; border-collapse: collapse"><tbody><tr>
+<td width=3D"200" bgcolor=3D"#d9e2f3" style=3D"width: 200px; background-colo=
+r: #d9e2f3; border: 1pt solid #000000; font-family: Arial, sans-serif; font-=
+size: 11pt">Timber</td>
+</tr></tbody></table>
+<p style=3D"margin-top: 0pt; margin-bottom: 0pt"><img src=3D"cid:picture1@ex=
+ample.com" width=3D"1" height=3D"1" alt=3D"Dot"></p>
+</body>
+</html>
+
+--part-boundary
+Content-Type: image/png; name="dot.png"
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="dot.png"
+Content-ID: <picture1@example.com>
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpH
+XwAAAABJRU5ErkJggg==
+
+--part-boundary--

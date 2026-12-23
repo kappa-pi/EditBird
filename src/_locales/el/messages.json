@@ -1,0 +1,22 @@
+{
+  "extensionName": {
+    "message": "Compose Studio",
+    "description": "Name of the add-on"
+  },
+  "extensionDescription": {
+    "message": "Πλουσιότερη μορφοποίηση στο παράθυρο σύνταξης: κείμενο, παράγραφοι, πίνακες, εικόνες και επικόλληση.",
+    "description": "Description shown in the add-on manager"
+  },
+  "composeActionTitle": {
+    "message": "Μορφοποίηση",
+    "description": "Button on the format toolbar of the compose window"
+  },
+  "optionsTitle": {
+    "message": "Επιλογές του Compose Studio",
+    "description": "Heading of the options page"
+  },
+  "inDevelopment": {
+    "message": "Το πρόσθετο βρίσκεται υπό ανάπτυξη. Δεν υπάρχουν ακόμη ρυθμίσεις.",
+    "description": "Text of pages that are not built yet"
+  }
+}

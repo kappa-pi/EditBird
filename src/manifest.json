@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extensionName__",
+  "description": "__MSG_extensionDescription__",
+  "version": "0.1.0",
+  "default_locale": "en",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "compose-studio@example.invalid",
+      "strict_min_version": "153.0"
+    }
+  },
+  "icons": {
+    "16": "icons/icon.svg",
+    "32": "icons/icon.svg",
+    "64": "icons/icon.svg"
+  },
+  "compose_action": {
+    "default_title": "__MSG_composeActionTitle__",
+    "default_icon": "icons/icon.svg",
+    "default_popup": "ui/panel/panel.html",
+    "default_area": "formattoolbar"
+  },
+  "compose_scripts": [
+    {
+      "js": [
+        "vendor/purify.min.js",
+        "engine/css-text.js",
+        "engine/sanitize.js",
+        "engine/output-rules.js",
+        "compose/main.js"
+      ]
+    }
+  ],
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "options_ui": {
+    "page": "ui/options/options.html"
+  },
+  "commands": {},
+  "permissions": ["compose", "menus", "storage", "scripting"],
+  "optional_permissions": ["clipboardRead"]
+}

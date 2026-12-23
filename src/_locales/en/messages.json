@@ -1,0 +1,22 @@
+{
+  "extensionName": {
+    "message": "Compose Studio",
+    "description": "Name of the add-on"
+  },
+  "extensionDescription": {
+    "message": "Richer formatting in the compose window: text, paragraphs, tables, pictures and paste.",
+    "description": "Description shown in the add-on manager"
+  },
+  "composeActionTitle": {
+    "message": "Format",
+    "description": "Button on the format toolbar of the compose window"
+  },
+  "optionsTitle": {
+    "message": "Compose Studio options",
+    "description": "Heading of the options page"
+  },
+  "inDevelopment": {
+    "message": "This add-on is in development. There is nothing to set yet.",
+    "description": "Text of pages that are not built yet"
+  }
+}

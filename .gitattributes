@@ -1,0 +1,18 @@
+# LF in every checkout, whatever core.autocrlf says: the hashes in VENDOR.md and of the
+# packages are taken over the bytes.
+* text=auto eol=lf
+
+# Pictures and packages
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.bmp binary
+*.ico binary
+*.xpi binary
+*.zip binary
+
+# Kept byte for byte: release files, and clipboard samples whose header counts bytes
+src/vendor/** -text
+test/clips/** -text

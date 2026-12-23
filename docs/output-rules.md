@@ -1,0 +1,71 @@
+# Output rules
+
+Formatting is applied when content is inserted, not at send. The reference recipient is classic
+Outlook, which shows mail with the engine of Word and understands the least. `CS.out.lintHtml`
+checks the rules below; each finding carries the rule id. An **error** means a recipient may see
+something else than the writer; a **warning** means a detail may be lost.
+
+The reasons come from Microsoft's published list of supported HTML and CSS and from caniemail
+data. They have not all been confirmed by eye in current mail programs.
+
+| Rule id | Severity | Rule | Reason |
+|---|---|---|---|
+| `inline-only` | error | no `<style>` element or style sheet link | Gmail and replies drop `<style>` |
+| `class-format` | error / warning | no class that carries formatting (Office classes, classes used by a style sheet); other classes warn; `moz-` classes are Thunderbird's own | formatting by class is lost with the style sheet |
+| `pt-sizes` | error | font sizes in pt; no `<font size>` | matches Office; no rem, no percent fonts |
+| `pt-spacing` | error | margin, padding and indent in pt; line height as a multiple or in pt | same |
+| `pt-borders` | error | border widths in pt | same |
+| `px-sizes` | error | width and height of tables, cells and pictures in px (or percent) | matches Office |
+| `margin-blocks` | error on inline elements, warning on other blocks | margin only on `p`, `h1` to `h6`, `li`, `table` (a floated picture is exempt, see below) | Word ignores margin on `span`; client defaults differ |
+| `margin-negative` | error | no negative margin | not reliable in Word |
+| `margin-both` | error | a margin always gives top and bottom | client defaults differ |
+| `box-on-cell` | error | padding, width, height and one-side borders only on `table`, `td`, `th` (width and height also on pictures and columns, one-side borders also on `hr`; a padding of zero is fine anywhere) | outside Word's subset for `p`, `div`, `span` |
+| `boxes-as-tables` | error | a box (quote bar, note) is a one-cell table, not a border on a block | borders on `p` and `div` are unreliable in Word |
+| `table-attrs` | error | `cellspacing="0"`, `cellpadding`, `border-collapse: collapse` | attributes are the safe path |
+| `cell-width` | error | every cell has its width as attribute and as CSS | same |
+| `cell-font` | warning | a cell with text repeats font and size | cells may not inherit |
+| `cell-bgcolor` | error | `bgcolor` and `background-color` both, and equal | same |
+| `img-size` | error | pictures have `width` and `height` attributes | Word ignores CSS width on `img` |
+| `img-wrap` | error | a floated picture also has `align`, and a picture with `align` left or right has `hspace` or `vspace` | Word ignores `float` |
+| `list-start` | error | a list that starts at another number than 1 has `start` on `ol` and `value` on its first `li` | `start` is not in Microsoft's list |
+| `line-height-exact` | error | line height in pt comes with `mso-line-height-rule: exactly` | Word reads line height badly without it |
+| `word-ignored` | warning | `box-shadow`, `border-radius`, `background-image`, flex, grid, counters, `max-width` carry no meaning | ignored by Word; Gmail drops `box-shadow` |
+| `border-max` | error | borders up to 6 pt (8 px) | Outlook's limit |
+| `font-stack` | error | font stacks end in a generic family; names with spaces are quoted | the recipient may lack the font |
+| `color-hex` | error | colours as `#rrggbb` (`transparent` and `inherit` are allowed) | uniform parsing |
+| `html-size` | warning | HTML above 90 kB, pictures not counted | Gmail cuts long messages at about 102 kB |
+| `address-local` | error | no `file:` or `blob:` address, also not in `srcset` | the recipient cannot open it, and it can show a local user name |
+| `data-cs` | error | no `data-cs-*` attribute other than `data-cs-style` and `data-cs-num` | working state must not be sent |
+| `mso-only` | error | no `mso-*` property other than `mso-line-height-rule` | Office leftovers |
+| `ui-markup` | error | no script, form control, frame, event handler, `contenteditable` or add-on address | user interface markup must not be sent |
+
+## Margin on a floated picture
+
+An `img` with `float: left` or `float: right` may have a `margin`, on any side alone:
+`margin-blocks` and `margin-both` do not apply to it. Mail programs that follow `float` take the
+distance to the text from this margin. Word ignores both and uses `align` with `hspace` and
+`vspace`, which `img-wrap` asks for. A negative margin is an error here too.
+
+## Quote and signature
+
+`lintHtml` leaves out `blockquote[type=cite]`, `.moz-cite-prefix`, `.moz-forward-container` and
+`.moz-signature` with everything inside them: the writer did not produce these parts with this
+add-on. `skipFenced: false` (`--whole` in `tools/lint-output.mjs`) checks the whole document. The
+size of the message is always taken over all of it, and a class that a quoted style sheet formats
+is still an error on the writer's own text.
+
+## Not checked on HTML alone
+
+- Large pictures should be resampled to the size shown. This needs the picture data.
+
+## Stored messages
+
+`tools/lint-output.mjs` reads the `text/html` part of a message, runs the rules above and adds
+the checks below, which always cover the whole message:
+
+| Id | Rule |
+|---|---|
+| `no-html` | the message has a `text/html` part |
+| `cid-missing` | every `cid:` address has a part with that Content-ID |
+| `data-picture` | no `data:` picture is left in the HTML |
+| `part-unused` | every picture part is used by the HTML (files attached on purpose are exempt) |
