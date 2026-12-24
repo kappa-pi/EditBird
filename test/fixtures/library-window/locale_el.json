@@ -1,0 +1,413 @@
+{
+  "libraryWinTitle": {
+    "message": "Γρήγορα τμήματα"
+  },
+  "libraryWinSearch": {
+    "message": "Αναζήτηση"
+  },
+  "libraryWinSort": {
+    "message": "Ταξινόμηση κατά"
+  },
+  "libraryWinSortName": {
+    "message": "Όνομα"
+  },
+  "libraryWinSortUsed": {
+    "message": "Τελευταία χρήση"
+  },
+  "libraryWinLibraryActions": {
+    "message": "Βιβλιοθήκη"
+  },
+  "libraryWinSaveSelection": {
+    "message": "Αποθήκευση επιλογής ως γρήγορου τμήματος…"
+  },
+  "libraryWinImport": {
+    "message": "Εισαγωγή από αρχείο…"
+  },
+  "libraryWinExport": {
+    "message": "Εξαγωγή σε αρχείο…"
+  },
+  "libraryWinImportFile": {
+    "message": "Αρχείο προς εισαγωγή"
+  },
+  "libraryWinUndoDelete": {
+    "message": "Αναίρεση διαγραφής"
+  },
+  "libraryWinUndoReplace": {
+    "message": "Αναίρεση αντικατάστασης"
+  },
+  "libraryWinWorking": {
+    "message": "Γίνεται επεξεργασία…"
+  },
+  "libraryWinCategories": {
+    "message": "Κατηγορίες"
+  },
+  "libraryWinBlocks": {
+    "message": "Γρήγορα τμήματα"
+  },
+  "libraryWinBlockActions": {
+    "message": "Επιλεγμένο γρήγορο τμήμα"
+  },
+  "libraryWinInsert": {
+    "message": "Εισαγωγή"
+  },
+  "libraryWinInsertClose": {
+    "message": "Εισαγωγή και κλείσιμο"
+  },
+  "libraryWinEdit": {
+    "message": "Ιδιότητες…"
+  },
+  "libraryWinReplaceContent": {
+    "message": "Αντικατάσταση με την επιλογή"
+  },
+  "libraryWinDuplicate": {
+    "message": "Δημιουργία διπλότυπου"
+  },
+  "libraryWinDelete": {
+    "message": "Διαγραφή"
+  },
+  "libraryWinPreview": {
+    "message": "Προεπισκόπηση"
+  },
+  "libraryWinName": {
+    "message": "Όνομα"
+  },
+  "libraryWinShortName": {
+    "message": "Σύντομο όνομα"
+  },
+  "libraryWinShortHint": {
+    "message": "Μία λέξη. Όταν πληκτρολογείται σε μήνυμα, αντικαθίσταται από το τμήμα."
+  },
+  "libraryWinCategory": {
+    "message": "Κατηγορία"
+  },
+  "libraryWinKey": {
+    "message": "Πλήκτρο συντόμευσης"
+  },
+  "libraryWinKeyHint": {
+    "message": "Για παράδειγμα Ctrl+Shift+1 ή Alt+Shift+G. Μπορεί να μείνει κενό."
+  },
+  "libraryWinDialogActions": {
+    "message": "Ενέργειες"
+  },
+  "libraryWinSave": {
+    "message": "Αποθήκευση"
+  },
+  "libraryWinCancel": {
+    "message": "Άκυρο"
+  },
+  "libraryWinImportTitle": {
+    "message": "Εισαγωγή γρήγορων τμημάτων"
+  },
+  "libraryWinForAll": {
+    "message": "Για όσα υπάρχουν ήδη"
+  },
+  "libraryWinChooseEach": {
+    "message": "Επιλογή για το καθένα"
+  },
+  "libraryWinReplace": {
+    "message": "Αντικατάσταση"
+  },
+  "libraryWinKeepBoth": {
+    "message": "Διατήρηση και των δύο"
+  },
+  "libraryWinSkip": {
+    "message": "Παράλειψη"
+  },
+  "libraryWinImportApply": {
+    "message": "Εισαγωγή"
+  },
+  "libraryWinExportTitle": {
+    "message": "Εξαγωγή γρήγορων τμημάτων"
+  },
+  "libraryWinExportAll": {
+    "message": "Όλα"
+  },
+  "libraryWinExportSave": {
+    "message": "Αποθήκευση αρχείου"
+  },
+  "libraryWinAllBlocks": {
+    "message": "Όλα"
+  },
+  "libraryWinNoCategory": {
+    "message": "Χωρίς κατηγορία"
+  },
+  "libraryWinNoMatch": {
+    "message": "Δεν βρέθηκε τίποτα."
+  },
+  "libraryWinEmptyLibrary": {
+    "message": "Δεν υπάρχουν ακόμη γρήγορα τμήματα. Για να δημιουργήσετε ένα, επιλέξτε κείμενο ή εικόνες στο μήνυμά σας και πατήστε «Αποθήκευση επιλογής ως γρήγορου τμήματος»."
+  },
+  "libraryWinPicture": {
+    "message": "Εικόνα"
+  },
+  "libraryWinFields": {
+    "message": "Πεδία: $1"
+  },
+  "libraryWinLoads": {
+    "message": "Φορτώνονται από το διαδίκτυο κατά την ανάγνωση του μηνύματος:"
+  },
+  "libraryWinNoMessage": {
+    "message": "Δεν συντάσσεται κανένα μήνυμα."
+  },
+  "libraryWinNoSubject": {
+    "message": "(χωρίς θέμα)"
+  },
+  "libraryWinNewTitle": {
+    "message": "Νέο γρήγορο τμήμα"
+  },
+  "libraryWinPropertiesTitle": {
+    "message": "Ιδιότητες γρήγορου τμήματος"
+  },
+  "libraryWinSaved": {
+    "message": "Το «$1» αποθηκεύτηκε."
+  },
+  "libraryWinAskDiscard": {
+    "message": "Να απορριφθούν οι αλλαγές;"
+  },
+  "libraryWinDiscard": {
+    "message": "Απόρριψη"
+  },
+  "libraryWinKeepEditing": {
+    "message": "Συνέχιση επεξεργασίας"
+  },
+  "libraryWinAskReplace": {
+    "message": "Να αντικατασταθεί το περιεχόμενο του «$1» με την επιλογή;"
+  },
+  "libraryWinCopyName": {
+    "message": "$1 (αντίγραφο)"
+  },
+  "libraryWinAskDelete": {
+    "message": "Να διαγραφεί το «$1»;"
+  },
+  "libraryWinDeleted": {
+    "message": "Το «$1» διαγράφηκε."
+  },
+  "libraryWinRestored": {
+    "message": "Το «$1» επαναφέρθηκε."
+  },
+  "libraryWinRestoredWithout": {
+    "message": "Το σύντομο όνομα ή το πλήκτρο συντόμευσής του χρησιμοποιείται πλέον αλλού και παραλείφθηκε."
+  },
+  "libraryWinInserted": {
+    "message": "Το «$1» εισήχθη στο μήνυμα."
+  },
+  "libraryWinAskUnknown": {
+    "message": "Αυτά τα πεδία δεν μπορούν να συμπληρωθούν και μένουν όπως είναι γραμμένα: $1"
+  },
+  "libraryWinInsertAnyway": {
+    "message": "Εισαγωγή παρ’ όλα αυτά"
+  },
+  "libraryWinBack": {
+    "message": "Πίσω"
+  },
+  "libraryWinAskChanged": {
+    "message": "Το μήνυμα άλλαξε μετά τη συμπλήρωση των πεδίων."
+  },
+  "libraryWinInsertNew": {
+    "message": "Εισαγωγή με τις νέες τιμές"
+  },
+  "libraryWinReadAgain": {
+    "message": "Ανάγνωση ξανά"
+  },
+  "libraryWinReadDone": {
+    "message": "Το μήνυμα διαβάστηκε ξανά. Δεν έγινε εισαγωγή."
+  },
+  "libraryWinFieldsTitle": {
+    "message": "Πεδία του «$1»"
+  },
+  "libraryWinFieldDate": {
+    "message": "Ημερομηνία"
+  },
+  "libraryWinFieldTime": {
+    "message": "Ώρα"
+  },
+  "libraryWinFieldToFirst": {
+    "message": "Όνομα παραλήπτη"
+  },
+  "libraryWinFieldToFull": {
+    "message": "Ονοματεπώνυμο παραλήπτη"
+  },
+  "libraryWinFieldToAddress": {
+    "message": "Διεύθυνση παραλήπτη"
+  },
+  "libraryWinFieldToAll": {
+    "message": "Όλοι οι παραλήπτες"
+  },
+  "libraryWinFieldSender": {
+    "message": "Όνομα αποστολέα"
+  },
+  "libraryWinFieldSubject": {
+    "message": "Θέμα"
+  },
+  "libraryWinAskEmpty": {
+    "message": "Αυτά τα πεδία είναι κενά: $1"
+  },
+  "libraryWinInsertEmpty": {
+    "message": "Εισαγωγή χωρίς αυτά"
+  },
+  "libraryWinImportSummary": {
+    "message": "Νέα: $1. Υπάρχουν ήδη: $2. Δεν μπορούν να εισαχθούν: $3."
+  },
+  "libraryWinImportOmitted": {
+    "message": "Άλλες $1 καταχωρίσεις του αρχείου δεν εμφανίζονται και δεν εισάγονται."
+  },
+  "libraryWinImportAdd": {
+    "message": "θα προστεθεί"
+  },
+  "libraryWinImportRefused": {
+    "message": "παραλείπεται. $1"
+  },
+  "libraryWinImportSameShort": {
+    "message": "έχει το ίδιο σύντομο όνομα με το «$1»"
+  },
+  "libraryWinImportSameBlock": {
+    "message": "είναι νεότερη έκδοση του «$1»"
+  },
+  "libraryWinImportOlderBlock": {
+    "message": "δεν είναι νεότερο από το «$1»"
+  },
+  "libraryWinImportNoName": {
+    "message": "(χωρίς όνομα)"
+  },
+  "libraryWinImportNameMissing": {
+    "message": "Δεν έχει όνομα."
+  },
+  "libraryWinNoteShort": {
+    "message": "Χωρίς το σύντομο όνομα, που χρησιμοποιείται αλλού."
+  },
+  "libraryWinNoteKey": {
+    "message": "Χωρίς το πλήκτρο συντόμευσης, που δεν μπορεί να χρησιμοποιηθεί."
+  },
+  "libraryWinImportRefusedCount": {
+    "message": "Καταχωρίσεις που δεν μπορούν να διαβαστούν: $1."
+  },
+  "libraryWinImported": {
+    "message": "Προστέθηκαν: $1. Αντικαταστάθηκαν: $2."
+  },
+  "libraryWinImportLeft": {
+    "message": "Παραλείφθηκαν: $1"
+  },
+  "libraryWinExportNothing": {
+    "message": "Δεν υπάρχει ακόμη τίποτα για εξαγωγή."
+  },
+  "libraryWinExported": {
+    "message": "Γρήγορα τμήματα που εξήχθησαν: $1."
+  },
+  "libraryWinDamaged": {
+    "message": "Μέρος της αποθηκευμένης βιβλιοθήκης δεν μπορεί να διαβαστεί. Διατηρείται αντίγραφό του πριν από οποιαδήποτε αλλαγή."
+  },
+  "libraryWinErrNewerStore": {
+    "message": "Η βιβλιοθήκη αποθηκεύτηκε από νεότερη έκδοση του προσθέτου. Αυτή η έκδοση δεν την τροποποιεί."
+  },
+  "libraryWinPictureLost": {
+    "message": "Μια εικόνα δεν μπόρεσε να συμπεριληφθεί."
+  },
+  "libraryWinMsgNotReady": {
+    "message": "Το παράθυρο του μηνύματος δεν ανταποκρίνεται."
+  },
+  "libraryWinMsgNoAnswer": {
+    "message": "Το παράθυρο του μηνύματος δεν απάντησε εγκαίρως. Ελέγξτε στο μήνυμα αν έγινε η εισαγωγή, πριν δοκιμάσετε ξανά."
+  },
+  "libraryWinMsgNoSelection": {
+    "message": "Επιλέξτε πρώτα κάτι στο μήνυμα."
+  },
+  "libraryWinMsgPlainText": {
+    "message": "Αυτό δεν γίνεται σε μήνυμα απλού κειμένου."
+  },
+  "libraryWinMsgFence": {
+    "message": "Οι παραθέσεις, τα προωθημένα μηνύματα και οι υπογραφές δεν τροποποιούνται. Τοποθετήστε τον δρομέα στο δικό σας κείμενο."
+  },
+  "libraryWinMsgNotApplied": {
+    "message": "Η εισαγωγή δεν ήταν δυνατή. Το μήνυμα δεν άλλαξε."
+  },
+  "libraryWinMsgNotRestored": {
+    "message": "Η εισαγωγή δεν ήταν δυνατή και το μήνυμα δεν μπόρεσε να επανέλθει. Ελέγξτε το μήνυμα."
+  },
+  "libraryWinMsgFailed": {
+    "message": "Η ενέργεια απέτυχε."
+  },
+  "libraryWinErrNameMissing": {
+    "message": "Δώστε ένα όνομα."
+  },
+  "libraryWinErrNameLong": {
+    "message": "Το όνομα είναι πολύ μεγάλο (έως 100 χαρακτήρες)."
+  },
+  "libraryWinErrShortSpace": {
+    "message": "Το σύντομο όνομα δεν πρέπει να περιέχει κενά."
+  },
+  "libraryWinErrShortLong": {
+    "message": "Το σύντομο όνομα είναι πολύ μεγάλο (έως 40 χαρακτήρες)."
+  },
+  "libraryWinErrShortTaken": {
+    "message": "Άλλο γρήγορο τμήμα έχει αυτό το σύντομο όνομα."
+  },
+  "libraryWinErrKeyBad": {
+    "message": "Αυτό το πλήκτρο συντόμευσης δεν μπορεί να χρησιμοποιηθεί."
+  },
+  "libraryWinErrKeyTaken": {
+    "message": "Άλλο γρήγορο τμήμα έχει αυτό το πλήκτρο συντόμευσης."
+  },
+  "libraryWinErrCategoryLong": {
+    "message": "Η κατηγορία είναι πολύ μεγάλη (έως 60 χαρακτήρες)."
+  },
+  "libraryWinErrTooBig": {
+    "message": "Το περιεχόμενο είναι πολύ μεγάλο."
+  },
+  "libraryWinErrTooDeep": {
+    "message": "Το περιεχόμενο έχει πάρα πολλά επίπεδα ένθεσης."
+  },
+  "libraryWinErrEmpty": {
+    "message": "Το περιεχόμενο είναι κενό."
+  },
+  "libraryWinErrRules": {
+    "message": "Το περιεχόμενο έχει μορφοποίηση που δεν εμφανίζεται σε άλλα προγράμματα αλληλογραφίας και δεν μπόρεσε να μετατραπεί."
+  },
+  "libraryWinErrPictureSize": {
+    "message": "Μια συνδεδεμένη εικόνα δεν έχει διαστάσεις."
+  },
+  "libraryWinErrHiddenAddress": {
+    "message": "Φορτώνει από το διαδίκτυο μια εικόνα φόντου ή μια δεύτερη έκδοση εικόνας. Τέτοιες εικόνες δεν μπορούν να αποθηκευτούν."
+  },
+  "libraryWinErrPictures": {
+    "message": "Έχει περισσότερες από 20 εικόνες."
+  },
+  "libraryWinErrPictureBig": {
+    "message": "Μια εικόνα είναι πολύ μεγάλη (έως 8 MB)."
+  },
+  "libraryWinErrPictureBad": {
+    "message": "Μια εικόνα δεν μπορεί να διαβαστεί."
+  },
+  "libraryWinErrFull": {
+    "message": "Η βιβλιοθήκη είναι γεμάτη (500 γρήγορα τμήματα, 25 MB)."
+  },
+  "libraryWinErrTwice": {
+    "message": "Υπάρχει δύο φορές στο αρχείο."
+  },
+  "libraryWinErrSame": {
+    "message": "Υπάρχει ήδη."
+  },
+  "libraryWinErrGone": {
+    "message": "Αυτό το γρήγορο τμήμα δεν υπάρχει πια."
+  },
+  "libraryWinErrOther": {
+    "message": "Δεν μπορεί να αποθηκευτεί."
+  },
+  "libraryWinFileTooLarge": {
+    "message": "Το αρχείο είναι πολύ μεγάλο για αρχείο γρήγορων τμημάτων."
+  },
+  "libraryWinFileNotJson": {
+    "message": "Το αρχείο είναι κατεστραμμένο ή δεν είναι αρχείο γρήγορων τμημάτων."
+  },
+  "libraryWinFileNotBlocks": {
+    "message": "Αυτό δεν είναι αρχείο γρήγορων τμημάτων."
+  },
+  "libraryWinFileVersion": {
+    "message": "Το αρχείο προέρχεται από νεότερη έκδοση και δεν μπορεί να διαβαστεί."
+  },
+  "libraryWinFileNothing": {
+    "message": "Δεν μπορεί να χρησιμοποιηθεί τίποτα από το αρχείο."
+  },
+  "libraryWinFileEmpty": {
+    "message": "Δεν υπάρχουν γρήγορα τμήματα στο αρχείο."
+  }
+}

@@ -59,6 +59,9 @@
   const BEFORE_SHORT = /[\s([{"'\u00ab\u2018\u201a\u201c\u201e/-]$/u;
   // Placeholder address of a picture that a block keeps in its list.
   const OWN_CID = "csb-";
+  // The classes by which the mail program and the add-on know a quote, a forwarded message or a
+  // signature. A page without a doctype, as a message is, compares them without case.
+  const PART_CLASS = /^(?:moz-signature|moz-cite-prefix|moz-forward-container)$/i;
 
   const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   // eslint-disable-next-line no-control-regex
@@ -495,6 +498,27 @@
     }
   }
 
+  // Takes away what marks a part of a message that is not the writer's own. The part itself and
+  // its look stay: a block is always his own text. The addresses of forms go too.
+  function dropPartMarks(body) {
+    for (const element of body.querySelectorAll("[class]")) {
+      const names = element.getAttribute("class").split(/[ \t\n\f\r]+/).filter(Boolean);
+      const kept = names.filter((name) => !PART_CLASS.test(name));
+      if (kept.length === names.length) continue;
+      if (kept.length) element.setAttribute("class", kept.join(" "));
+      else element.removeAttribute("class");
+    }
+    for (const quote of body.querySelectorAll("blockquote")) {
+      quote.removeAttribute("type");
+      quote.removeAttribute("cite");
+    }
+    // Where a form would send to. The sanitiser takes a form away, but leaves these on other elements.
+    for (const element of body.querySelectorAll("[action], [formaction]")) {
+      element.removeAttribute("action");
+      element.removeAttribute("formaction");
+    }
+  }
+
   // The text of the block as plain text, a line for each block element and <br>.
   function textOf(body) {
     let text = "";
@@ -517,6 +541,13 @@
     };
     walk(body);
     return text.replace(/[ \t]+$/gm, "").replace(/\n+$/, "").slice(0, LIMITS.text);
+  }
+
+  // The plain text of the HTML of a block, with its placeholders; "" for HTML that is refused.
+  // opts: { window }.
+  function plainText(html, opts) {
+    const { body } = CS.fields.parse(html, opts);
+    return body ? textOf(body) : "";
   }
 
   // The parts of a new block from the HTML of a selection: { ok, block: { html, text, pictures },
@@ -560,6 +591,7 @@
       } else if (!/^https?:/i.test(src)) lost.drop(img, src);
     }
     dropIds(source);
+    dropPartMarks(source);
     const cleaned = CS.sanitize.clean(source.innerHTML, { window });
     const own = opts.literal ? CS.fields.escape(cleaned.html, { window }) : { reason: null, html: cleaned.html };
     const { body } = CS.fields.parse(own.html, { window });
@@ -602,6 +634,7 @@
     const first = CS.sanitize.clean(html, { window });
     const { reason, body } = CS.fields.parse(first.html, { window });
     if (!body) return refused([{ field, reason }]);
+    dropPartMarks(body);
 
     const data = new Map(own.pictures.filter((p) => p.cid && p.data).map((p) => [`cid:${p.cid}`, p.data]));
     const lost = newLost();
@@ -648,6 +681,7 @@
     exportJson,
     importJson,
     fromSelection,
+    plainText,
     toInsert,
   };
 })((globalThis.CS = globalThis.CS || {}));
