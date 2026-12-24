@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Compose Studio</title>
+    <link rel="stylesheet" href="../panel/panel.css">
+    <link rel="stylesheet" href="check.css">
+  </head>
+  <body class="check">
+    <header class="top">
+      <h1 data-i18n="checkReportTitle"></h1>
+      <p id="summary"></p>
+    </header>
+    <div id="notice" role="status"></div>
+    <div id="working" role="status"></div>
+    <div id="ask" role="alertdialog" aria-labelledby="ask-text" hidden>
+      <p id="ask-text" data-i18n="checkWinChanged"></p>
+      <div class="row" role="toolbar" data-i18n-label="checkWinActions">
+        <button type="button" id="ask-apply" data-i18n="checkWinApplyNow"></button>
+        <button type="button" id="ask-read" data-i18n="checkWinAgain"></button>
+        <button type="button" id="ask-cancel" data-i18n="checkWinCancel"></button>
+      </div>
+    </div>
+    <main id="list"></main>
+    <p id="fenced" hidden></p>
+    <footer>
+      <div class="row" role="toolbar" data-i18n-label="checkWinActions">
+        <button type="button" id="again" data-i18n="checkWinAgain"></button>
+        <button type="button" id="fix-plain" hidden></button>
+        <button type="button" id="close" data-i18n="checkWinClose"></button>
+      </div>
+    </footer>
+    <script type="module" src="check.js"></script>
+  </body>
+</html>

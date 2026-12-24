@@ -1,0 +1,39 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The window "Check for Outlook". The colours and the controls are those of panel.css. */
+
+body.check {
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  min-width: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+body.check > * { flex: none; }
+body.check .top { display: block; margin: 0 0 0.25rem; }
+.check h1 { margin: 0; }
+.check h2 { font-size: 1em; margin: 0.75rem 0 0.25rem; }
+.check p { margin: 0.25rem 0; }
+#summary, #fenced { color: var(--quiet); }
+
+#notice:not(:empty), #working:not(:empty), #ask { background: var(--note); border-radius: 0.2rem; padding: 0.25rem 0.5rem; margin-bottom: 0.25rem; }
+
+body.check > main { flex: 1 1 auto; min-height: 4rem; overflow: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.check ul { list-style: none; margin: 0; padding: 0; }
+.check li { padding: 0.25rem 0.25rem 0.5rem; border-bottom: 1px solid var(--line); }
+.check .row { gap: 0.25rem; }
+.check button { min-height: 1.75rem; padding: 0 0.6rem; }
+.check button[aria-disabled="true"] { opacity: 0.5; }
+.check footer { padding-top: 0.25rem; }
+
+/* A low window, or large scaling: the whole page scrolls. */
+@media (max-height: 22rem) {
+  body.check { height: auto; }
+  body.check > main { flex: none; overflow: visible; }
+}

@@ -1,0 +1,215 @@
+{
+  "checkReportInlineOnly": {
+    "message": "This style sheet is dropped by some mail programs. Formatting that depends on it is lost."
+  },
+  "checkReportClassFormat": {
+    "message": "This text takes its formatting from a class, which the recipient may not get."
+  },
+  "checkReportPtSizes": {
+    "message": "The font size here is not in points. Classic Outlook may show another size."
+  },
+  "checkReportPtSpacing": {
+    "message": "The spacing here is not in points. Classic Outlook may space it differently."
+  },
+  "checkReportPtBorders": {
+    "message": "The border width here is not in points. Classic Outlook may draw it differently."
+  },
+  "checkReportPxSizes": {
+    "message": "The size of this table, cell or picture is not in pixels. Classic Outlook may size it differently."
+  },
+  "checkReportMarginBlocks": {
+    "message": "Classic Outlook ignores the margin around this piece of text."
+  },
+  "checkReportMarginNegative": {
+    "message": "Classic Outlook does not keep negative margins."
+  },
+  "checkReportMarginBoth": {
+    "message": "The space above and below is not set on both sides. Recipients may see different spacing."
+  },
+  "checkReportBoxOnCell": {
+    "message": "Classic Outlook keeps this padding, one-sided border or size only on table cells."
+  },
+  "checkReportBoxesAsTables": {
+    "message": "Classic Outlook does not draw a box around this. A one-cell table would keep it."
+  },
+  "checkReportTableAttrs": {
+    "message": "This table may get extra gaps or double lines in classic Outlook."
+  },
+  "checkReportCellWidth": {
+    "message": "The column widths of this table are not fixed. Classic Outlook may size the columns differently."
+  },
+  "checkReportCellFont": {
+    "message": "Text in this table may appear in another font in classic Outlook."
+  },
+  "checkReportCellBgcolor": {
+    "message": "The background colour of this table may be missing in some mail programs."
+  },
+  "checkReportImgSize": {
+    "message": "This picture has no fixed size. Classic Outlook may show it at another size."
+  },
+  "checkReportImgWrap": {
+    "message": "Text may not wrap around this picture as it does here, or may touch it."
+  },
+  "checkReportListStart": {
+    "message": "This list may start again at 1 for the recipient."
+  },
+  "checkReportLineHeightExact": {
+    "message": "Classic Outlook may not keep this exact line spacing."
+  },
+  "checkReportWordIgnored": {
+    "message": "Classic Outlook ignores an effect used here, such as a shadow or rounded corners."
+  },
+  "checkReportBorderMax": {
+    "message": "This border is thicker than classic Outlook draws."
+  },
+  "checkReportFontStack": {
+    "message": "No proper substitute font is named. A recipient without this font may see an unrelated one."
+  },
+  "checkReportColorHex": {
+    "message": "This colour is written in a way classic Outlook may not understand."
+  },
+  "checkReportHtmlSize": {
+    "message": "The message is $1 kB without pictures. Gmail cuts messages above $2 kB."
+  },
+  "checkReportGmailClip": {
+    "message": "The message is $1 kB without pictures. Gmail shows only the first $2 kB."
+  },
+  "checkReportAddressLocal": {
+    "message": "This points to a file on your computer. The recipient will not get it."
+  },
+  "checkReportUiMarkup": {
+    "message": "This content works only on your computer or is removed on the way. It will not arrive as you see it."
+  },
+  "checkReportPictureData": {
+    "message": "A picture of $1 kB is held inside the text of the message."
+  },
+  "checkReportPictureWide": {
+    "message": "This picture is $1 pixels wide, wider than most reading windows."
+  },
+  "checkReportFontUnsafe": {
+    "message": "The font $1 may be missing on the recipient's computer."
+  },
+  "checkReportTableWidth": {
+    "message": "This table has no width. Classic Outlook may size it differently."
+  },
+  "checkReportListType": {
+    "message": "The bullets or numbers of this list may look different for the recipient."
+  },
+  "checkReportWeightOutlook": {
+    "message": "Will look different in classic Outlook"
+  },
+  "checkReportWeightGmail": {
+    "message": "May be cut by Gmail"
+  },
+  "checkReportWeightLost": {
+    "message": "Will not arrive"
+  },
+  "checkReportWeightNote": {
+    "message": "For information"
+  },
+  "checkReportTitle": {
+    "message": "Check for Outlook"
+  },
+  "checkReportNone": {
+    "message": "Nothing found that would change for the recipient."
+  },
+  "checkReportFenced": {
+    "message": "Also found in quoted and forwarded text: $1."
+  },
+  "checkReportSignature": {
+    "message": "In your signature. Change it in the settings of the account."
+  },
+  "checkReportFix": {
+    "message": "Fix"
+  },
+  "checkReportFixStale": {
+    "message": "The message has changed since the check. Check it again."
+  },
+  "checkReportFixMeasure": {
+    "message": "The size could not be measured. Nothing was changed."
+  },
+  "checkReportFixRefused": {
+    "message": "This could not be fixed. Nothing was changed."
+  },
+  "checkWinFound": {
+    "message": "Findings: $1."
+  },
+  "checkWinCount": {
+    "message": "$1: $2."
+  },
+  "checkWinSize": {
+    "message": "Size without pictures: $1 kB. Gmail cuts a message above $2 kB."
+  },
+  "checkWinShow": {
+    "message": "Show"
+  },
+  "checkWinFixKind": {
+    "message": "Fix all $1 of this kind"
+  },
+  "checkWinFixPlain": {
+    "message": "Fix all that need no measuring ($1)"
+  },
+  "checkWinAgain": {
+    "message": "Check again"
+  },
+  "checkWinClose": {
+    "message": "Close"
+  },
+  "checkWinCancel": {
+    "message": "Cancel"
+  },
+  "checkWinApplyNow": {
+    "message": "Fix it in the message as it is now"
+  },
+  "checkWinActions": {
+    "message": "Actions"
+  },
+  "checkWinFindingActions": {
+    "message": "Actions for this finding"
+  },
+  "checkWinWorking": {
+    "message": "Working…"
+  },
+  "checkWinShown": {
+    "message": "The place is selected in the message."
+  },
+  "checkWinFixed": {
+    "message": "Fixed."
+  },
+  "checkWinFixedSome": {
+    "message": "Fixed: $1. Not fixed: $2."
+  },
+  "checkWinChanged": {
+    "message": "The message has changed since it was checked."
+  },
+  "checkWinGone": {
+    "message": "The message window does not answer. Close this window and open it again."
+  },
+  "checkWinNotReady": {
+    "message": "The message window is not ready yet. Check again in a moment."
+  },
+  "checkWinPlainText": {
+    "message": "This message is written as plain text. There is nothing to check."
+  },
+  "checkWinNotApplied": {
+    "message": "The change could not be made. The message was not changed."
+  },
+  "checkWinNotRestored": {
+    "message": "The change failed and the message could not be put back. Use Undo in the message."
+  },
+  "checkWinNoAnswer": {
+    "message": "The message window did not answer in time. Check again."
+  },
+  "checkWinTooLarge": {
+    "message": "The message is too large or too deeply nested to be checked."
+  },
+  "checkWinFailed": {
+    "message": "Something went wrong. Check again."
+  },
+  "checkWinUnknown": {
+    "message": "A finding that this window cannot describe."
+  },
+  "checkWinMore": {
+    "message": "Further findings that are not listed: $1. Fix some and check again."
+  }
+}
