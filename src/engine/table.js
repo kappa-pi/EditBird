@@ -176,8 +176,33 @@
     }
   }
 
+  // A fill in the engine's form: #rrggbb as CSS and as bgcolor. What is no plain colour (a
+  // picture, a colour that lets the ground through) stays as it is.
+  function plainFill(el) {
+    const short = M.getStyle(el, "background");
+    const css = M.getStyle(el, "background-color") ?? short;
+    const attribute = el.getAttribute("bgcolor");
+    if (css === null && attribute === null) return;
+    const color = paintOf(el);
+    if (color) {
+      if (css !== color || attribute !== color || short !== null) paint(el, color);
+    } else if (/^(transparent|none)$/i.test(css ?? "")) paint(el, null);
+  }
+
+  // Borders and fills another program wrote its own way (px, colour names, bgcolor alone) get
+  // the form every other operation writes.
+  function plainLook(model) {
+    for (const c of model.cells) {
+      if (!M.plainSides(c.el)) M.setSides(c.el, {});
+      plainFill(c.el);
+    }
+    for (const tr of model.trs) plainFill(tr);
+    for (const el of new Set([...model.trs.map((tr) => tr.parentNode), model.table])) plainFill(el);
+  }
+
   // The model of the table after it was brought into one form: rectangular, no space between
-  // the cells, borders, padding and widths on the cells, the two sides of every line alike.
+  // the cells, borders, padding and widths on the cells, the two sides of every line alike,
+  // borders in pt and colours as #rrggbb.
   // A table that is in this form already is not changed.
   function prepare(table, opts) {
     const model = M.open(table);
@@ -189,6 +214,7 @@
     paddingDown(model);
     bordersDown(model);
     M.levelLines(model);
+    plainLook(model);
     const widths = planWidths(model, opts);
     M.setSize(table, "width", M.sizeOf(table, "width"));
     M.writeWidths(model, widths);
@@ -303,8 +329,8 @@
   }
 
   // The widths after a copy of column `ref` was put in at `line`. A table with a width keeps
-  // it: all columns give way. null when one would get too narrow (in %, only when the width of
-  // the table in px is known).
+  // it: all columns give way, except those that are under the limit already. null when another
+  // one would get too narrow (in %, only when the width of the table in px is known).
   function widthsWithNew(model, line, ref, opts) {
     const before = planWidths(model, opts);
     const widths = before.toSpliced(line, 0, before[ref]);
@@ -312,10 +338,14 @@
     const whole = tableSize(model.table);
     let px = whole?.u === "px" ? whole.v : null;
     if (!sum || (sum.u === "px" && !px)) return widths;
-    const next = M.share(sum.u === "%" ? 100 : px, widths.map((w) => w.v), sum.u);
+    const total = sum.u === "%" ? 100 : px;
     px ??= measuredOf(model, opts)?.reduce((a, n) => a + n, 0);
-    const inPx = (w) => (w.u === "%" ? (px * w.v) / 100 : w.v);
-    return px && next.some((w) => inPx(w) < MIN_COLUMN_PX) ? null : next;
+    const narrow = (w) => Boolean(px) && (w.u === "%" ? (px * w.v) / 100 : w.v) < MIN_COLUMN_PX;
+    const kept = widths.reduce((a, w) => a + (narrow(w) ? w.v : 0), 0);
+    if (widths.every(narrow) || kept >= total) return null;
+    const next = M.share(total - kept, widths.map((w) => (narrow(w) ? 0 : w.v)), sum.u);
+    if (next.some((w, i) => !narrow(widths[i]) && narrow(w))) return null;
+    return next.map((w, i) => (narrow(widths[i]) ? widths[i] : w));
   }
 
   function insertColumn(table, sel, where, opts) {
@@ -825,16 +855,19 @@
     }
   }
 
-  // Takes the bold and the centre off again, but only when they are what toHeader() writes.
+  // Takes the bold and the centre off again, each only when it is what toHeader() writes.
   function toData(cell) {
+    // The mark table-style.js puts on the header cells it makes.
+    if (cell.el.getAttribute("data-cs-style") === "table-header") {
+      cell.el.removeAttribute("data-cs-style");
+    }
     if (cell.el.localName !== "th") return;
     retag(cell, "td");
     const { el } = cell;
-    const ours = M.getStyle(el, "font-weight") === "bold" && el.getAttribute("align") === "center"
-      && M.getStyle(el, "text-align") === "center";
-    if (!ours) return;
-    el.removeAttribute("align");
-    M.setStyle(el, { "font-weight": null, "text-align": null });
+    if (M.getStyle(el, "font-weight") === "bold") M.setStyle(el, { "font-weight": null });
+    if (el.getAttribute("align") === "center" && M.getStyle(el, "text-align") === "center") {
+      setAlign(el, "align", "text-align", null);
+    }
   }
 
   // on left out: the opposite of what the cells are now.
@@ -936,14 +969,19 @@
 
   // ---- presets and new tables -----------------------------------------------
 
-  // What a preset replaces: borders, shading and, except for "none", the look of the first row
-  // as a header. Other header cells, bold and alignment belong to the writer.
+  // What a preset replaces: borders, shading, the text colour of the cells and, except for
+  // "none", the look of the first row as a header. Other header cells, bold, alignment and
+  // everything inside the cells belong to the writer.
   function strip(model, name) {
+    // The look of a table style goes first: its text colour must not stay on a new shading.
+    OPS.unstyle?.(model);
     paintDown(model);
     for (const c of model.cells) {
       if (name !== "none" && c.row === 0) toData(c);
       M.setSides(c.el, { top: null, right: null, bottom: null, left: null });
       paint(c.el, null);
+      // It was chosen for the shading that goes: white text must not stay on no fill.
+      if (M.getStyle(c.el, "color") !== null) M.setStyle(c.el, { color: null });
     }
     M.commit(model);
   }
@@ -994,10 +1032,10 @@
     });
   }
 
-  // HTML of a new table and the empty paragraph after it.
+  // A new table element; create() writes it as HTML, table models build on it.
   // font: a family name, or { family, sizePt, color }; left out, opts.font, the font at the
   // caret as the caller knows it. Without either no font is written.
-  function create(doc, options, opts) {
+  function build(doc, options, opts) {
     const { rows, cols, widthPx = 600, preset: name = "grid", font = opts?.font } = options || {};
     const count = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
     if (!count(rows, 1000) || !count(cols, MAX_SPLIT) || !goodSize(widthPx, "px")
@@ -1027,9 +1065,17 @@
         td.append(doc.createElement("br"));
       }
     }
-    preset(table, name);
-    return `${table.outerHTML}<p><br></p>`;
+    // Not preset(): it would take the text colour off again.
+    formatting(table, null, undefined, (model) => LOOKS[name](model));
+    return table;
   }
+
+  // HTML of a new table and the empty paragraph after it.
+  const create = (doc, options, opts) => `${build(doc, options, opts).outerHTML}<p><br></p>`;
+
+  // For table-style.js and table-models.js, which also set unstyle.
+  const OPS = { fail, formatting, paint, paintOf, paintDown, toHeader, toData, segmentsOf, build };
+  CS.tableOps = OPS;
 
   CS.table = {
     insertRow, insertColumn, deleteRows, deleteColumns, merge, split,

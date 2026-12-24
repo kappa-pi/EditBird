@@ -16,7 +16,7 @@ data. They have not all been confirmed by eye in current mail programs.
 | `pt-spacing` | error | margin, padding and indent in pt; line height as a multiple or in pt | same |
 | `pt-borders` | error | border widths in pt | same |
 | `px-sizes` | error | width and height of tables, cells and pictures in px (or percent) | matches Office |
-| `margin-blocks` | error on inline elements, warning on other blocks | margin only on `p`, `h1` to `h6`, `div`, `pre`, `address`, `blockquote`, `li`, `table` (a floated picture is exempt, see below) | Word ignores margin on `span`; client defaults differ |
+| `margin-blocks` | error on inline elements, warning on other blocks | margin only on `p`, `h1` to `h6`, `div`, `pre`, `address`, `blockquote`, `ul`, `ol`, `li`, `table` (a floated picture is exempt, see below) | Word ignores margin on `span`; client defaults differ |
 | `margin-negative` | error | no negative margin | not reliable in Word |
 | `margin-both` | error | a margin always gives top and bottom | client defaults differ |
 | `box-on-cell` | error | padding, width, height and one-side borders only on `table`, `td`, `th` (width and height also on pictures and columns, one-side borders also on `hr`; a padding of zero is fine anywhere) | outside Word's subset for `p`, `div`, `span` |
@@ -35,7 +35,7 @@ data. They have not all been confirmed by eye in current mail programs.
 | `color-hex` | error | colours as `#rrggbb` (`transparent` and `inherit` are allowed) | uniform parsing |
 | `html-size` | warning | HTML above 90 kB, pictures not counted | Gmail cuts long messages at about 102 kB |
 | `address-local` | error | no `file:` or `blob:` address, also not in `srcset` | the recipient cannot open it, and it can show a local user name |
-| `data-cs` | error | no `data-cs-*` attribute other than `data-cs-style` and `data-cs-num` | working state must not be sent |
+| `data-cs` | error | no `data-cs-*` attribute other than `data-cs-style`, `data-cs-table-style` and `data-cs-num` | working state must not be sent |
 | `mso-only` | error | no `mso-*` property other than `mso-line-height-rule` | Office leftovers |
 | `ui-markup` | error | no script, form control, frame, event handler, `contenteditable` or add-on address | user interface markup must not be sent |
 
@@ -53,6 +53,9 @@ distance to the text from this margin. Word ignores both and uses `align` with `
 add-on. `skipFenced: false` (`--whole` in `tools/lint-output.mjs`) checks the whole document. The
 size of the message is always taken over all of it, and a class that a quoted style sheet formats
 is still an error on the writer's own text.
+
+`CS.out.lintTree(element, { skipFenced })` runs the same rules (without `html-size`) on a tree
+as it stands in a window; "Check for Outlook" uses it, see `check.md`.
 
 ## Not checked on HTML alone
 

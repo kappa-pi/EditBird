@@ -66,7 +66,7 @@ test("style block: element before class before element.class, the inline style w
 });
 
 test("Word lists: typed markers stay as text, never left of the text edge", async () => {
-  const body = bodyOf(runClip(await readClip("word"), "keep").html);
+  const body = bodyOf(CS.paste.run(await readClip("word"), { window, mode: "keep", lists: "typed" }).html);
   const items = [...body.querySelectorAll("p")].filter((p) => /^((\d+\.)+|•)\s/.test(p.textContent));
   assert.equal(items.length, 9);
   for (const item of items) {
@@ -194,11 +194,13 @@ test("a picture of the RTF goes to the <img> of its size, never to another one",
   assert.deepEqual(resolve(`<img src="${bytes}">${file(96, 48)}`).status, ["kept", "placeholder"]);
   // Two of one size and one picture: nothing says which one it is.
   assert.deepEqual(resolve(file(96, 48) + file(96, 48)).status, ["placeholder", "placeholder"]);
-  // A resized picture is not used: its wanted size and the size shown must both agree.
+  // A resized picture is used: the <img> has the wanted size times the scale.
   const halved = rtf.replace("\\picscalex100\\picscaley100", "\\picscalex50\\picscaley50");
   assert.notEqual(halved, rtf);
   assert.deepEqual(resolve(file(96, 48), { rtf: halved }).status, ["placeholder"]);
-  assert.deepEqual(resolve(file(48, 24), { rtf: halved }).status, ["placeholder"]);
+  const resized = resolve(file(48, 24), { rtf: halved });
+  assert.deepEqual(resized.status, ["rtf"]);
+  assert.equal(resized.sources[0], resolve(file(96, 48)).sources[0]);
   // A cropped picture holds more than the document shows.
   assert.deepEqual(resolve(file(96, 48), { rtf: rtf.replace("\\piccropl0", "\\piccropl300") }).status, ["placeholder"]);
 });
@@ -298,11 +300,12 @@ test("a list marker of a symbol font keeps the font when no other character show
   const item = (character) => "<p class=MsoListParagraph style='text-indent:-18pt;mso-list:l0 level1 lfo1'>"
     + `<span style='font-family:Wingdings'><span style='mso-list:Ignore'>${character}<span style='font:7.0pt "Times New Roman"'>`
     + "&nbsp;&nbsp; </span></span></span>text</p>";
-  const known = paste(page("", item("\u00a7")));
+  const known = paste(page("", item("\u00a7")), { lists: "typed" });
   assert.match(known.html, /\u25aa/);
   assert.doesNotMatch(known.html, /Wingdings/);
   for (const mode of ["keep", "merge"]) {
-    const other = paste(page("", item("\uf0e0")), { mode, target: { fontFamily: "Arial", sizePt: 10 } });
+    const other = paste(page("", item("\uf0e0")),
+      { mode, lists: "typed", target: { fontFamily: "Arial", sizePt: 10 } });
     assert.match(styleOf(bodyOf(other.html).querySelector("p span"), "font-family"), /^Wingdings/);
     assert.deepEqual(errors(other.html), []);
   }
@@ -414,4 +417,34 @@ test("the base font goes to paragraphs and cells, not to headings", () => {
   assert.equal(CS.paste.officeCss.fontFamily('"Odd Font", serif'), "'Odd Font', serif");
   const merged = bodyOf(paste(html, { mode: "merge", target: { fontFamily: "Arial", sizePt: 10 } }).html);
   for (const p of merged.querySelectorAll("p")) assert.match(styleOf(p, "font-family"), /^Arial,/);
+});
+
+test("mso-hide hides only in a clip of an Office program", () => {
+  const content = "<p>a<span style='mso-hide:all'>H1</span></p>";
+  const from = (id) => `<html><head><meta name=ProgId content=${id}></head><body>${content}</body></html>`;
+  for (const id of ["Word.Document", "Excel.Sheet", "PowerPoint.Slide"]) {
+    const result = paste(from(id));
+    assert.doesNotMatch(result.html, /H1/, id);
+    assert.deepEqual(result.warnings, [{ id: "hidden-removed", count: 1 }], id);
+  }
+  // A web page or a newsletter that carries the property: the text is shown there.
+  for (const html of [content, from("OneNote.File"), `<style>.x {color: red}</style>${content}`]) {
+    const result = paste(html);
+    assert.match(result.html, /H1/, html);
+    assert.doesNotMatch(result.html, /mso-/);
+    assert.deepEqual(result.warnings, []);
+  }
+});
+
+test("the base font of an Excel clip goes to header cells as to data cells", () => {
+  const html = "<html><head><meta name=ProgId content=Excel.Sheet><style><!--\n"
+    + "td {font-size:11.0pt; font-family:Calibri, sans-serif}\n--></style></head><body>"
+    + "<table><tr><th>head</th><th><b>bold</b></th><th style='font-size:14pt'>large</th></tr>"
+    + "<tr><td>data</td><td>more</td><td>last</td></tr></table></body></html>";
+  const cells = [...bodyOf(paste(html).html).querySelectorAll("th, td")];
+  assert.equal(cells.length, 6);
+  for (const cell of cells) {
+    assert.match(styleOf(cell, "font-family"), /^Calibri,/, cell.textContent);
+    assert.equal(styleOf(cell, "font-size"), cell.textContent === "large" ? "14pt" : "11.0pt");
+  }
 });

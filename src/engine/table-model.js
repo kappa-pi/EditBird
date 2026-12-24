@@ -412,6 +412,13 @@
   const readSides = remember(sidesOfText);
   const sidesOf = (el) => readSides(styleOf(el));
 
+  // Whether every border of the element is written as setSides() writes one: pt, #rrggbb.
+  const readPlain = remember((text) => CS.cssText.parseDecls(text).every((d) => {
+    const m = BORDER_NAME.exec(d.name);
+    return !m || (!m[2] && formatBorder(parseShorthand(d.value)) === d.value);
+  }));
+  const plainSides = (el) => readPlain(styleOf(el));
+
   function formatBorder(b) {
     if (!b) return null;
     if (!b.style || b.style === "none" || b.style === "hidden" || b.width === 0) return "none";
@@ -677,7 +684,7 @@
     rowsOf, colsOf, recordOf,
     styleOf, setStyle, getStyle,
     parseSize, sizeOf, setSize, share, sumSizes, columnWidths, writeWidths,
-    sidesOf, sidesOfText, setSides, formatBorder, strength, sideSegments, applyLines, levelLines,
+    sidesOf, sidesOfText, plainSides, setSides, formatBorder, strength, sideSegments, applyLines, levelLines,
     SIDES, OPPOSITE, SHELLS,
   };
 })((globalThis.CS = globalThis.CS || {}));

@@ -22,6 +22,8 @@
   // Tags without an end tag, or with one that may be left out.
   const NOT_COUNTED = new Set(("area base br col embed hr img input link meta param source track wbr "
     + "p li dt dd td th tr tbody thead tfoot colgroup option optgroup").split(" "));
+  // The programs that write mso-hide on what they do not show. Outlook writes its clips as Word.
+  const OFFICE_PROGRAMS = new Set(["word", "excel", "powerpoint"]);
   const BASE_RULE = { word: ["p", ["MsoNormal"]], office: ["p", ["MsoNormal"]], excel: ["td", []] };
 
   // The same limit as the rule html-size of engine/output-rules.js, counted the same way.
@@ -158,9 +160,9 @@
 
     if (source === "excel") CS.paste.excel(body, styles);
     else if (source === "word" || (source === "office" && /mso-list|\bMso/.test(html))) {
-      CS.paste.word(body, styles, { lists: parts.lists });
+      CS.paste.word(body, styles, { lists: parts.lists, typed: options.lists === "typed", warn });
     }
-    const hidden = CS.paste.clean.removeHidden(body, styles);
+    const hidden = CS.paste.clean.removeHidden(body, styles, { office: OFFICE_PROGRAMS.has(source) });
     if (hidden) warn("hidden-removed", hidden);
     if (source === "excel") unwrapSingleCell(body, styles);
 
@@ -174,7 +176,7 @@
       CS.paste.clean.merge(body, styles, target);
     } else if (Object.hasOwn(BASE_RULE, source)) {
       const [tag, classes] = BASE_RULE[source];
-      CS.paste.clean.fill(body, styles, rules.match(tag, classes, false));
+      CS.paste.clean.fill(body, styles, rules.match(tag, classes, false), source === "excel" ? ["th"] : []);
     }
 
     const lost = CS.paste.clean.clean(body, styles, { pictureSizes });
@@ -183,6 +185,7 @@
     if (lost.unsized) warn("picture-unsized", lost.unsized);
     const cells = count();
     styles.write();
+    CS.list?.normalize(body);
 
     const result = CS.sanitize.clean(body.innerHTML.trim(), { window, keepUrls });
     const removed = result.removed
@@ -270,6 +273,9 @@
     return "";
   }
 
+  // A clip that ends inside a tag: what stood behind it did not arrive.
+  const isCut = (html) => /^<\/?[a-z][^>]*$/i.test(html.slice(html.lastIndexOf("<")));
+
   const listOf = (value) => (Array.isArray(value) ? value : value instanceof Set ? [...value] : []);
 
   function run(clip, options) {
@@ -290,6 +296,8 @@
           // A clip cut off before its text: the plain text is better than nothing.
           warn("fallback", 1);
           result = { ...result, html: plainHtml(withoutPaths(String(given.plain))), pictures: [], cells: 0 };
+        } else if (mode !== "text" && isCut(String(given.html))) {
+          warn("clip-cut", 1);
         }
       }
     } catch {

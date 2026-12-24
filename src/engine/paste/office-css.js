@@ -209,6 +209,10 @@
       if (height !== null) out.push([name, height]);
     } else if (BORDER_NAME.test(name)) {
       border(name, value, BORDER_NAME.exec(name)[2], out);
+    } else if (name === "list-style") {
+      const words = CS.cssText.splitValue(value).filter((word) => !/^(inside|outside|url\(.*)$/i.test(word));
+      const type = words.find((word) => !/^none$/i.test(word)) ?? words[0];
+      if (type) out.push(["list-style-type", type]);
     } else if (name === "text-align" && /^general$/i.test(value)) {
       // Excel's own word, no browser knows it.
     } else {

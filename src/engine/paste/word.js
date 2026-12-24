@@ -3,7 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // CS.paste.word: what only Word clips need. Works on the elements of an inert document and on
-// the style maps of CS.paste.officeCss. Needs css-text.js and paste/office-css.js loaded first.
+// the style maps of CS.paste.officeCss. Needs css-text.js, paste/office-css.js and
+// paste/word-lists.js loaded first.
 (function (CS) {
   "use strict";
 
@@ -17,7 +18,7 @@
     [/symbol/i, { "\u00b7": "\u2022", "\uf0b7": "\u2022" }],
     [/wingdings/i, {
       "\u00a7": "\u25aa", "\uf0a7": "\u25aa", "\u00d8": "\u27a2", "\uf0d8": "\u27a2",
-      "\u00fc": "\u2713", "\uf0fc": "\u2713", "\u00a8": "\u25c7", "\uf0a8": "\u25c7",
+      "\u00fc": "\u2713", "\uf0fc": "\u2713", "\u00a8": "\u25a1", "\uf0a8": "\u25a1",
       v: "\u2756", "\uf076": "\u2756", q: "\u2751", "\uf071": "\u2751",
     }],
     [/courier/i, { o: "\u25e6" }],
@@ -87,9 +88,9 @@
     }
   }
 
-  // Word's typed lists: the marker stays as text, and it never stands left of the text edge.
+  // The list paragraphs that stay text: the marker stays, and it never stands left of the text edge.
   // A real list item has its marker and its indent from the <ul> or <ol>.
-  function lists(body, styles, listRules) {
+  function typedLists(body, styles, listRules) {
     let count = 0;
     for (const paragraph of body.querySelectorAll(`${PARAGRAPHS}, div`)) {
       const map = styles.of(paragraph);
@@ -176,8 +177,22 @@
     }
   }
 
+  // Real lists where that works. A failure costs the lists only: they stay typed text.
+  function realLists(body, styles, listRules) {
+    try {
+      CS.paste.wordLists(body, styles, listRules);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // options: lists (the @list rules of the clip), typed (keep every list as text), warn(id, n).
   CS.paste.word = function (body, styles, options) {
-    lists(body, styles, options?.lists || {});
+    const rules = options?.lists || {};
+    const failed = !options?.typed && !realLists(body, styles, rules);
+    const typed = typedLists(body, styles, rules);
+    if (failed && typed) options.warn?.("lists-typed", typed);
     margins(body, styles);
     tables(body, styles);
   };

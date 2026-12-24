@@ -128,8 +128,9 @@
     return count;
   }
 
-  // Elements the writer of the clip did not see: hidden rows, hidden text.
-  function removeHidden(body, styles) {
+  // Elements the writer of the clip did not see: hidden rows, hidden text. mso-hide is a word of
+  // the Office programs: only their clips are read by it (office).
+  function removeHidden(body, styles, options) {
     let count = 0;
     for (const element of elements(body)) {
       if (!body.contains(element) || element.localName === "col") continue;
@@ -139,7 +140,7 @@
           || /^(hidden|collapse)$/i.test(map.get("visibility") ?? "")) {
         element.remove();
         count += 1;
-      } else if (/^all$/i.test(map.get("mso-hide") ?? "") || /^(0+(\.0*)?|\.0+)%?$/.test(map.get("opacity") ?? "")) {
+      } else if ((options?.office && /^all$/i.test(map.get("mso-hide") ?? "")) || /^(0+(\.0*)?|\.0+)%?$/.test(map.get("opacity") ?? "")) {
         // The place of a cell stays, or the row would shift.
         if (isCell(element)) element.replaceChildren();
         else element.remove();
@@ -218,11 +219,13 @@
   }
 
   // Keep source: text that would take its font from the message gets the clip's own base font.
-  function fill(body, styles, base) {
+  // more: further elements that take it (the header cells of a sheet).
+  function fill(body, styles, base, more = []) {
     const names = ["font-family", "font-size"].filter((name) => base.has(name));
     if (!names.length) return;
     const wanted = new Set([...carriers(body)]
-      .filter((element) => FILLED.has(element.localName) || !TEXT_BLOCKS.has(element.localName)));
+      .filter((element) => FILLED.has(element.localName) || more.includes(element.localName)
+        || !TEXT_BLOCKS.has(element.localName)));
     for (const name of names) {
       // From the outside in: every element finds the value of its parent ready.
       const values = new Map();
@@ -364,11 +367,19 @@
     }
   }
 
+  // The add-on's own marks. The one of a table style is kept only when it can be read, so that
+  // "apply again" works after copy and paste and nothing else comes in with it.
+  function isOwnMark(element, name, value) {
+    if (name === "data-cs-style" || name === "data-cs-num") return true;
+    return name === "data-cs-table-style" && element.localName === "table"
+      && (CS.table?.style?.fromText(value) ?? null) !== null;
+  }
+
   function conformAttributes(element) {
     for (const { name, value } of [...element.attributes]) {
       if (name === "class" || name === "id" || name === "contenteditable" || name.includes(":")
           || /^on/i.test(name) || name.startsWith("xmlns")
-          || (name.startsWith("data-") && name !== "data-cs-style" && name !== "data-cs-num")
+          || (name.startsWith("data-") && !isOwnMark(element, name, value))
           || (ADDRESSES.includes(name) && LOCAL.test(value))) {
         element.removeAttribute(name);
       } else if ((name === "alt" || name === "title") && LOCAL_TEXT.test(value)) {

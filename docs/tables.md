@@ -1,9 +1,11 @@
 # Tables
 
 `src/engine/table-model.js` (`CS.tableModel`) reads a table as a grid; `src/engine/table.js`
-(`CS.table`) holds every operation. Both are pure: they get a `<table>` element, normally a
-detached copy, and change it in place. Load order: `css-text.js`, `output-rules.js`,
-`table-model.js`, `table.js`.
+(`CS.table`) holds every operation, `src/engine/table-style.js` (`CS.table.style`) the table
+styles and `src/engine/table-models.js` (`CS.table.model`) the saved tables. All are pure: they
+get a `<table>` element, normally a detached copy, and change it in place. Load order:
+`css-text.js`, `output-rules.js`, `table-model.js`, `table.js`, `table-style.js`,
+`table-models.js`.
 
 ## Model
 
@@ -51,6 +53,9 @@ went through it before, is not changed. Nested tables are left alone.
 - `cellpadding`, or 1 px without it, becomes the padding of every cell that has none.
 - The two cells on a line get the same border: the wider wins, then that of the right or lower
   cell. The side of a spanning cell is one line, so the widest border along it counts.
+- A border or a fill written another way (px, a colour name, `bgcolor` alone) is rewritten in pt
+  and `#rrggbb`, with `bgcolor` beside `background-color`. A fill that is no plain colour (a
+  picture, transparency) stays as it is.
 - Every cell gets a width, see below.
 
 ## Rows and columns
@@ -80,8 +85,9 @@ went through it before, is not changed. Nested tables are left alone.
   table. When neither says enough (a table without any width, or px and % mixed in a table
   that is not in px), the cells stay as they are.
 - `insertColumn`: a table with a width keeps it. The new column takes the width of its
-  neighbour, then all are scaled back; a column under 20 px is refused (`too-narrow`; in a
-  table in % only with `measured`). Without a table width the table grows.
+  neighbour, then all are scaled back. Columns under 20 px already keep their width; when
+  another one would get under 20 px the call is refused (`too-narrow`; in a table in % only
+  with `measured`). Without a table width the table grows.
 - `deleteColumns`: a table in px gets narrower, percentages add up to 100 again.
 
 ## Formatting
@@ -102,7 +108,7 @@ went through it before, is not changed. Nested tables are left alone.
   theirs, a row made of spanning cells only gets the attribute on `tr`.
 - `headerRow(table, sel, on)` (no selection: first row), `headerCell(table, sel, on)`:
   `td` and `th`, attributes kept. On writes bold and centre inline where the cell says nothing;
-  off removes them only when the cell has both exactly so.
+  off removes each of the two on its own, and only when it is exactly what on writes.
 - `position(table, "left" | "center" | "right")`: CSS margins, and `align` for the centre only.
   With `align="left"` or `"right"` the following text would flow beside the table.
 - `cellPadding(table, sel, pt | { top, right, bottom, left })`: CSS on the cells; for the
@@ -118,6 +124,117 @@ went through it before, is not changed. Nested tables are left alone.
 - `preset(table, name)` replaces the borders and the shading: `grid` (0.5 pt black), `plain`
   (lines off), `header` (grid, first row header and grey), `banded` (light lines, every second
   row shaded from the first), `price` (no lines, last column right, the cells that reach into
-  the last row bold under a 1 pt line), `none` (no borders, no shading, nothing else changed).
+  the last row bold under a 1 pt line), `none` (no borders, no shading).
+- Every preset, `none` too, takes the text colour off the cells: it was chosen for the shading
+  that goes. A colour on the text inside a cell stays.
 - All except `none` also turn the first row back into data cells, as header off does, before
   they apply. Other bold, alignment and header cells stay, also those another preset wrote.
+- A preset on a table with a table style first takes the style off: its mark, and every line,
+  fill, text colour and bold written on the cells.
+
+## Table styles
+
+A style is plain data:
+
+```js
+{ name, header, total, firstColumn, lastColumn,   // text (optional) and four true / false
+  bandRows, bandCols,                             // 0 (off), 1 or 2 rows or columns per band
+  parts: { whole, header, total, firstColumn, lastColumn, band1, band2, bandCol1, bandCol2 } }
+```
+
+Every part is optional and may have `fill` (`#rrggbb` or `none`), `color` (`#rrggbb`), `bold`
+and `borders`: `top`, `bottom`, `left`, `right`, `insideH`, `insideV`, each
+`{ width (pt, up to 6), color, style }` or `{ style: "none" }`. The sides are those of the part's
+rectangle: `header.borders.bottom` is the line under the header row.
+
+| Call | Does |
+|---|---|
+| `apply(table, style, opts)` | `style` is a built-in name or a style object; replaces the whole look of the cells |
+| `applyAgain(table, opts)` | lays the parts of the table's own style out anew, after rows or columns changed |
+| `read(table)` | the style the table carries, or null |
+| `clear(table, opts)` | takes the style off and leaves thin black lines, like the preset `grid` |
+| `validate(style)` | list of faults, empty when the style can be used |
+| `names()`, `get(name)` | the built-in styles; `get` returns a copy |
+| `toText(style)` | the text of the mark, or null when the style is too long to be kept |
+
+`apply`, `applyAgain` and `clear` answer like the other calls; reasons `value` (not a style) and
+`no-style`. Built in: `Plain`, `Grid`, `Header`, `Banded`, `Banded columns`, `List`, `Accent 1`,
+`Accent 1 banded`, `Accent 1 list`, `Accent 2`, `Accent 3`. The names are identifiers.
+
+Where things go:
+
+- `data-cs-table-style` on the `<table>` holds the name of a built-in style, or the data of
+  another style as JSON. It has no look, may stay in the sent message, and is checked when it is
+  read; the paste engine keeps it when it can be read. The name of a style of the writer's own is
+  not in it, so `read` gives such a style without a name.
+- The mark is at most 1,500 characters. A longer style is written on the cells but not marked:
+  `read` gives null and `applyAgain` and `clear` answer `no-style`.
+- Header cells that a style made carry `data-cs-style="table-header"`.
+- Everything else is inline on the cells: borders on both sides of a line, `bgcolor` beside
+  `background-color`, `color`, `font-weight`. Nested tables are never touched.
+- The header is the first row: its cells become `th` as with `headerRow`. The total row is made
+  of the cells that reach into the last row. A table of one row is a header, not a total row.
+- A cell belongs to the row and column it starts in: a merged cell takes the band of its first
+  row and column, and the first column is made of the cells that start in it. The last column, like
+  the total row, is made of the cells that reach into it.
+- Row bands count the rows between header and total; column bands count between first and last
+  column and leave header and total out.
+- A later part wins over an earlier one: whole, column bands, row bands, first column, last
+  column, header, total.
+
+What belongs to the style and what to the writer: **a table style owns the look written on the
+cells**, that is fill, text colour, bold, the lines, and for the first row whether it is a header
+and its alignment. What the writer formats by hand on the text inside a cell belongs to the
+writer and is never changed by a style, with one exception below.
+
+| | `apply`, change of style | `applyAgain` | `clear` |
+|---|---|---|---|
+| Lines and fill of the cells | the style's; none where it sets none | the style's; another value stays where the style sets none | thin black lines, no fill |
+| Text colour and bold of the cells | the style's; none where it sets none | as above | none; header cells bold |
+| First row, style with a header | `th`, bold, centred | `th`, bold; an alignment set since stays | stays a header |
+| First row, style without one | data cells | stays as it is | stays as it is |
+| Alignment of other cells | stays | stays | stays |
+| Formats inside the cells | stay, except text colours where the style sets one | the same | stay |
+
+- The exception: where the style sets a text colour, colours on elements inside the cell are taken
+  off, or the text could not be read on the new fill. Links and nested tables keep theirs.
+- A cell without a text colour has the colour of the message.
+- `applyAgain` tells the style's values from the writer's by comparing: a value that the style
+  uses somewhere is taken to be the style's. This is how a header row that moved down loses its
+  look, and why shading a cell by hand in one of the style's own colours does not last.
+- A header cell with the mark that is not in the first row, as after a row was put above, becomes a
+  data cell. Header cells the writer made below the first row stay.
+- Applying the same style again without a change in between gives the same HTML, byte for byte.
+
+## Saved tables
+
+| Call | Does |
+|---|---|
+| `save(table, { text, name, measured })` | a model of plain data for `storage.local`; the table is not changed |
+| `insert(doc, model, opts)` | a new `<table>` element of the model |
+| `validate(model)` | list of faults, empty when the model can be inserted |
+
+A model holds the attributes and inline styles of the table, its row groups, rows, cells and
+`col` elements (so the structure, widths, cell formats and the table style). `text: true` keeps
+what stands in the cells and the caption; without it (the default) the cells are empty but keep
+the elements that only give a look. `save` works on a copy in the one form of `normalize`; a
+model inserted again gives exactly that HTML. Lengths are kept in pt, widths and heights in px or
+%, colours as `#rrggbb` and lines up to 6 pt; `save` converts other forms, `validate` refuses
+them.
+
+With `text: true` a picture is kept when its data is in the table itself (`data:` with PNG, JPEG
+or GIF in base64) and it has `width` and `height`.
+
+A stored model is not trusted. `validate` accepts known entries, a fixed list of elements and
+attributes and checked CSS values only; `insert` builds node by node and never reads HTML.
+Both `save` and `insert` throw a `TypeError` when the model is not acceptable. Limits: 1,000
+rows, 63 columns, 5,000 grid slots (rows times columns), 20,000 content nodes, 200,000
+characters of text, 2,000 characters in one attribute, and 300 kB for the whole model with its
+pictures. A cell with font, lines and widths takes about 240 bytes, so the size is reached at
+about 1,250 cells.
+
+Not kept: other pictures (`cid:`, linked), rounded corners and shadows, control characters,
+nested tables (their text stays, a line per row), `id`, `class`, `!important`
+declarations, CSS outside the list, negative lengths (except `text-indent`), lengths in `em`,
+`rem` or per cent, and addresses other than `http`, `https`
+and `mailto`.

@@ -194,9 +194,8 @@
       const slot = fitting[rivals.indexOf(img)];
       if (fitting.length < rivals.length || !slot || used.has(slot)) return;
       used.add(slot);
-      // A resized picture is left out: the size the RTF asks for has to agree as well.
-      const asked = { width: slot.goalWidth, height: slot.goalHeight };
-      if (slot.type && !slot.cropped && agree(asked, sizes[i])) found.set(img, slot);
+      // A picture resized in the document is taken: its size there is the wanted size times the scale.
+      if (slot.type && !slot.cropped) found.set(img, slot);
     });
     return found;
   }

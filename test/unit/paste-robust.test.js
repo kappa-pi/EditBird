@@ -8,6 +8,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readClip, runClip } from "../../tools/make-expected.mjs";
+import "../../src/engine/table-model.js";
+import "../../src/engine/table.js";
+import "../../src/engine/table-style.js";
 
 const { CS } = globalThis;
 const { window } = new JSDOM("");
@@ -226,6 +229,11 @@ test("a clip without any text gives its plain text, or says that it is empty", (
   const cut = run({ html: "<html xmlns:x='urn:schemas-microsoft-com:office:excel'><body><table><tr><td cla", plain: "a\tb" });
   assert.match(cut.html, /a\tb/);
   assert.deepEqual(cut.warnings, [{ id: "fallback", count: 1 }]);
+  // Text that arrived stays, and the caller learns that some did not.
+  const half = "<body><!--StartFragment--><table><tr><td>a</td><td";
+  assert.deepEqual(run({ html: half, plain: "a\tb" }).warnings, [{ id: "clip-cut", count: 1 }]);
+  assert.deepEqual(run({ html: half, plain: "a\tb" }, "text").warnings, []);
+  assert.deepEqual(run({ html: "<p>1 &lt; 2</p><p>a < b" }).warnings, []);
   const header = run({ html: "Version:1.0\r\nStartHTML:0000000105\r\nEndHTML:0000000200\r\n" });
   assert.equal(header.html, "");
   assert.deepEqual(header.warnings, [{ id: "empty", count: 1 }]);
@@ -277,4 +285,27 @@ test("one single Excel cell is text, not a table", () => {
   assert.equal(plain.cells, 0);
   assert.doesNotMatch(run({ html: cell("color:white;background:#1F3F7F", "light") }).html, /color/);
   assert.deepEqual(errors(plain.html), []);
+});
+
+test("the mark of a table style survives copy and paste when it can be read", () => {
+  const { style } = CS.table;
+  const doc = window.document.implementation.createHTMLDocument("");
+  doc.body.innerHTML = CS.table.create(doc, { rows: 2, cols: 2, font: "Aptos" });
+  const table = doc.querySelector("table");
+  for (const [i, c] of table.querySelectorAll("td").entries()) c.textContent = `cell ${i}`;
+  const pasted = () => {
+    const { html } = run({ html: `<html><body>${table.outerHTML}</body></html>`, plain: "x" });
+    return new window.DOMParser().parseFromString(html, "text/html").querySelector("table");
+  };
+  for (const look of ["Accent 1", { ...style.get("Accent 2"), name: "Own", total: true }]) {
+    style.apply(table, look);
+    const again = pasted();
+    assert.equal(again.getAttribute("data-cs-table-style"), table.getAttribute("data-cs-table-style"));
+    assert.equal(again.rows[0].cells[0].getAttribute("data-cs-style"), "table-header");
+    assert.equal(style.applyAgain(again).ok, true);
+  }
+  for (const text of ["nothing", "{", JSON.stringify(style.get("Accent 2")), "x".repeat(2000)]) {
+    table.setAttribute("data-cs-table-style", text);
+    assert.equal(pasted().hasAttribute("data-cs-table-style"), false, text.slice(0, 20));
+  }
 });

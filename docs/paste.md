@@ -8,7 +8,7 @@ that follows `docs/output-rules.md`. It is synchronous, has no side effects and 
 ```js
 const result = CS.paste.run(
   { html, plain, rtf, files: [{ name, type, dataUrl }] },
-  { window, mode: "keep", target: { fontFamily, sizePt, color }, keepUrls, pictureSizes },
+  { window, mode: "keep", target: { fontFamily, sizePt, color }, lists, keepUrls, pictureSizes },
 );
 // { html, source, mode, warnings: [{ id, count }], pictures: [{ index, status }], cells }
 ```
@@ -18,6 +18,7 @@ const result = CS.paste.run(
 | `window` | the window whose `DOMParser` and sanitiser are used |
 | `mode` | `keep` (default), `merge` or `text` |
 | `target` | used by `merge`: the font of the message |
+| `lists` | `real` (default): Word lists become `<ul>` and `<ol>`; `typed`: they stay text |
 | `keepUrls` | array or `Set` of addresses the sanitiser keeps as they are |
 | `pictureSizes` | `Map` or object: picture address to `{ width, height }` in px, for pictures without a size in the clip |
 | `source` | `word`, `excel`, `powerpoint`, `office` or `other` |
@@ -28,8 +29,8 @@ const result = CS.paste.run(
 can ask before a very large paste. Hidden cells are counted too.
 
 Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engine/sanitize.js`,
-`engine/output-rules.js`, then `engine/paste/` `detect.js`, `office-css.js`, `word.js`,
-`excel.js`, `pictures.js`, `clean.js`, `index.js`.
+`engine/output-rules.js`, `engine/list.js`, then `engine/paste/` `detect.js`, `office-css.js`,
+`word-lists.js`, `word.js`, `excel.js`, `pictures.js`, `clean.js`, `index.js`.
 
 ## Steps
 
@@ -45,24 +46,24 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    `padding` shorthands are expanded, sizes are given in `pt`, colours as `#rrggbb`. System colours
    get their usual value, a colour that lets the ground through is mixed with white. A font named
    alone gets the replacements of `CS.out.fontStack`.
-3. **Word** (`word.js`). List numbers and bullets stay as typed text, symbol fonts are replaced by
-   Unicode characters, and indents keep every marker right of the text edge. A marker without a
-   known character keeps its symbol font. Items of a real list are left alone. Paragraphs have both
-   margins. Table widths are reduced by the cell padding and the font is repeated on each cell.
+3. **Word** (`word.js`, `word-lists.js`). List paragraphs become real lists (see below). Items of
+   a real list are left alone. Paragraphs have both margins. Table widths are reduced by the cell
+   padding and the font is repeated on each cell.
 4. **Excel** (`excel.js`). Column widths and row heights go onto the cells, hidden rows and
    columns are removed, merged cells are kept, numbers are aligned as Excel shows them. One single
    cell becomes a piece of text with the font of the cell.
-5. **Hidden content** is removed: `display: none`, `visibility: hidden`, `mso-hide: all`,
-   `opacity: 0` and text of size 0.
+5. **Hidden content** is removed: `display: none`, `visibility: hidden`,
+   `opacity: 0` and text of size 0. `mso-hide: all` counts only in a clip of Word, Excel,
+   PowerPoint or Outlook; in other HTML the property goes and the text stays.
 6. **Pictures** (`pictures.js`). A `data:` raster picture or a web address is kept. A temporary
    file address is replaced by an offered picture file of the same name (or the only one, when the
    clip is one picture and no table), else by an RTF picture whose size agrees with the `<img>`
-   within 2 px (both the size the RTF asks for and the size after its scale), else by a grey
+   within 2 px (the size the RTF asks for times its scale, so a resized picture counts), else by a grey
    placeholder of the same size with alternative text. No RTF picture is used twice, and none when
-   it is cropped, resized or when several could be meant.
+   it is cropped or when several could be meant.
 7. **Mode** (`clean.js`). First a paragraph or `<div>` with a border becomes a table of one cell
    with that border, padding and fill. `keep` fills a missing font from `MsoNormal` (Word) or from
-   the `td` rule (Excel), but not on headings. `merge` removes family, size and colour and sets
+   the `td` rule (Excel, header cells too), but not on headings. `merge` removes family, size and colour and sets
    those of `target` on every block and cell; bold, italic, fills and borders stay, and text on a
    fill of the clip keeps the colour it has there. `text` uses `text/plain` only (Excel columns are
    tabs), drops one line end at the end, and skips steps 2 to 9.
@@ -70,7 +71,8 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    except `mso-line-height-rule` and empty spans are removed. Tables get `cellspacing`,
    `cellpadding`, `bgcolor` and cell widths, borders and padding are written in the shortest form,
    pictures get a width and height, empty cells and paragraphs get `<br>`.
-9. **Sanitise.** `CS.sanitize.clean` runs last.
+9. **Lists and sanitiser.** `CS.list.normalize` gives every list, also one that was real in the
+   clip, the form of `docs/lists.md`. `CS.sanitize.clean` runs last.
 
 If a step fails, the result is the sanitised fragment, brought into the output form when that
 still works, with the warning `fallback`. It holds no class, no picture without an address and no
@@ -81,12 +83,27 @@ The result has no lint error, with one exception: a picture from the web without
 a picture and breaks the rule `img-size`. The warning `picture-unsized` tells the caller, who can
 measure it and run again with `pictureSizes`.
 
+## Word lists
+
+Word writes a list as paragraphs: a typed number or bullet and the rule
+`mso-list: lN levelM lfoK`, with `@list` rules in the style block for the look of each level. They
+become nested `<ul>` and `<ol>` in the form of `docs/lists.md`, with `start` and `value` where the
+numbering does not begin at 1. The rules and limits are listed there.
+
+A list that real markup cannot show (`1.1.`, words around the number, Greek letters, leading
+zeros, a check mark or an arrow as the bullet), numbered headings, and every list with `lists: "typed"` stay paragraphs: the marker stays
+as typed text, symbol fonts are replaced by Unicode characters, and indents keep every marker right
+of the text edge. A marker without a known character keeps its symbol font. When the step that
+makes real lists fails, all lists stay typed, with the warning `lists-typed`.
+
 ## Warnings
 
 | `id` | Meaning |
 |---|---|
 | `empty` | the clip holds neither HTML nor text |
 | `fallback` | a step failed or the HTML was cut off; formatting is incomplete |
+| `clip-cut` | the HTML ends inside a tag: something behind it did not arrive |
+| `lists-typed` | the list step failed; the lists are typed text |
 | `hidden-removed` | hidden rows, text or elements were left out |
 | `picture-replaced` | a picture was taken from the offered file or from the RTF |
 | `picture-missing` | a picture could not be had |
@@ -104,11 +121,11 @@ of output, run the tool again and read the difference.
 
 ## Known limits
 
-- Word lists are paragraphs with typed markers, not `<ul>` or `<ol>`.
+- Outline numbering such as `1.1.` stays typed text; see `docs/lists.md` for the other limits of
+  Word lists.
 - Table styles that Word writes only into conditional blocks are not read.
 - Drawn shapes have no picture data in the RTF and become placeholders.
-- Cropped and resized pictures, and pictures of one size that are not all in the RTF, become
-  placeholders.
+- Cropped pictures, and pictures of one size that are not all in the RTF, become placeholders.
 - Web pages: rules for elements inside others (`.a td`), ids and attributes are not read.
 - A colour that lets the ground through is mixed with white, also on a coloured cell.
 - `merge` gives headings the size of the message.
