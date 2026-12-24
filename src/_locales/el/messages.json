@@ -1,22 +1,392 @@
 {
   "extensionName": {
-    "message": "Compose Studio",
-    "description": "Name of the add-on"
+    "message": "Compose Studio"
   },
   "extensionDescription": {
-    "message": "Πλουσιότερη μορφοποίηση στο παράθυρο σύνταξης: κείμενο, παράγραφοι, πίνακες, εικόνες και επικόλληση.",
-    "description": "Description shown in the add-on manager"
+    "message": "Πλουσιότερη μορφοποίηση στο παράθυρο σύνταξης: κείμενο, παράγραφοι, πίνακες, εικόνες και επικόλληση."
   },
   "composeActionTitle": {
-    "message": "Μορφοποίηση",
-    "description": "Button on the format toolbar of the compose window"
+    "message": "Μορφοποίηση"
+  },
+  "noSubject": {
+    "message": "(χωρίς θέμα)"
+  },
+  "decimalMark": {
+    "message": ","
+  },
+  "points": {
+    "message": "$1 στ."
+  },
+  "tabText": {
+    "message": "Μορφοποίηση κειμένου"
+  },
+  "tabInsert": {
+    "message": "Εισαγωγή"
+  },
+  "pin": {
+    "message": "Καρφίτσωμα"
+  },
+  "openPinned": {
+    "message": "Άνοιγμα του πλαισίου σε δικό του παράθυρο"
+  },
+  "openPanel": {
+    "message": "Άνοιγμα του πλαισίου μορφοποίησης"
+  },
+  "groupFont": {
+    "message": "Γραμματοσειρά"
+  },
+  "groupParagraph": {
+    "message": "Παράγραφος"
+  },
+  "groupWhole": {
+    "message": "Όλο το μήνυμα"
+  },
+  "groupAlign": {
+    "message": "Στοίχιση"
+  },
+  "groupIndent": {
+    "message": "Εσοχή"
+  },
+  "fontName": {
+    "message": "Γραμματοσειρά"
+  },
+  "fontList": {
+    "message": "Λίστα γραμματοσειρών"
+  },
+  "fontSize": {
+    "message": "Μέγεθος γραμματοσειράς (στ.)"
+  },
+  "sizeList": {
+    "message": "Λίστα μεγεθών"
+  },
+  "grow": {
+    "message": "Αύξηση μεγέθους γραμματοσειράς"
+  },
+  "shrink": {
+    "message": "Μείωση μεγέθους γραμματοσειράς"
+  },
+  "bold": {
+    "message": "Έντονη γραφή"
+  },
+  "italic": {
+    "message": "Πλάγια γραφή"
+  },
+  "underline": {
+    "message": "Υπογράμμιση"
+  },
+  "strike": {
+    "message": "Διακριτή διαγραφή"
+  },
+  "subscript": {
+    "message": "Δείκτης"
+  },
+  "superscript": {
+    "message": "Εκθέτης"
+  },
+  "clearFormatting": {
+    "message": "Απαλοιφή μορφοποίησης"
+  },
+  "glyph_bold": {
+    "message": "B"
+  },
+  "glyph_italic": {
+    "message": "I"
+  },
+  "glyph_underline": {
+    "message": "U"
+  },
+  "glyph_strike": {
+    "message": "ab"
+  },
+  "glyph_sub": {
+    "message": "x₂"
+  },
+  "glyph_sup": {
+    "message": "x²"
+  },
+  "glyph_grow": {
+    "message": "A▲"
+  },
+  "glyph_shrink": {
+    "message": "A▼"
+  },
+  "glyph_clear": {
+    "message": "Απαλοιφή"
+  },
+  "glyph_case": {
+    "message": "Αα ▾"
+  },
+  "changeCase": {
+    "message": "Αλλαγή πεζών-κεφαλαίων"
+  },
+  "case_sentence": {
+    "message": "Όπως σε πρόταση."
+  },
+  "case_lower": {
+    "message": "πεζά"
+  },
+  "case_upper": {
+    "message": "ΚΕΦΑΛΑΙΑ"
+  },
+  "case_title": {
+    "message": "Κάθε Λέξη Με Κεφαλαίο"
+  },
+  "case_toggle": {
+    "message": "εΝΑΛΛΑΓΗ πΕΖΩΝ-κΕΦΑΛΑΙΩΝ"
+  },
+  "textColor": {
+    "message": "Χρώμα γραμματοσειράς"
+  },
+  "highlightColor": {
+    "message": "Χρώμα επισήμανσης κειμένου"
+  },
+  "automatic": {
+    "message": "Αυτόματο"
+  },
+  "noColor": {
+    "message": "Χωρίς χρώμα"
+  },
+  "recentColors": {
+    "message": "Πρόσφατα χρώματα"
+  },
+  "recentColor": {
+    "message": "Πρόσφατο χρώμα"
+  },
+  "hexColor": {
+    "message": "Χρώμα ως #rrggbb"
+  },
+  "colorBlack": {
+    "message": "Μαύρο"
+  },
+  "colorDarkRed": {
+    "message": "Σκούρο κόκκινο"
+  },
+  "colorRed": {
+    "message": "Κόκκινο"
+  },
+  "colorOrange": {
+    "message": "Πορτοκαλί"
+  },
+  "colorYellow": {
+    "message": "Κίτρινο"
+  },
+  "colorLightGreen": {
+    "message": "Ανοιχτό πράσινο"
+  },
+  "colorBrightGreen": {
+    "message": "Έντονο πράσινο"
+  },
+  "colorGreen": {
+    "message": "Πράσινο"
+  },
+  "colorTurquoise": {
+    "message": "Τιρκουάζ"
+  },
+  "colorTeal": {
+    "message": "Γαλαζοπράσινο"
+  },
+  "colorLightBlue": {
+    "message": "Ανοιχτό μπλε"
+  },
+  "colorBlue": {
+    "message": "Μπλε"
+  },
+  "colorDarkBlue": {
+    "message": "Σκούρο μπλε"
+  },
+  "colorPink": {
+    "message": "Ροζ"
+  },
+  "colorPurple": {
+    "message": "Μωβ"
+  },
+  "colorDarkYellow": {
+    "message": "Σκούρο κίτρινο"
+  },
+  "colorGray": {
+    "message": "Γκρι"
+  },
+  "highlightYellow": {
+    "message": "Κίτρινη επισήμανση"
+  },
+  "removeHighlight": {
+    "message": "Κατάργηση επισήμανσης"
+  },
+  "alignLeft": {
+    "message": "Στοίχιση αριστερά"
+  },
+  "alignCenter": {
+    "message": "Στοίχιση στο κέντρο"
+  },
+  "alignRight": {
+    "message": "Στοίχιση δεξιά"
+  },
+  "alignJustify": {
+    "message": "Πλήρης στοίχιση"
+  },
+  "indentLess": {
+    "message": "Μείωση εσοχής"
+  },
+  "indentMore": {
+    "message": "Αύξηση εσοχής"
+  },
+  "lineSpacing": {
+    "message": "Διάστιχο"
+  },
+  "lineNormal": {
+    "message": "Προεπιλογή"
+  },
+  "lineExactly": {
+    "message": "Ακριβώς…"
+  },
+  "lineExact": {
+    "message": "Ακριβές διάστιχο (στ.)"
+  },
+  "lineExactShort": {
+    "message": "Ακριβώς (στ.)"
+  },
+  "spacing1": {
+    "message": "1,0"
+  },
+  "spacing115": {
+    "message": "1,15"
+  },
+  "spacing15": {
+    "message": "1,5"
+  },
+  "spacing2": {
+    "message": "2,0"
+  },
+  "spaceBefore": {
+    "message": "Πριν (στ.)"
+  },
+  "spaceAfter": {
+    "message": "Μετά (στ.)"
+  },
+  "spaceBoth": {
+    "message": "Συμπληρώστε και το διάστημα πριν και το διάστημα μετά."
+  },
+  "indentLeft": {
+    "message": "Εσοχή αριστερά (στ.)"
+  },
+  "indentRight": {
+    "message": "Εσοχή δεξιά (στ.)"
+  },
+  "indentFirst": {
+    "message": "Πρώτη γραμμή (στ.)"
+  },
+  "horizontalLine": {
+    "message": "Οριζόντια γραμμή"
+  },
+  "keepFont": {
+    "message": "Διατήρηση γραμματοσειρών"
+  },
+  "keepSize": {
+    "message": "Διατήρηση μεγεθών"
+  },
+  "keepSpacing": {
+    "message": "Διατήρηση διάστιχου"
+  },
+  "apply": {
+    "message": "Εφαρμογή"
+  },
+  "applyWhole": {
+    "message": "Εφαρμογή σε όλο το μήνυμα"
+  },
+  "insertNative": {
+    "message": "Αυτά τα κάνει το ίδιο το πρόγραμμα αλληλογραφίας:"
+  },
+  "nativeLink": {
+    "message": "Σύνδεσμος σε κείμενο: μενού Εισαγωγή, Σύνδεσμος (Ctrl+K)."
+  },
+  "nativeSymbols": {
+    "message": "Σύμβολα: μενού Εισαγωγή, Χαρακτήρες και σύμβολα."
+  },
+  "nativeUnderline": {
+    "message": "Απλή υπογράμμιση: Ctrl+U."
+  },
+  "nativePage": {
+    "message": "Χρώμα σελίδας: μενού Μορφή, Χρώματα και φόντο σελίδας."
+  },
+  "conditionFence": {
+    "message": "Ο δρομέας βρίσκεται σε παράθεση, προωθημένο μήνυμα ή υπογραφή. Αυτά δεν αλλάζουν."
+  },
+  "noticeFence": {
+    "message": "Η παράθεση, το προωθημένο μήνυμα ή η υπογραφή μέσα στην επιλογή έμεινε όπως ήταν."
+  },
+  "errorFence": {
+    "message": "Μορφοποιείται μόνο το δικό σας κείμενο, όχι παράθεση, προωθημένο μήνυμα ή υπογραφή."
+  },
+  "noticeBlockFormat": {
+    "message": "Αυτή η μορφοποίηση ανήκει σε ολόκληρη την παράγραφο. Επιλέξτε το κείμενό της για να την αλλάξετε."
+  },
+  "noticeListsTyped": {
+    "message": "Μια λίστα δεν μπόρεσε να γίνει κανονική λίστα και έμεινε ως απλό κείμενο."
+  },
+  "noticeClipCut": {
+    "message": "Το περιεχόμενο που επικολλήθηκε ήρθε ελλιπές. Ελέγξτε το τέλος του."
+  },
+  "noticePartial": {
+    "message": "Άλλαξε μόνο ένα μέρος (βήματα αναίρεσης: $1)."
+  },
+  "errorNotApplied": {
+    "message": "Η αλλαγή δεν μπόρεσε να γίνει εδώ. Το μήνυμα δεν άλλαξε."
+  },
+  "errorPlainText": {
+    "message": "Το μήνυμα είναι απλό κείμενο και δεν δέχεται μορφοποίηση."
+  },
+  "errorNotReady": {
+    "message": "Το παράθυρο σύνταξης δεν είναι έτοιμο. Δοκιμάστε ξανά σε λίγο. Αν αυτό μένει, κλείστε το παράθυρο του μηνύματος και ανοίξτε το ξανά."
+  },
+  "errorBadArgument": {
+    "message": "Αυτή η τιμή δεν γίνεται δεκτή. Ελέγξτε τι πληκτρολογήσατε."
+  },
+  "errorCommandFailed": {
+    "message": "Η αλλαγή απέτυχε και αναιρέθηκε."
+  },
+  "errorNotRestored": {
+    "message": "Η αλλαγή απέτυχε και δεν αναιρέθηκε πλήρως. Πατήστε Ctrl+Z και ελέγξτε το μήνυμα."
+  },
+  "errorNoSelection": {
+    "message": "Κάντε πρώτα κλικ μέσα στο μήνυμα."
+  },
+  "errorNoBlock": {
+    "message": "Δεν υπάρχει εδώ παράγραφος που να δέχεται αυτή τη μορφοποίηση."
+  },
+  "errorException": {
+    "message": "Κάτι πήγε στραβά στο πρόσθετο. Ελέγξτε το μήνυμα· με Ctrl+Z αναιρείται η τελευταία αλλαγή."
   },
   "optionsTitle": {
-    "message": "Επιλογές του Compose Studio",
-    "description": "Heading of the options page"
+    "message": "Επιλογές του Compose Studio"
   },
-  "inDevelopment": {
-    "message": "Το πρόσθετο βρίσκεται υπό ανάπτυξη. Δεν υπάρχουν ακόμη ρυθμίσεις.",
-    "description": "Text of pages that are not built yet"
+  "optionsLanguage": {
+    "message": "Γλώσσα του προσθέτου"
+  },
+  "languageAuto": {
+    "message": "Όπως το πρόγραμμα αλληλογραφίας"
+  },
+  "languageEnglish": {
+    "message": "English"
+  },
+  "languageGreek": {
+    "message": "Ελληνικά"
+  },
+  "optionsOpen": {
+    "message": "Το κουμπί «Μορφοποίηση» ανοίγει"
+  },
+  "openPopup": {
+    "message": "πλαίσιο κάτω από το κουμπί"
+  },
+  "openWindow": {
+    "message": "παράθυρο που μένει ανοιχτό δίπλα στο μήνυμα"
+  },
+  "optionsSaved": {
+    "message": "Αποθηκεύτηκε."
+  },
+  "optionsShortcuts": {
+    "message": "Οι συντομεύσεις πληκτρολογίου αλλάζουν στη Διαχείριση προσθέτων: μενού με το γρανάζι, Διαχείριση συντομεύσεων."
+  },
+  "optionsNames": {
+    "message": "Τα ονόματα των συντομεύσεων και του κουμπιού ακολουθούν τη γλώσσα του προγράμματος αλληλογραφίας."
   }
 }

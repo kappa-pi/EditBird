@@ -112,20 +112,13 @@
     return toPt({ top: t, right: r, bottom: b, left: l }[side]);
   }
 
-  // Covers what the align attribute gives (-moz-center) and the writing direction.
-  function alignOf(computed) {
-    const value = computed.textAlign.replace("-moz-", ""), rtl = computed.direction === "rtl";
-    if (value === "start") return rtl ? "right" : "left";
-    return value === "end" ? (rtl ? "left" : "right") : value;
-  }
-
-  // {multiple: n} or {exactPt: n}, as para.lineSpacing takes it; null when the text has none.
+  // {multiple: n} or {exactPt: n}, as para.lineSpacing takes it; "normal" when the text has neither.
   function lineHeight(elements) {
     const value = declared(elements, (el) => styleOf(el, "line-height"))?.value || "normal";
     const m = /^(\d*\.?\d+)(%|em)?$/i.exec(value);
     if (m) return { multiple: Number((m[1] / (m[2] === "%" ? 100 : 1)).toFixed(4)) };
     const pt = toPt(value);
-    return pt === null ? null : { exactPt: pt };
+    return pt === null ? "normal" : { exactPt: pt };
   }
 
   function paragraph(node, styleAt) {
@@ -133,7 +126,7 @@
     const block = CS.para.blockOf(node, document.body) || elements.find((el) => el.matches("td,th,body")) || document.body;
     const computed = styleAt(block);
     return {
-      align: alignOf(styleAt(elements.find((el) => el.matches(LAYOUT)) || block)),
+      align: CS.para.alignOf(styleAt(elements.find((el) => el.matches(LAYOUT)) || block)),
       lineHeight: lineHeight(elements),
       lineRule: declared(elements, (el) => styleOf(el, "mso-line-height-rule"))?.value || "auto",
       spaceBeforePt: margin(block, "top") ?? toPt(computed.marginTop),
@@ -164,9 +157,19 @@
     return out.length ? out : space.filter((n) => CS.char.units(n) > 0);
   }
   // The text nodes the range covers, or the node at the caret.
-  function nodesOf(range) {
-    const texts = range.collapsed ? [] : textsOf(range, 500);
+  function nodesOf(range, most) {
+    const texts = range.collapsed ? [] : textsOf(range, most);
     return texts.some((n) => !CS.island.isWs(n)) ? texts : [CS.island.nodeAt(range.startContainer, range.startOffset, false)];
+  }
+  // The same for the parts of many ranges (selected cells); enough of them tell the state.
+  const ENOUGH = 500;
+  function nodesIn(ranges, partsOf) {
+    const out = [];
+    for (const range of ranges) {
+      if (out.length >= ENOUGH) break;
+      for (const part of partsOf(range)) out.push(...nodesOf(part, ENOUGH - out.length));
+    }
+    return out;
   }
 
   // What text typed at the caret gets its formats from: a point between two elements is in neither.
@@ -214,8 +217,8 @@
     const plainText = CS.commands.isPlainText();
     const selected = CS.sel.current().ranges.map(CS.sel.rangeOf);
     if (!selected.length) return { plainText, inFence: false, kind: "text" };
-    const own = selected.flatMap((range) => CS.island.own(document, range).ranges);
-    const nodes = (own.length ? own : selected).flatMap(nodesOf), styleAt = styles();
+    const own = nodesIn(selected, (range) => CS.island.own(document, range).ranges);
+    const nodes = own.length ? own : nodesIn(selected, (range) => [range]), styleAt = styles();
     const caret = selected[0].collapsed ? typedIn(selected[0]) : null;
     const seen = common((caret ? [caret] : nodes).map((node) => character(node, styleAt)));
     return {

@@ -142,6 +142,9 @@ async function suite() {
   await exact("highlight none in part of a mark", P(marked("abc def")), pick("abc"), "font.highlight", { color: "none" }, P("abc" + marked(" def")));
   await exact("highlight none leaves the shading of a paragraph", "<p style=\"background-color: #eeeeee\">" + marked("abc") + "</p>", pick("abc"),
     "font.highlight", { color: "none" }, "<p style=\"background-color: #eeeeee\">abc</p>");
+  const mark = (s) => "<mark>" + s + "</mark>", yellow = (s) => S("background-color: #ffff00", s);
+  await exact("highlight none removes a mark element", P(mark("abc")), pick("abc"), "font.highlight", { color: "none" }, P("abc"));
+  await exact("highlight none in part of a mark element", P(mark("abc def")), pick("abc"), "font.highlight", { color: "none" }, P("abc" + yellow(" def")));
   await exact("bold off in part of bold text", P("<b>abc def</b>"), pick("def"), "font.bold", {}, P("<b>abc </b>def"));
   await exact("sup replaces sub", P("x<sub>2</sub>"), pick("2"), "font.sup", {}, P("x<sup>2</sup>"));
   // text that has the format in part, from the start of the paragraph: the editor's own command leaves
@@ -255,6 +258,26 @@ async function suite() {
   await caretCase("superscript, then subscript", P("abc"), 3, [["font.sup", {}], ["font.color", { color: "#ff0000" }], ["font.sub", {}]], P("abc<sub>" + red("Qw") + "</sub>"), { sub: true, sup: false });
   await caretCase("auto in coloured text", P(red("abc")), 1, [["font.color", { color: "auto" }]], P(red("a") + "Qw" + red("bc")), { color: "auto" });
   await caretCase("highlight none in marked text", P(marked("abc")), 3, [["font.highlight", { color: "none" }]], P(marked("abc") + "Qw"), { highlight: "none" });
+  await caretCase("highlight none in a mark element", P("<mark>abc</mark>"), 3, [["font.highlight", { color: "none" }]],
+    P(S("background-color: #ffff00", "abc") + "Qw"), { highlight: "none" });
+  await step("caret clear in a coloured paragraph", async () => {
+    const win = await freshWin(), d = editorDoc(win), b = d.body, fixture = "<p style=\"color: #ff0000\"><b>abc</b></p>";
+    win.document.getElementById("messageEditor").focus();
+    b.innerHTML = fixture;
+    clearUndo(win);
+    caretAt(d, "abc", 1);
+    const r = await run(win, "font.clear", {});
+    t.ok("caret clear in a coloured paragraph: one step, block-format", r.ok && r.steps === 1 && r.notice === "block-format", r);
+    t.ok("caret clear in a coloured paragraph: state", (await state(win)).bold === false, await state(win));
+    typeText(win, "Qw");
+    await sleep(80);
+    const want = "<p style=\"color: #ff0000\"><b>a</b>Qw<b>bc</b></p>";
+    t.ok("caret clear in a coloured paragraph: typed", html(win) === want, sdiff(want, html(win)));
+    cmd(win, "cmd_undo");
+    cmd(win, "cmd_undo");
+    await sleep(50);
+    t.ok("caret clear in a coloured paragraph: undo", html(win) === fixture, sdiff(fixture, html(win)));
+  });
   await caretCase("grow", P("abc"), 3, [["font.grow", {}], ["font.grow", {}]], P("abc" + S("font-size: 16pt", "Qw")), { sizePt: 16 });
   await caretCase("shrink", P("abc"), 0, [["font.shrink", {}]], P(S("font-size: 12pt", "Qw") + "abc"), { sizePt: 12 });
   await caretCase("clear", P("<b><i>abc</i></b>"), 1, [["font.clear", {}]], P("<b><i>a</i></b>Qw<b><i>bc</i></b>"), { bold: false, italic: false });

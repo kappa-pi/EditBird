@@ -323,8 +323,25 @@
     root.normalize();
     return true;
   }
+  // <mark> highlights by its name alone. As a span with that colour the rules above see it.
+  function unmark(mark) {
+    const span = mark.ownerDocument.createElement("span");
+    for (const a of mark.attributes) span.setAttribute(a.name, a.value);
+    if (!namesOf("background-color").some((name) => getStyle(span, name) !== null)) setStyle(span, { "background-color": "#ffff00" });
+    span.append(...mark.childNodes);
+    mark.replaceWith(span);
+    return span;
+  }
   // Takes one property away from the units from `from` to `to`.
-  const dropRun = (root, from, to, prop) => free(root, from, to, propRule(prop));
+  function dropRun(root, from, to, prop) {
+    if (prop === "background-color" && to > from) {
+      for (const mark of [...root.querySelectorAll("mark")]) {
+        const at = offsetOf(root, mark, 0);
+        if (at < to && at + units(mark) > from) unmark(mark);
+      }
+    }
+    return free(root, from, to, propRule(prop));
+  }
   const clear = (root, from, to) => free(root, from, to, clearRule);
   // ---- the toggles ----
   // tag: what is written; without one a span that draws the line. tags, prop, on: what is read, also
@@ -461,19 +478,20 @@
   // Takes the rule's formatting away for text typed into an empty span: the inline elements that
   // have it are split at the span, and what else they carry is put round the span again. A link is
   // not split. "none": nothing up to the root has it; "block": a whole block has it, which stays as
-  // it is, and so does the text; else "done".
-  function splitOut(span, root, rule) {
+  // it is, and so does the text; else "done". pastBlock: the elements inside such a block that have it
+  // are split all the same: "done-block".
+  function splitOut(span, root, rule, pastBlock = false) {
     let top = null, inLink = false, block = false;
     for (let n = span.parentNode; n && n !== root; n = n.parentNode) {
       if (n.nodeType !== 1) continue;
       if (n.matches("a[href]")) inLink = true;
       if (!rule.has(n)) continue;
       if (n.matches(NOT_INLINE)) block = true;
-      else if (!inLink) top = n;
+      else if (!inLink && !(pastBlock && block)) top = n;
     }
     const own = rule.has(span);
-    if (!own && (block || !top)) return block ? "block" : "none";
-    if (block) top = null;
+    if (!own && (!top || (block && !pastBlock))) return block ? "block" : "none";
+    if (block && !pastBlock) top = null;
     if (own) rule.strip(span);
     for (let inner = span; top && inner !== top && top.contains(inner);) {
       const p = inner.parentNode, right = partOf(p), shell = partOf(p);
@@ -490,10 +508,15 @@
       if (!p.hasChildNodes()) p.remove();
       if (p === top) break;
     }
-    return "done";
+    return block && pastBlock ? "done-block" : "done";
   }
-  const dropAtCaret = (span, root, prop) => splitOut(span, root, propRule(prop));
-  const clearAtCaret = (span, root) => splitOut(span, root, clearRule);
+  function dropAtCaret(span, root, prop) {
+    if (prop === "background-color") {
+      for (let n = span.parentNode; n && n !== root; n = n.parentNode) if (n.nodeName === "MARK") n = unmark(n);
+    }
+    return splitOut(span, root, propRule(prop));
+  }
+  const clearAtCaret = (span, root) => splitOut(span, root, clearRule, true);
 
   // Gives text typed into the empty span a format of FORMATS, or takes it away.
   function typeFormat(span, root, name, on) {

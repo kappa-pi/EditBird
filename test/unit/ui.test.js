@@ -1,0 +1,170 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// The pure parts of the panel, the menu, the shortcuts and the texts.
+
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+
+import { ACTIONS, MENU, PIN, TITLES } from "../../src/ui/shared/actions.js";
+import { BOUNDS, DEFAULTS, addRecent, validBounds, validRecent, validSettings } from "../../src/ui/shared/settings.js";
+import { FONTS, SIZES, follower, lineChoice, parseColor, parseNumber, pressed, sentences, showNumber } from "../../src/ui/shared/view.js";
+
+const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
+const manifest = JSON.parse(read("manifest.json"));
+const en = JSON.parse(read("_locales/en/messages.json"));
+const el = JSON.parse(read("_locales/el/messages.json"));
+const UI = ["background.js", "ui/panel/panel.js", "ui/options/options.js",
+  ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
+
+test("settings are checked when read", () => {
+  assert.deepEqual(validSettings(undefined), DEFAULTS);
+  assert.deepEqual(validSettings({ language: "el", open: "window", other: 1 }), { language: "el", open: "window" });
+  assert.deepEqual(validSettings({ language: "fr", open: 5 }), DEFAULTS);
+});
+
+test("the bounds of the pinned window are checked when read", () => {
+  assert.deepEqual(validBounds(null), BOUNDS);
+  assert.deepEqual(validBounds({ left: -1200, top: 40, width: 420, height: 800 }), { left: -1200, top: 40, width: 420, height: 800 });
+  assert.deepEqual(validBounds({ left: 10, width: 9000, height: "8" }), BOUNDS);
+});
+
+test("recent colours: checked, newest first, each once, eight at most", () => {
+  assert.deepEqual(validRecent("#000000"), []);
+  assert.deepEqual(validRecent(["#ff0000", "red", "#FF0000", 3, "#ff0000"]), ["#ff0000"]);
+  assert.deepEqual(addRecent(["#000000", "#ff0000"], "#FF0000"), ["#ff0000", "#000000"]);
+  const many = ["#000001", "#000002", "#000003", "#000004", "#000005", "#000006", "#000007", "#000008"];
+  assert.deepEqual(addRecent(many, "#000009"), ["#000009", ...many.slice(0, 7)]);
+});
+
+test("typed numbers and colours", () => {
+  for (const [text, value] of [["12", 12], ["10,5", 10.5], [" 10.5 pt ", 10.5], ["-18", -18], [".5", 0.5], ["12,5 στ.", 12.5], ["9στ", 9]]) {
+    assert.equal(parseNumber(text), value, text);
+  }
+  for (const text of ["", "a", "1.2.3", "12px", null]) assert.ok(Number.isNaN(parseNumber(text)), String(text));
+  assert.equal(showNumber(10.5), "10.5");
+  assert.equal(showNumber(1.149999), "1.15");
+  assert.equal(showNumber(null), "");
+  assert.equal(showNumber(12.75, ","), "12,75");
+  assert.equal(parseColor("FF00aa"), "#ff00aa");
+  assert.equal(parseColor(" #123456 "), "#123456");
+  assert.equal(parseColor("#fff"), null);
+  assert.equal(parseColor("auto"), null);
+});
+
+test("the state on screen", () => {
+  assert.equal(pressed(true), "true");
+  assert.equal(pressed(false), "false");
+  assert.equal(pressed(null), "mixed");
+  assert.equal(pressed(undefined), "false");
+  assert.deepEqual(lineChoice("normal"), { choice: "normal", exact: "" });
+  assert.deepEqual(lineChoice({ multiple: 1.5 }), { choice: "1.5", exact: "" });
+  assert.deepEqual(lineChoice({ exactPt: 18 }), { choice: "exact", exact: "18" });
+  assert.deepEqual(lineChoice({ multiple: 1.15 }, ","), { choice: "1.15", exact: "" });
+  assert.deepEqual(lineChoice({ exactPt: 13.5 }, ","), { choice: "exact", exact: "13,5" });
+  assert.deepEqual(lineChoice(null), { choice: "", exact: "" });
+});
+
+test("an answer becomes sentences that exist in both languages", () => {
+  assert.deepEqual(sentences(null), []);
+  assert.deepEqual(sentences({ ok: true, steps: 1, notice: null }), []);
+  assert.deepEqual(sentences({ ok: true, steps: 1, notice: "block-format" }), [["noticeBlockFormat", 1]]);
+  assert.deepEqual(sentences({ ok: false, steps: 2, error: "fence" }), [["errorFence"], ["noticePartial", 2]]);
+  assert.deepEqual(sentences({ ok: false, steps: 0, error: "something new" }), [["errorException"]]);
+  const codes = ["fence", "block-format", "not-applied", "plain-text", "not-ready", "bad-argument", "command-failed",
+    "not-restored", "lists-typed", "clip-cut", "no-selection", "no-block", "exception"];
+  for (const code of codes) {
+    const found = [...sentences({ ok: false, steps: 0, error: code }), ...sentences({ ok: true, steps: 0, notice: code })];
+    assert.ok(found.length, code);
+    for (const [name] of found) assert.ok(en[name] && el[name], name);
+    if (code !== "exception" && code !== "lists-typed" && code !== "clip-cut" && code !== "block-format") {
+      assert.ok(found.some(([name]) => name !== "errorException"), code);
+    }
+  }
+});
+
+test("the pinned window follows the compose window that had the focus last", () => {
+  const f = follower([1, 2]);
+  assert.equal(f.current(), 2);
+  f.focus(1);
+  assert.equal(f.current(), 1);
+  f.remove(1);
+  assert.equal(f.current(), 2);
+  f.remove(2);
+  assert.equal(f.current(), null);
+});
+
+const commands = () => {
+  const context = vm.createContext({ CS: {} });
+  vm.runInContext(read("compose/commands.js"), context);
+  return context.CS.commands;
+};
+
+test("every action runs a command that exists and has a title", () => {
+  const known = commands();
+  for (const [name, [id]] of Object.entries(ACTIONS)) {
+    assert.ok(known.has(id), `${name}: ${id}`);
+    assert.ok(en[TITLES[name]], `title of ${name}`);
+  }
+  const panel = [...read("ui/panel/panel.js").matchAll(/"((?:font|para|insert|message)\.[A-Za-z]+)"/g)].map((m) => m[1]);
+  assert.ok(panel.length > 15);
+  for (const id of panel) assert.ok(known.has(id), id);
+  const entries = [];
+  const walk = (entry) => {
+    if (typeof entry === "string") entries.push(entry);
+    else {
+      assert.ok(en[entry.title] && el[entry.title], entry.title);
+      entry.items.forEach(walk);
+    }
+  };
+  MENU.forEach(walk);
+  assert.equal(new Set(entries).size, entries.length);
+  for (const name of entries) assert.ok(name === PIN || ACTIONS[name], name);
+});
+
+test("every shortcut names an action and takes Alt+Shift and a letter of its own", () => {
+  const keys = Object.values(manifest.commands).map((c) => c.suggested_key.default);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const k of keys) assert.match(k, /^Alt\+Shift\+[A-Z]$/);
+  // Alt+Shift and the access key of a menu of the compose window opens that menu instead (English program:
+  // File, Edit, View, Insert, Format, Options, Security, Tools, Help)
+  for (const k of keys) assert.ok(!"FEVIOPCTH".includes(k.at(-1)), `${k} is the access key of a menu`);
+  for (const name of Object.keys(manifest.commands)) {
+    assert.ok(name === "_execute_compose_action" || name === PIN || ACTIONS[name], name);
+  }
+});
+
+test("both languages have the same texts, and every text that is named exists", () => {
+  assert.deepEqual(Object.keys(el), Object.keys(en));
+  for (const table of [en, el]) {
+    for (const [name, value] of Object.entries(table)) {
+      assert.match(name, /^[A-Za-z0-9_]+$/);
+      assert.ok(value.message.trim(), name);
+    }
+  }
+  const pages = read("ui/options/options.html");
+  const named = new Set([...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g),
+    ...pages.matchAll(/data-i18n="(\w+)"/g)].map((m) => m[1]));
+  const code = UI.map(read).join("\n");
+  for (const m of code.matchAll(/(?:msg\(|word\(|"data-i18n": )"(\w+)"/g)) named.add(m[1]);
+  for (const name of named) assert.ok(en[name], name);
+  // no text that nothing names: the whole name stands in a source file, or its stem does
+  const all = code + pages + JSON.stringify(manifest);
+  for (const name of Object.keys(en)) {
+    const stem = name.match(/^(glyph_|case_)/)?.[1] ?? (/^align[A-Z]/.test(name) ? "`align$" : null);
+    assert.ok(all.includes(stem ?? name), `${name} is not used`);
+  }
+});
+
+test("lists of the panel are those of the commands", () => {
+  const rules = read("engine/output-rules.js"), char = read("engine/char.js");
+  for (const name of FONTS) assert.ok(rules.includes(name), name);
+  assert.ok(char.includes(SIZES.join(", ")));
+});
+
+test("no unsafe way to build a page", () => {
+  for (const path of UI) assert.doesNotMatch(read(path), /innerHTML|insertAdjacentHTML|outerHTML|new Function|\beval\(/, path);
+});

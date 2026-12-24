@@ -2,6 +2,28 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import { localize } from "../shared/i18n.js";
+// The options page: two choices, stored as storage.local "settings".
 
-localize();
+import { localize, msg, useLanguage } from "../shared/i18n.js";
+import { validSettings } from "../shared/settings.js";
+
+const NAMES = ["language", "open"];
+const choice = (name) => document.getElementById(name);
+
+async function show() {
+  const settings = validSettings((await browser.storage.local.get("settings")).settings);
+  await useLanguage(settings.language);
+  localize();
+  for (const name of NAMES) choice(name).value = settings[name];
+}
+
+for (const name of NAMES) {
+  choice(name).addEventListener("change", async () => {
+    const settings = validSettings(Object.fromEntries(NAMES.map((n) => [n, choice(n).value])));
+    await browser.storage.local.set({ settings });
+    await show();
+    document.getElementById("saved").textContent = msg("optionsSaved");
+  });
+}
+
+show();

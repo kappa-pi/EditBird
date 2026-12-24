@@ -129,6 +129,14 @@
     return true;
   }
 
+  // The alignment a computed style shows. Covers what the align attribute gives (-moz-center) and the
+  // writing direction.
+  function alignOf(computed) {
+    const value = computed.textAlign.replace("-moz-", ""), rtl = computed.direction === "rtl";
+    if (value === "start") return rtl ? "right" : "left";
+    return value === "end" ? (rtl ? "left" : "right") : value;
+  }
+
   // value: left, center, right or justify.
   function setAlign(blocks, value) {
     for (const el of blocks) {
@@ -137,10 +145,12 @@
     }
   }
 
-  // The declarations of a line spacing: {multiple} or {exactPt}; null when it is neither or both.
-  function lineSpacing({ multiple, exactPt } = {}) {
+  // The declarations of a line spacing: one of {multiple}, {exactPt} and {clear: true}, which takes
+  // it away; null when it is none of them or more than one.
+  function lineSpacing({ multiple, exactPt, clear } = {}) {
     const given = (v) => v !== undefined && v !== null;
-    if (given(multiple) === given(exactPt)) return null;
+    if (clear === true && !given(multiple) && !given(exactPt)) return { "line-height": null, "mso-line-height-rule": null };
+    if (given(clear) || given(multiple) === given(exactPt)) return null;
     if (given(multiple)) {
       if (!Number.isFinite(multiple) || multiple < 0.5 || multiple > 10) return null;
       return { "line-height": String(Number(multiple.toFixed(2))), "mso-line-height-rule": null };
@@ -210,7 +220,7 @@
   }
 
   CS.para = {
-    isBlock, blockOf, paragraphsIn, wrapLine, marginOf, setMargins, setSpace, setAlign, lineSpacing,
+    isBlock, blockOf, paragraphsIn, wrapLine, marginOf, setMargins, setSpace, alignOf, setAlign, lineSpacing,
     setLineSpacing, setIndent, rule, formatAll,
   };
 })((globalThis.CS = globalThis.CS || {}));

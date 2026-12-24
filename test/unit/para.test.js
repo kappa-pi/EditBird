@@ -86,7 +86,8 @@ test("alignment replaces the align attribute", () => {
 test("line spacing is a multiple or an exact height, not both", () => {
   assert.deepEqual(CS.para.lineSpacing({ multiple: 1.5 }), { "line-height": "1.5", "mso-line-height-rule": null });
   assert.deepEqual(CS.para.lineSpacing({ exactPt: 18 }), { "line-height": "18pt", "mso-line-height-rule": "exactly" });
-  for (const bad of [{}, { multiple: 1, exactPt: 12 }, { multiple: 0 }, { exactPt: -1 }, { multiple: NaN }]) {
+  assert.deepEqual(CS.para.lineSpacing({ clear: true }), { "line-height": null, "mso-line-height-rule": null });
+  for (const bad of [{}, { clear: false }, { clear: true, multiple: 1 }, { multiple: 1, exactPt: 12 }, { multiple: 0 }, { exactPt: -1 }, { multiple: NaN }]) {
     assert.equal(CS.para.lineSpacing(bad), null);
   }
 });

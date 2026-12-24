@@ -8,10 +8,10 @@ the message document; everything with fields lives in extension pages.
 
 | Folder | Runs in | Job |
 |---|---|---|
-| `src/engine/` | compose window, and Node.js for tests | pure functions: CSS text, sanitiser, output rules, islands, character and paragraph formatting |
+| `src/engine/` | compose window, and Node.js for tests | pure functions: CSS text, sanitiser, output rules, islands, character and paragraph formatting, tables, the check for Outlook |
 | `src/compose/` | compose window (compose scripts) | reads the selection, listens, applies results |
-| `src/background.js` | event page | routes menus and shortcuts; holds no state that matters |
-| `src/ui/` | extension pages | panel, dialogs, options |
+| `src/background.js` | event page (module) | context menu, shortcuts, the pinned window; holds no state that matters |
+| `src/ui/` | extension pages | panel, pinned window, options (`docs/ui.md`) |
 | `src/vendor/` | compose window | unmodified third-party files, see `VENDOR.md` |
 
 ## The message changes only through `execCommand`
@@ -32,7 +32,8 @@ document and clears the undo history.
 `CS.commands.run(id, args)` is the only way a menu, shortcut or panel changes the message. It
 answers `{ok, steps, notice, error}`. The background page sends `{cs: "run", id, args}` to the
 compose tab; `{cs: "state"}` answers `CS.state.read()`, the formatting at the selection (a value
-that differs within the selection is `null`).
+that differs within the selection is `null`; `lineHeight` is `"normal"` for text without a line
+spacing of its own).
 
 | Level | How | Used by |
 |---|---|---|
@@ -52,7 +53,7 @@ that differs within the selection is `null`).
 | `font.case` | `{mode}` | `upper`, `lower`, `sentence`, `title`, `toggle`: changes the text only; at a caret the word there |
 | `para.space` | `{beforePt, afterPt}` | `margin-top`, `margin-bottom` |
 | `para.align` | `{value}` | `text-align`; the `align` attribute goes |
-| `para.lineSpacing` | `{multiple}` or `{exactPt}` | `line-height`; exact adds `mso-line-height-rule: exactly` |
+| `para.lineSpacing` | `{multiple}`, `{exactPt}` or `{clear: true}` | `line-height`; exact adds `mso-line-height-rule: exactly`; clear takes both away |
 | `para.indent` | `{leftPt, rightPt, firstLinePt}` | side margins and `text-indent`, with both other margins |
 | `para.indentMore`, `para.indentLess` | - | 18 pt steps of the left margin |
 | `insert.hr` | - | a horizontal line behind the paragraph or list, in front of it from its start; the same in attributes and style |
@@ -90,7 +91,10 @@ commands do, which is why those are level B.
 - A command that takes a format away at a caret splits the elements that have it and puts the caret
   between the parts: a `<span>` without a style is never left. Where nothing has the format, nothing is
   written (`steps: 0`). Where the whole block has it, nothing is written either, and `notice` is
-  `block-format`: select the text to change the block.
+  `block-format`: select the text to change the block. `font.clear` still takes the inline formats
+  round the caret away in such a block (`steps: 1`, `notice: "block-format"`).
+- `font.highlight` with `none` also removes a `<mark>` element; what is not covered of it becomes a
+  `<span>` with the same colour.
 - Taking a property away from part of an element hands it to the text around that part, unless that
   text sets it itself.
 - The editor marks what it inserted with `_moz` attributes, which `innerHTML` does not show. A `<span>`
@@ -155,10 +159,16 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 |---|---|---|---|
 | `CS.cssText` | `engine/css-text.js` | - | parse and write declarations and style blocks, lengths, colours |
 | `CS.sanitize` | `engine/sanitize.js` | `vendor/purify.min.js`, `CS.cssText` | `clean(html, {window, keepUrls})` returns `{html, removed}` |
-| `CS.out` | `engine/output-rules.js` | `CS.cssText` | font stacks and `lintHtml(html, {window, skipFenced})` |
+| `CS.out` | `engine/output-rules.js` | `CS.cssText` | font stacks, `lintHtml(html, {window, skipFenced})` and `lintTree(element, {skipFenced})` |
 | `CS.island` | `engine/island.js` | - | fences and the own parts of a selection, the island of a target, child-index paths |
 | `CS.char` | `engine/char.js` | `CS.cssText` | positions in text units, character properties, clearing, letter case, the empty span at a caret, on a copy |
 | `CS.para` | `engine/para.js` | `CS.cssText`, `CS.island` | paragraphs and loose lines of a selection; alignment, spacing, indent, the line, the format of a whole message |
+| `CS.list` | `engine/list.js` | `CS.cssText` | operations on `<ul>` and `<ol>` and their one output form, on a copy (`docs/lists.md`) |
+| `CS.paste.wordLists` | `engine/paste/word-lists.js` | `CS.cssText`, `CS.list` | real lists from the list paragraphs of Word |
+| `CS.tableOps` | `engine/table.js` | `CS.tableModel` | inner calls of the table engine for the two files below |
+| `CS.table.style` | `engine/table-style.js` | `CS.table`, `CS.tableOps` | table styles: apply, apply again, read, clear, validate; the paste engine asks it, when loaded, whether a style mark can be read |
+| `CS.table.model` | `engine/table-models.js` | `CS.table.style`, `CS.out` | saved tables: save, insert, validate |
+| `CS.check` | `engine/check.js` | `CS.cssText`, `CS.out` | `run(root, {skipFenced})`, the findings of "Check for Outlook" |
 | `CS.sel` | `compose/selection.js` | `CS.island` | read, put back and keep the selection and the clicked element |
 | `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel` | replaces an island in one undo step |
 | `CS.commands` | `compose/commands.js` | all above | the commands |
@@ -209,4 +219,4 @@ id to a translated string.
 `.gitattributes` gives every checkout LF line endings, whatever `core.autocrlf` says. The hashes in
 `VENDOR.md` and of the packages are taken over the bytes and would differ otherwise.
 
-The paste engine is described in `docs/paste.md`, the table engine in `docs/tables.md`.
+The paste engine is described in `docs/paste.md`, the table engine in `docs/tables.md`, the check in `docs/check.md`.

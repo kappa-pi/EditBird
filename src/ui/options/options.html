@@ -6,10 +6,30 @@
   <head>
     <meta charset="utf-8">
     <title data-i18n="optionsTitle"></title>
+    <link rel="stylesheet" href="../panel/panel.css">
   </head>
-  <body>
-    <h1 data-i18n="optionsTitle" style="font-size: 1.2em"></h1>
-    <p data-i18n="inDevelopment"></p>
+  <body class="options">
+    <h1 data-i18n="optionsTitle"></h1>
+    <p>
+      <label class="pair"><span data-i18n="optionsLanguage"></span>
+        <select id="language">
+          <option value="auto" data-i18n="languageAuto"></option>
+          <option value="en" data-i18n="languageEnglish"></option>
+          <option value="el" data-i18n="languageGreek"></option>
+        </select>
+      </label>
+    </p>
+    <p>
+      <label class="pair"><span data-i18n="optionsOpen"></span>
+        <select id="open">
+          <option value="popup" data-i18n="openPopup"></option>
+          <option value="window" data-i18n="openWindow"></option>
+        </select>
+      </label>
+    </p>
+    <div id="saved" role="status"></div>
+    <p data-i18n="optionsNames"></p>
+    <p data-i18n="optionsShortcuts"></p>
     <script type="module" src="options.js"></script>
   </body>
 </html>

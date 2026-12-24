@@ -23,3 +23,24 @@
 - End-to-end suites that run in Thunderbird.
 - Engine for pasting from Word, Excel and PowerPoint: mail-safe HTML in the modes keep, merge and text.
 - Table engine: grid model with spans, structure operations, borders, shading, widths, presets.
+- List engine: bulleted and numbered lists with styles, levels and start numbers in one mail-safe form.
+- Lists pasted from Word become real lists; a list that no real list can show stays typed text.
+- Table styles: eleven built-in looks with header, total, edge columns and banding, laid out anew after rows or columns
+  change. A style owns what is written on the cells; formats on the text inside stay, except text colours where the style
+  sets one.
+- Clearing a table style leaves thin lines and the header row. A table keeps its style through copy and paste.
+- Saved tables: a table kept as checked plain data and inserted again, with the pictures whose data is in it, up to 300 kB.
+- Check for Outlook: lists what a recipient would lose, with the place in the message.
+- Table engine: borders and fills of other programs are rewritten in pt and hex colours; header row off judges bold and
+  centring separately; a new column leaves narrow spacer columns as they are.
+- Clearing formatting at the caret takes the inline formats away also in a paragraph that carries a format of its own.
+- Removing the highlight also removes a `<mark>` element.
+- Panel under the "Format" button and as a window of its own: font, size, styles, colours, highlight, case, alignment,
+  indents, line and paragraph spacing, horizontal line, and the format of the whole message.
+- Context menu entries in the message and keyboard shortcuts.
+- Ctrl+B, Ctrl+I, Ctrl+U and the mail program's own buttons and Format menu entries for these run the add-on's
+  command when text is selected.
+- Greek texts show numbers with a comma and points as "στ.".
+- Works in compose windows that were open before the add-on was installed, updated or switched on.
+- Line spacing can be taken away again ("Default"). An alignment that is there already writes nothing.
+- Options: language of the add-on (English, Greek or that of the mail program) and what the button opens.

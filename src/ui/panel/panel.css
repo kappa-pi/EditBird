@@ -1,0 +1,84 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The popup and the pinned window. Also the options page. */
+
+:root {
+  color-scheme: light dark;
+  --back: #f9f9fb;
+  --field: #ffffff;
+  --text: #15141a;
+  --quiet: #5b5b66;
+  --line: #c8c8d0;
+  --hover: #e8e8ee;
+  --on: #cfe0fb;
+  --accent: #1f5fbf;
+  --note: #fff3c4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back: #23222b;
+    --field: #2f2e39;
+    --text: #fbfbfe;
+    --quiet: #bfbfc9;
+    --line: #55545f;
+    --hover: #3d3c48;
+    --on: #2d4a7c;
+    --accent: #8ab4f8;
+    --note: #4d431c;
+  }
+}
+
+body { margin: 0; padding: 4px 8px; width: 360px; background: var(--back); color: var(--text); font: message-box; }
+body[data-pinned], body.options { width: auto; min-width: 260px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+h1 { font-size: 1.2em; }
+#serves { color: var(--quiet); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[hidden] { display: none !important; }
+
+fieldset { border: 1px solid var(--line); border-radius: 4px; margin: 0 0 4px; padding: 1px 6px 4px; min-width: 0; }
+legend { color: var(--quiet); padding: 0 4px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 3px; }
+.caption { color: var(--quiet); margin-top: 6px; }
+.pair { display: inline-flex; align-items: center; gap: 3px; margin-right: 6px; }
+
+button, input, select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 3px; min-height: 24px; box-sizing: border-box; }
+button { min-width: 26px; padding: 0 6px; }
+button:hover:not(:disabled) { background: var(--hover); }
+button[aria-pressed="true"] { background: var(--on); border-color: var(--accent); }
+button[aria-pressed="mixed"] { border-style: dashed; border-color: var(--accent); }
+button:disabled, input:disabled, select:disabled { opacity: 0.5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+[role="tablist"] { display: flex; }
+[role="tab"] { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 2px 8px; }
+[role="tab"][aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+
+input { padding: 0 4px; }
+input.number { width: 4.5em; }
+input.hex { width: 6.5em; }
+.combo { display: inline-flex; }
+.combo input { border-radius: 3px 0 0 3px; }
+.combo.font input { width: 12em; }
+select.drop { width: 2.2em; border-radius: 0 3px 3px 0; margin-left: -1px; }
+
+.glyph-bold { font-weight: 700; }
+.glyph-italic { font-style: italic; font-family: serif; }
+.glyph-underline { text-decoration: underline; }
+.glyph-strike { text-decoration: line-through; }
+
+.row.heading { justify-content: space-between; }
+.row.heading .caption { margin-top: 0; }
+.row.swatches { gap: 2px; flex-wrap: nowrap; }
+#case { width: 4.6em; }
+.swatch { flex: 0 1 18px; min-width: 8px; min-height: 20px; padding: 0; background: var(--swatch); }
+.swatch:hover:not(:disabled) { background: var(--swatch); outline: 1px solid var(--text); }
+.swatch[aria-pressed="true"] { background: var(--swatch); border: 3px double var(--text); }
+
+svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.3; fill: none; vertical-align: middle; }
+
+#condition:not(:empty), #notice:not(:empty), #saved:not(:empty) { background: var(--note); border-radius: 3px; padding: 3px 6px; margin-bottom: 4px; }
+/* one sentence at a time: the popup gets no more than 600 px */
+#condition:has(+ #notice:not(:empty)) { display: none; }
+ul { padding-left: 18px; }

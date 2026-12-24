@@ -3,17 +3,51 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Compose script entry point: answers the messages of the other parts of the add-on.
-//   {cs: "run", id, args}  runs a command and answers {ok, steps, notice, error}
+//   {cs: "run", id, args}  runs a command and answers {ok, steps, notice, error}; with typed: true
+//                          only while the message has the keyboard, else the answer is null
 //   {cs: "state"}          answers the formatting at the selection
-// and asks the background page once, {cs: "hello"}, whether this window writes plain text.
+//   {cs: "plain"}          answers whether the window writes plain text
+//   {cs: "focus"}          gives the keyboard back to the message
+// takes over the mail program's own bold, italic, ... on a selection, and tells the background page
+// what came of it, {cs: "report", result}; and asks the background page once, {cs: "hello"}, whether
+// this window writes plain text.
 (function (CS) {
   "use strict";
   if (typeof browser === "undefined" || !browser.runtime?.onMessage) return;
-  browser.runtime.onMessage.addListener((message) => {
-    if (message?.cs === "run") return Promise.resolve(CS.commands.run(message.id, message.args));
+  // The background page puts the scripts into windows that were open before the add-on was. If they
+  // came twice, one set of listeners serves.
+  const first = !CS.listening;
+  CS.listening = true;
+  if (first) browser.runtime.onMessage.addListener((message) => {
+    if (message?.cs === "run") {
+      return Promise.resolve(message.typed && !document.hasFocus() ? null : CS.commands.run(message.id, message.args));
+    }
+    if (message?.cs === "plain") return Promise.resolve(CS.commands.isPlainText() === true);
     if (message?.cs === "state") return Promise.resolve(CS.state.read());
+    if (message?.cs === "focus") {
+      window.focus();
+      return Promise.resolve(true);
+    }
     return undefined;
   });
+
+  // The mail program's own bold, italic, underline, strikethrough, subscript and superscript, from a
+  // key, its toolbar or its Format menu: on a selection the command of the add-on runs instead, as the
+  // editor's one leaves text that has the format in part half done. At a caret the editor keeps them.
+  const OWN = {
+    formatBold: "font.bold", formatItalic: "font.italic", formatUnderline: "font.underline",
+    formatStrikeThrough: "font.strike", formatSubscript: "font.sub", formatSuperscript: "font.sup",
+  };
+  if (first) document.addEventListener("beforeinput", (event) => {
+    if (!Object.hasOwn(OWN, event.inputType) || !event.cancelable) return;
+    if (CS.commands.isPlainText() || window.getSelection().isCollapsed) return;
+    event.preventDefault();
+    // the editor takes no command while it asks
+    setTimeout(() => {
+      const result = CS.commands.run(OWN[event.inputType]);
+      browser.runtime.sendMessage({ cs: "report", result }).catch((e) => console.error(e));
+    }, 0);
+  }, true);
 
   // Without an answer the style tells: the mail program gives the body of a plain-text window this.
   const byStyle = () => document.body?.style.whiteSpace === "pre-wrap";

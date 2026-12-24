@@ -124,8 +124,9 @@
   }
 
   // Puts an empty span at the caret, the caret in it, for the text typed next. write(span, view) gives
-  // it its style: "none" when there is nothing to write, "block" when that is for the whole block. A
-  // span that ends up without a style does not stay; the caret stands in its place.
+  // it its style: "none" when there is nothing to write, "block" when that is for the whole block,
+  // "done-block" when it is written and the block keeps a format of its own.
+  // A span that ends up without a style does not stay; the caret stands in its place.
   // What the editor remembers is lost when the caret is put anew, so the span gets it, as far as it
   // differs from the text there. keep: false when it has to go; flip: a format to switch over in it.
   function atCaret(range, target, write, { keep = true, flip } = {}) {
@@ -145,11 +146,13 @@
       }
       const span = at && CS.char.emptySpan(view, at, offset);
       result = span ? write(span, view) : null;
-      if (result !== "done") return false;
+      if (result !== "done" && result !== "done-block") return false;
       for (const name of Object.keys(want)) if (want[name] !== shown[name]) CS.char.typeFormat(span, view, name, want[name]);
       return CS.char.isBare(span) ? CS.char.leaveSpan(span) : span;
     }, { content: target.content });
     if (!rep.ok || result === "done") return outcome(rep);
+    // the formats round the caret are gone, the block's own stays
+    if (result === "done-block") return { ...outcome(rep), notice: "block-format" };
     if (result !== "none" && result !== "block") return fail("not-applied");
     if (!keep) for (const name of Object.keys(typed)) if (typed[name] !== shown[name]) editorToggle(name);
     return result === "block" ? { ...done(0), notice: "block-format" } : done(0);
@@ -354,14 +357,17 @@
 
   // Changes the paragraphs of the selection, or of the selected cells, with one door call.
   // edit(blocks, shown): blocks are the copies, lines of loose text already made paragraphs;
-  // shown[i] = {wrapped, top, bottom, left} says how block i looked. A line that became a paragraph
+  // shown[i] = {wrapped, top, bottom, left, align} says how block i looked. A line that became a paragraph
   // has no margins, so that it looks as before. check(shown) gives an error or nothing.
   function onBlocks(range, cells, edit, check) {
     const ranges = cells ? cells.map(rangeIn) : [range];
     // blocks, and lines of loose text (arrays of nodes) that become paragraphs
     const found = ranges.flatMap((r) => CS.para.paragraphsIn(document.body, r)).filter((p) => Array.isArray(p) || !p.querySelector(CS.island.FENCE));
     if (!found.length) return fail("no-block");
-    const shown = found.map((p) => (Array.isArray(p) ? { wrapped: true, top: 0, bottom: 0, left: 0 } : { wrapped: false, ...shownMargins(p) }));
+    const alignAt = (el) => CS.para.alignOf(getComputedStyle(el));
+    const shown = found.map((p) => (Array.isArray(p)
+      ? { wrapped: true, top: 0, bottom: 0, left: 0, align: alignAt(p[0].parentNode) }
+      : { wrapped: false, ...shownMargins(p), align: alignAt(p) }));
     const wrong = check && check(shown, found);
     if (wrong) return fail(wrong);
     const nodes = found.flat(), run = document.createRange();
@@ -392,11 +398,15 @@
     },
   });
 
+  // Nothing is written when every paragraph shows the alignment already.
   register("para.align", {
     level: "C",
     run({ value }, { range, cells }) {
       if (!["left", "center", "right", "justify"].includes(value)) return fail("bad-argument");
-      return onBlocks(range, cells, (blocks) => CS.para.setAlign(blocks, value));
+      return onBlocks(range, cells, (blocks, shown) => {
+        if (shown.every((s) => s.align === value)) return false;
+        return CS.para.setAlign(blocks, value);
+      });
     },
   });
 
@@ -405,7 +415,11 @@
     run(args, { range, cells }) {
       const spacing = CS.para.lineSpacing(args);
       if (!spacing) return fail("bad-argument");
-      return onBlocks(range, cells, (blocks) => CS.para.setLineSpacing(blocks, spacing));
+      return onBlocks(range, cells, (blocks) => {
+        const has = (el) => Object.keys(spacing).some((name) => CS.cssText.getProp(el.getAttribute("style") || "", name) !== null);
+        if (args.clear && !blocks.some(has)) return false;
+        return CS.para.setLineSpacing(blocks, spacing);
+      });
     },
   });
 

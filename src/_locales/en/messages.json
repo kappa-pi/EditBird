@@ -1,22 +1,392 @@
 {
   "extensionName": {
-    "message": "Compose Studio",
-    "description": "Name of the add-on"
+    "message": "Compose Studio"
   },
   "extensionDescription": {
-    "message": "Richer formatting in the compose window: text, paragraphs, tables, pictures and paste.",
-    "description": "Description shown in the add-on manager"
+    "message": "Richer formatting in the compose window: text, paragraphs, tables, pictures and paste."
   },
   "composeActionTitle": {
-    "message": "Format",
-    "description": "Button on the format toolbar of the compose window"
+    "message": "Format"
+  },
+  "noSubject": {
+    "message": "(no subject)"
+  },
+  "decimalMark": {
+    "message": "."
+  },
+  "points": {
+    "message": "$1 pt"
+  },
+  "tabText": {
+    "message": "Format text"
+  },
+  "tabInsert": {
+    "message": "Insert"
+  },
+  "pin": {
+    "message": "Pin"
+  },
+  "openPinned": {
+    "message": "Open the panel in its own window"
+  },
+  "openPanel": {
+    "message": "Open the formatting panel"
+  },
+  "groupFont": {
+    "message": "Font"
+  },
+  "groupParagraph": {
+    "message": "Paragraph"
+  },
+  "groupWhole": {
+    "message": "Whole message"
+  },
+  "groupAlign": {
+    "message": "Alignment"
+  },
+  "groupIndent": {
+    "message": "Indent"
+  },
+  "fontName": {
+    "message": "Font"
+  },
+  "fontList": {
+    "message": "Font list"
+  },
+  "fontSize": {
+    "message": "Font size (pt)"
+  },
+  "sizeList": {
+    "message": "Font size list"
+  },
+  "grow": {
+    "message": "Increase font size"
+  },
+  "shrink": {
+    "message": "Decrease font size"
+  },
+  "bold": {
+    "message": "Bold"
+  },
+  "italic": {
+    "message": "Italic"
+  },
+  "underline": {
+    "message": "Underline"
+  },
+  "strike": {
+    "message": "Strikethrough"
+  },
+  "subscript": {
+    "message": "Subscript"
+  },
+  "superscript": {
+    "message": "Superscript"
+  },
+  "clearFormatting": {
+    "message": "Clear formatting"
+  },
+  "glyph_bold": {
+    "message": "B"
+  },
+  "glyph_italic": {
+    "message": "I"
+  },
+  "glyph_underline": {
+    "message": "U"
+  },
+  "glyph_strike": {
+    "message": "ab"
+  },
+  "glyph_sub": {
+    "message": "x₂"
+  },
+  "glyph_sup": {
+    "message": "x²"
+  },
+  "glyph_grow": {
+    "message": "A▲"
+  },
+  "glyph_shrink": {
+    "message": "A▼"
+  },
+  "glyph_clear": {
+    "message": "Clear"
+  },
+  "glyph_case": {
+    "message": "Aa ▾"
+  },
+  "changeCase": {
+    "message": "Change case"
+  },
+  "case_sentence": {
+    "message": "Sentence case."
+  },
+  "case_lower": {
+    "message": "lowercase"
+  },
+  "case_upper": {
+    "message": "UPPERCASE"
+  },
+  "case_title": {
+    "message": "Capitalize Each Word"
+  },
+  "case_toggle": {
+    "message": "tOGGLE cASE"
+  },
+  "textColor": {
+    "message": "Font colour"
+  },
+  "highlightColor": {
+    "message": "Text highlight colour"
+  },
+  "automatic": {
+    "message": "Automatic"
+  },
+  "noColor": {
+    "message": "No colour"
+  },
+  "recentColors": {
+    "message": "Recent colours"
+  },
+  "recentColor": {
+    "message": "Recent colour"
+  },
+  "hexColor": {
+    "message": "Colour as #rrggbb"
+  },
+  "colorBlack": {
+    "message": "Black"
+  },
+  "colorDarkRed": {
+    "message": "Dark red"
+  },
+  "colorRed": {
+    "message": "Red"
+  },
+  "colorOrange": {
+    "message": "Orange"
+  },
+  "colorYellow": {
+    "message": "Yellow"
+  },
+  "colorLightGreen": {
+    "message": "Light green"
+  },
+  "colorBrightGreen": {
+    "message": "Bright green"
+  },
+  "colorGreen": {
+    "message": "Green"
+  },
+  "colorTurquoise": {
+    "message": "Turquoise"
+  },
+  "colorTeal": {
+    "message": "Teal"
+  },
+  "colorLightBlue": {
+    "message": "Light blue"
+  },
+  "colorBlue": {
+    "message": "Blue"
+  },
+  "colorDarkBlue": {
+    "message": "Dark blue"
+  },
+  "colorPink": {
+    "message": "Pink"
+  },
+  "colorPurple": {
+    "message": "Purple"
+  },
+  "colorDarkYellow": {
+    "message": "Dark yellow"
+  },
+  "colorGray": {
+    "message": "Grey"
+  },
+  "highlightYellow": {
+    "message": "Highlight in yellow"
+  },
+  "removeHighlight": {
+    "message": "Remove highlight"
+  },
+  "alignLeft": {
+    "message": "Align left"
+  },
+  "alignCenter": {
+    "message": "Center"
+  },
+  "alignRight": {
+    "message": "Align right"
+  },
+  "alignJustify": {
+    "message": "Justify"
+  },
+  "indentLess": {
+    "message": "Decrease indent"
+  },
+  "indentMore": {
+    "message": "Increase indent"
+  },
+  "lineSpacing": {
+    "message": "Line spacing"
+  },
+  "lineNormal": {
+    "message": "Default"
+  },
+  "lineExactly": {
+    "message": "Exactly…"
+  },
+  "lineExact": {
+    "message": "Exact line height (pt)"
+  },
+  "lineExactShort": {
+    "message": "Exactly (pt)"
+  },
+  "spacing1": {
+    "message": "1.0"
+  },
+  "spacing115": {
+    "message": "1.15"
+  },
+  "spacing15": {
+    "message": "1.5"
+  },
+  "spacing2": {
+    "message": "2.0"
+  },
+  "spaceBefore": {
+    "message": "Before (pt)"
+  },
+  "spaceAfter": {
+    "message": "After (pt)"
+  },
+  "spaceBoth": {
+    "message": "Fill in both the space before and the space after."
+  },
+  "indentLeft": {
+    "message": "Left indent (pt)"
+  },
+  "indentRight": {
+    "message": "Right indent (pt)"
+  },
+  "indentFirst": {
+    "message": "First line (pt)"
+  },
+  "horizontalLine": {
+    "message": "Horizontal line"
+  },
+  "keepFont": {
+    "message": "Keep the fonts"
+  },
+  "keepSize": {
+    "message": "Keep the sizes"
+  },
+  "keepSpacing": {
+    "message": "Keep the spacing"
+  },
+  "apply": {
+    "message": "Apply"
+  },
+  "applyWhole": {
+    "message": "Apply to the whole message"
+  },
+  "insertNative": {
+    "message": "These the mail program does itself:"
+  },
+  "nativeLink": {
+    "message": "Link on text: Insert menu, Link (Ctrl+K)."
+  },
+  "nativeSymbols": {
+    "message": "Symbols: Insert menu, Characters and Symbols."
+  },
+  "nativeUnderline": {
+    "message": "Plain underline: Ctrl+U."
+  },
+  "nativePage": {
+    "message": "Page colour: Format menu, Page Colors and Background."
+  },
+  "conditionFence": {
+    "message": "The cursor is in a quote, a forwarded message or a signature. These are not changed."
+  },
+  "noticeFence": {
+    "message": "The quote, forwarded message or signature in the selection was left as it is."
+  },
+  "errorFence": {
+    "message": "Only your own text can be formatted, not a quote, a forwarded message or a signature."
+  },
+  "noticeBlockFormat": {
+    "message": "This format belongs to the whole paragraph. Select its text to change it."
+  },
+  "noticeListsTyped": {
+    "message": "A list could not be made into a real list and stays as typed text."
+  },
+  "noticeClipCut": {
+    "message": "The pasted content arrived incomplete. Check where it ends."
+  },
+  "noticePartial": {
+    "message": "Only a part was changed (undo steps: $1)."
+  },
+  "errorNotApplied": {
+    "message": "The change could not be made here. The message is unchanged."
+  },
+  "errorPlainText": {
+    "message": "This message is plain text, which has no formatting."
+  },
+  "errorNotReady": {
+    "message": "The compose window is not ready. Try again in a moment. If this stays, close the message window and open it again."
+  },
+  "errorBadArgument": {
+    "message": "That value cannot be used. Check what you typed."
+  },
+  "errorCommandFailed": {
+    "message": "The change failed and was undone."
+  },
+  "errorNotRestored": {
+    "message": "The change failed and could not be fully undone. Press Ctrl+Z and check the message."
+  },
+  "errorNoSelection": {
+    "message": "Click into the message first."
+  },
+  "errorNoBlock": {
+    "message": "There is no paragraph here that can take this format."
+  },
+  "errorException": {
+    "message": "Something went wrong in the add-on. Check the message; Ctrl+Z undoes the last change."
   },
   "optionsTitle": {
-    "message": "Compose Studio options",
-    "description": "Heading of the options page"
+    "message": "Compose Studio options"
   },
-  "inDevelopment": {
-    "message": "This add-on is in development. There is nothing to set yet.",
-    "description": "Text of pages that are not built yet"
+  "optionsLanguage": {
+    "message": "Language of the add-on"
+  },
+  "languageAuto": {
+    "message": "As the mail program"
+  },
+  "languageEnglish": {
+    "message": "English"
+  },
+  "languageGreek": {
+    "message": "Ελληνικά"
+  },
+  "optionsOpen": {
+    "message": "The Format button opens"
+  },
+  "openPopup": {
+    "message": "a panel under the button"
+  },
+  "openWindow": {
+    "message": "a window that stays open beside the message"
+  },
+  "optionsSaved": {
+    "message": "Saved."
+  },
+  "optionsShortcuts": {
+    "message": "Keyboard shortcuts are changed in the Add-ons Manager: gear menu, Manage Extension Shortcuts."
+  },
+  "optionsNames": {
+    "message": "Names of shortcuts and of the button in the toolbar follow the language of the mail program."
   }
 }

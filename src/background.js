@@ -2,11 +2,147 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// Event page. It will only route menus and shortcuts to the compose window.
-"use strict";
+// Event page: the context menu of the message, the shortcuts, the pinned window, and what the
+// button on the format toolbar opens. It changes a message only by {cs: "run"} to its compose tab.
 
-// {cs: "hello"} from a compose script: does its window write plain text?
+import { ACTIONS, MENU, PIN, TITLES } from "./ui/shared/actions.js";
+import { msg, useLanguage } from "./ui/shared/i18n.js";
+import { validBounds, validSettings } from "./ui/shared/settings.js";
+import { sentences } from "./ui/shared/view.js";
+
+const settings = async () => validSettings((await browser.storage.local.get("settings")).settings);
+
+// ---- the context menu and the button, set up anew on each load and on a change of the options ----
+const idOf = (entry) => (typeof entry === "string" ? entry : `menu-${entry.title}`);
+function addEntry(entry, parentId) {
+  const own = { contexts: ["compose_body"], ...(parentId ? { parentId } : {}) };
+  if (typeof entry === "string") {
+    browser.menus.create({ ...own, id: entry, title: msg(TITLES[entry]) });
+    return;
+  }
+  const id = idOf(entry);
+  browser.menus.create({ ...own, id, title: msg(entry.title) });
+  for (const item of entry.items) addEntry(item, id);
+}
+
+let ready = Promise.resolve(), hidden = false;
+function setUp() {
+  ready = ready.then(async () => {
+    const { open, language } = await settings();
+    await useLanguage(language);
+    // null: the popup of the manifest; "": no popup, the click is an event
+    await browser.composeAction.setPopup({ popup: open === "window" ? "" : null });
+    await browser.menus.removeAll();
+    for (const entry of MENU) addEntry(entry);
+    hidden = false;
+  }).catch((e) => console.error(e));
+  return ready;
+}
+
+// In a plain-text message the menu has no entries of the add-on.
+async function fitMenu(info, tab) {
+  if (!tab || !info.contexts.includes("compose_body")) return;
+  await ready;
+  const plain = (await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false)) === true;
+  if (plain === hidden) return;
+  hidden = plain;
+  for (const entry of MENU) await browser.menus.update(idOf(entry), { visible: !plain });
+  await browser.menus.refresh();
+}
+
+// ---- compose windows that were open before the add-on was installed, updated or switched on ----
+// The mail program puts the compose scripts into new windows only. The session store is empty then.
+async function reachOpen() {
+  if ((await browser.storage.session.get("reached")).reached) return;
+  await browser.storage.session.set({ reached: true });
+  const [{ js }] = browser.runtime.getManifest().compose_scripts;
+  for (const tab of (await browser.tabs.query({})).filter((x) => x.type === "messageCompose")) {
+    const there = await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => null);
+    if (typeof there === "boolean") continue;
+    await browser.scripting.executeScript({ target: { tabId: tab.id }, files: js }).catch((e) => console.error(e));
+  }
+}
+
+// ---- the pinned window: one at most ----
+let opening = Promise.resolve();
+function openPinned(windowId) {
+  opening = opening.then(async () => {
+    const there = await browser.runtime.sendMessage({ cs: "pinned?" }).catch(() => null);
+    if (there?.windowId) {
+      await browser.windows.update(there.windowId, { focused: true });
+      return there.windowId;
+    }
+    const { toolBounds } = await browser.storage.local.get("toolBounds");
+    const created = await browser.windows.create({
+      type: "popup",
+      url: browser.runtime.getURL(`ui/panel/panel.html?window=${windowId ?? ""}`),
+      ...validBounds(toolBounds),
+    });
+    return created.id;
+  }).catch((e) => console.error(e));
+  return opening;
+}
+
+// ---- menu entries and shortcuts ----
+const key = (tabId) => `last:${tabId}`;
+
+// What could not be said at the moment waits for the panel; the button shows that there is something.
+async function report(tabId, result) {
+  await ready;
+  const texts = sentences(result).map(([name, ...subs]) => msg(name, ...subs));
+  if (texts.length) await browser.storage.session.set({ [key(tabId)]: result });
+  else await browser.storage.session.remove(key(tabId));
+  await browser.composeAction.setBadgeText({ tabId, text: texts.length ? "!" : "" });
+  await browser.composeAction.setTitle({ tabId, title: texts.length ? texts.join(" ") : null });
+}
+
+async function lastResult(tabId) {
+  const found = (await browser.storage.session.get(key(tabId)))[key(tabId)] ?? null;
+  if (found) await report(tabId, null);
+  return found;
+}
+
+// typed: true for a shortcut, which counts only while the message has the keyboard.
+async function act(name, tab, typed = false) {
+  const found = tab ?? (await browser.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  // the shortcuts of an add-on reach every window of the mail program
+  if (found?.type !== "messageCompose") return;
+  if (name === PIN) {
+    await openPinned(found.windowId);
+    return;
+  }
+  if (!Object.hasOwn(ACTIONS, name)) return;
+  const [id, args] = ACTIONS[name];
+  const result = await browser.tabs.sendMessage(found.id, { cs: "run", id, args, typed })
+    .catch(() => ({ ok: false, steps: 0, error: "not-ready" }));
+  if (result) await report(found.id, result);
+}
+// A panel that has the keyboard runs the shortcut itself, for the message it serves.
+async function shortcut(name, tab) {
+  if (!(await browser.runtime.sendMessage({ cs: "shortcut", name }).catch(() => false))) await act(name, tab, true);
+}
+
+// ---- events, registered at once so that each of them wakes the page ----
 browser.runtime.onMessage.addListener((message, sender) => {
-  if (message?.cs !== "hello" || !sender.tab) return undefined;
-  return browser.compose.getComposeDetails(sender.tab.id).then((details) => ({ plainText: !!details.isPlainText }));
+  // {cs: "hello"} from a compose script: does its window write plain text?
+  if (message?.cs === "hello" && sender.tab) {
+    return browser.compose.getComposeDetails(sender.tab.id).then((details) => ({ plainText: !!details.isPlainText }));
+  }
+  // {cs: "report"} from a compose script: what came of a command that no panel sent
+  if (message?.cs === "report" && sender.tab) return report(sender.tab.id, message.result);
+  if (message?.cs === "pin") return openPinned(message.windowId);
+  if (message?.cs === "last-result") return lastResult(message.tabId);
+  return undefined;
 });
+browser.menus.onClicked.addListener((info, tab) => act(info.menuItemId, tab));
+browser.menus.onShown.addListener(fitMenu);
+browser.commands.onCommand.addListener(shortcut);
+browser.composeAction.onClicked.addListener((tab) => openPinned(tab.windowId));
+browser.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.settings) setUp();
+});
+// nothing to do but to load: the menu and the button are set up below
+browser.runtime.onStartup.addListener(() => {});
+
+setUp();
+reachOpen().catch((e) => console.error(e));

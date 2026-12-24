@@ -12,6 +12,7 @@ async function suite() {
   const { run, state, html, steps, undo, step, exact } = k;
   const style = (re) => new RegExp("<p style=\"[^\"]*" + re);
   const indented = (x) => "<p style=\"margin-top: 0pt; margin-bottom: 0pt; margin-left: 36pt\">" + x + "</p>";
+  const centred = (x) => "<p style=\"text-align: center\">" + x + "</p>";
   const FORMAT = { fontName: "Georgia", sizePt: 13, lineSpacing: 1.5 };
   const HR = "<hr size=\"1\" color=\"#a0a0a0\" noshade=\"\" style=\"border: none; border-top: 1pt solid #a0a0a0\">";
 
@@ -19,25 +20,26 @@ async function suite() {
     { name: "align centre", id: "para.align", args: { value: "center" }, out: style("text-align: center"), state: ["align", "center"] },
     { name: "align right", id: "para.align", args: { value: "right" }, out: style("text-align: right"), state: ["align", "right"] },
     { name: "align justify", id: "para.align", args: { value: "justify" }, out: style("text-align: justify"), state: ["align", "justify"] },
-    { name: "align left", id: "para.align", args: { value: "left" }, out: style("text-align: left"), state: ["align", "left"] },
+    { name: "align left", id: "para.align", args: { value: "left" }, prepare: [["para.align", { value: "center" }]], word: centred, from: "text-align: center", to: "text-align: left", out: style("text-align: left"), state: ["align", "left"] },
     { name: "line multiple", id: "para.lineSpacing", args: { multiple: 1.5 }, out: style("line-height: 1.5"), state: (b, a) => a.lineHeight.multiple === 1.5 && a.lineRule === "auto" },
     { name: "line exact", id: "para.lineSpacing", args: { exactPt: 18 }, out: style("line-height: 18pt; mso-line-height-rule: exactly"), state: (b, a) => a.lineHeight.exactPt === 18 && a.lineRule === "exactly" },
     { name: "indent", id: "para.indent", args: { leftPt: 36, rightPt: 9, firstLinePt: -18 }, out: style("margin-right: 9pt; margin-bottom: [0-9.]+pt; margin-left: 36pt; text-indent: -18pt"), state: (b, a) => a.indentLeftPt === 36 && a.indentRightPt === 9 && a.firstLinePt === -18 },
     { name: "indent more", id: "para.indentMore", args: {}, out: style("margin-left: 18pt"), state: ["indentLeftPt", 18] },
-    { name: "indent less", id: "para.indentLess", args: {}, prepare: [["para.indent", { leftPt: 36 }]], word: indented, out: style("margin-left: 18pt"), state: ["indentLeftPt", 18] },
+    { name: "indent less", id: "para.indentLess", args: {}, prepare: [["para.indent", { leftPt: 36 }]], word: indented, from: "margin-left: 36pt", to: "margin-left: 18pt", out: style("margin-left: 18pt"), state: ["indentLeftPt", 18] },
     { name: "hr", id: "insert.hr", args: {}, once: true, out: new RegExp(HR), picked: null },
     { name: "message format", id: "message.format", args: FORMAT, whole: true, out: style("font-family: Georgia, 'Times New Roman', serif; font-size: 13pt; line-height: 1.5"),
       state: (b, a) => a.fontName === "Georgia" && a.sizePt === 13 && a.lineHeight.multiple === 1.5 },
   ];
-  // the words of the cell and reply fixtures are paragraphs where the command needs a margin to start from
+  // the words of the cell and reply fixtures are paragraphs where the command needs a format to start from
 
   for (const c of COMMANDS) {
     await k.typed(c);
     if (c.whole) continue;
-    if (c.name === "indent less") {
-      await step("indent less cells", async () => {
+    if (c.word) {
+      const before = (x) => c.word(x), after = (x) => c.word(x).replace(c.from, c.to);
+      await step(c.name + " cells", async () => {
         const win = await freshWin(), d = editorDoc(win), b = d.body;
-        const cell = (x) => "<td>" + indented(x) + "</td>";
+        const cell = (x) => "<td>" + before(x) + "</td>";
         const fixture = "<table border=\"1\"><tbody><tr>" + cell("aa") + cell("bb") + "</tr><tr>" + cell("cc") + cell("dd") + "</tr></tbody></table><p>z</p>";
         b.innerHTML = fixture;
         clearUndo(win);
@@ -49,28 +51,28 @@ async function suite() {
           s.addRange(r);
         }
         const r = await run(win, c.id, c.args);
-        const want = fixture.replace("36pt\">aa", "18pt\">aa").replace("36pt\">dd", "18pt\">dd");
-        t.ok("indent less cells: the selected ones change", r.ok && r.steps === 1 && steps(win) === 1 && html(win) === want, [r, sdiff(want, html(win))]);
+        const want = fixture.replace(before("aa"), after("aa")).replace(before("dd"), after("dd"));
+        t.ok(c.name + " cells: the selected ones change", r.ok && r.steps === 1 && steps(win) === 1 && html(win) === want, [r, sdiff(want, html(win))]);
         await undo(win);
-        t.ok("indent less cells: undo", html(win) === fixture, sdiff(fixture, html(win)));
+        t.ok(c.name + " cells: undo", html(win) === fixture, sdiff(fixture, html(win)));
       });
-      await step("indent less quote", async () => {
+      await step(c.name + " quote", async () => {
         closeAll();
         await sleep(300);
         const win = await openFromHdr(Ci.nsIMsgCompType.Reply, await fixtureMessage("reply.eml"), "id2"), d = editorDoc(win);
         await commandsReady(win);
-        ownText(d, indented("alpha"), "top");
+        ownText(d, before("alpha"), "top");
         const g = quoteGuard(d);
-        g.quote.insertAdjacentHTML("afterend", indented("delta"));
+        g.quote.insertAdjacentHTML("afterend", before("delta"));
         clearUndo(win);
         const parts = () => [g.prefix.outerHTML, g.quote.outerHTML, g.signature.outerHTML].join("");
         const q0 = parts(), h0 = html(win);
         d.defaultView.getSelection().selectAllChildren(d.body);
         const r = await run(win, c.id, c.args);
-        t.ok("indent less quote: own text changes, one step a part", r.ok && r.steps === 2 && r.notice === "fence" && (html(win).match(/margin-left: 18pt/g) || []).length === 2, [r, html(win)]);
-        t.ok("indent less quote: quote byte-equal", parts() === q0, sdiff(q0, parts()));
+        t.ok(c.name + " quote: own text changes, one step a part", r.ok && r.steps === 2 && r.notice === "fence" && [after("alpha"), after("delta")].every((x) => html(win).includes(x)), [r, html(win)]);
+        t.ok(c.name + " quote: quote byte-equal", parts() === q0, sdiff(q0, parts()));
         while (editorOf(win).canUndo) await undo(win);
-        t.ok("indent less quote: undo", html(win) === h0, sdiff(h0, html(win)));
+        t.ok(c.name + " quote: undo", html(win) === h0, sdiff(h0, html(win)));
       });
     } else {
       await k.cells(c);
@@ -121,6 +123,20 @@ async function suite() {
   const Z = "margin-top: 0pt; margin-bottom: 0pt; ";
   await exact("align two paragraphs, the align attribute goes", "<p align=\"right\">one</p><p>two</p><p>three</p>", pick("one", "two"), "para.align", { value: "center" },
     "<p style=\"text-align: center\">one</p><p style=\"text-align: center\">two</p><p>three</p>");
+  await exact("line spacing taken away", "<p style=\"line-height: 18pt; mso-line-height-rule: exactly; color: #ff0000\">one</p><p>two</p><p style=\"line-height: 2\">three</p>",
+    pick("one", "two"), "para.lineSpacing", { clear: true }, "<p style=\"color: #ff0000\">one</p><p>two</p><p style=\"line-height: 2\">three</p>");
+  await step("nothing to change", async () => {
+    for (const [name, source, id, args] of [["align left where it is left", "<p>one</p>", "para.align", { value: "left" }],
+      ["align right by the attribute", "<p align=\"right\">one</p>", "para.align", { value: "right" }], ["align left on a loose line", "one<br>", "para.align", { value: "left" }],
+      ["no line spacing to take away", "<p style=\"color: #ff0000\">one</p>", "para.lineSpacing", { clear: true }]]) {
+      const win = await freshWin(), d = editorDoc(win);
+      d.body.innerHTML = source;
+      clearUndo(win);
+      selText(d, "one", "one");
+      const r = await run(win, id, args);
+      t.ok(name + ": no step", r.ok && r.steps === 0 && html(win) === source && !editorOf(win).canUndo, [r, html(win)]);
+    }
+  });
   await exact("align list items", "<ul><li>one</li><li>two</li></ul>", pick("one", "two"), "para.align", { value: "right" },
     "<ul><li style=\"text-align: right\">one</li><li style=\"text-align: right\">two</li></ul>");
   await exact("align a loose line, no new margins", "one<br>two<br>", at_("one", 1), "para.align", { value: "center" },
@@ -172,7 +188,7 @@ async function suite() {
       t.ok("bad argument " + id + " " + JSON.stringify(args), !r.ok && r.error === "bad-argument" && !editorOf(win).canUndo, r);
     }
     const s = await state(win);
-    t.ok("state of a plain paragraph", s.align === "left" && s.lineHeight === null && s.lineRule === "auto" && s.indentLeftPt === 0 && s.indentRightPt === 0
+    t.ok("state of a plain paragraph", s.align === "left" && s.lineHeight === "normal" && s.lineRule === "auto" && s.indentLeftPt === 0 && s.indentRightPt === 0
       && s.firstLinePt === 0 && s.sub === false && s.sup === false, s);
     d.body.innerHTML = "<p style=\"text-align: center; line-height: 18pt; mso-line-height-rule: exactly\">a<sub>b</sub></p><p>c</p>";
     selText(d, "a", "c");
@@ -180,7 +196,7 @@ async function suite() {
     t.ok("state: mixed values are null", m.align === null && m.lineHeight === null && m.lineRule === null && m.sub === null, m);
     for (const [fixture, key, want] of [
       ["<p style=\"line-height: 150%\">abc</p>", "lineHeight", { multiple: 1.5 }], ["<p style=\"line-height: 20px\">abc</p>", "lineHeight", { exactPt: 15 }],
-      ["<p style=\"line-height: normal\">abc</p>", "lineHeight", null], ["<p>H<sub>abc</sub></p>", "sizePt", 12.75],
+      ["<p style=\"line-height: normal\">abc</p>", "lineHeight", "normal"], ["<p>H<sub>abc</sub></p>", "sizePt", 12.75],
       ["<p>H<sup style=\"font-size: 8pt\">abc</sup></p>", "sizePt", 8], ["<p><mark>abc</mark></p>", "highlight", "#ffff00"],
     ]) {
       d.body.innerHTML = fixture;

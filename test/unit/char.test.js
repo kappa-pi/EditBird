@@ -106,7 +106,25 @@ test("what is not there and what a whole block has are told apart", () => {
   assert.equal(typed('<p style="color: #ff0000">ab</p>', 1, auto), "block");
   assert.equal(typed('<p><span style="color: #ff0000">ab</span></p>', 2, auto), '<p><span style="color: #ff0000">ab</span><span>|</span></p>');
   assert.equal(typed("<p>ab</p>", 1, CS.char.clearAtCaret), "none");
-  assert.equal(typed('<p style="font-size: 14pt"><b>ab</b></p>', 1, CS.char.clearAtCaret), "block");
+  assert.equal(typed('<p style="font-size: 14pt">ab</p>', 1, CS.char.clearAtCaret), "block");
+  // the block keeps its own format, the elements around the caret lose theirs
+  const past = root('<p style="font-size: 14pt"><b>ab</b></p>');
+  const span = CS.char.emptySpan(past, past.ownerDocument.createTreeWalker(past, 4).nextNode(), 1);
+  assert.equal(CS.char.clearAtCaret(span, past), "done-block");
+  span.append("|");
+  assert.equal(past.innerHTML, '<p style="font-size: 14pt"><b>a</b><span>|</span><b>b</b></p>');
+});
+
+test("a <mark> loses its highlight", () => {
+  const none = (span, el) => CS.char.dropAtCaret(span, el, "background-color");
+  const yellow = '<span style="background-color: #ffff00">';
+  assert.equal(typed("<p><mark>ab</mark></p>", 1, none), `<p>${yellow}a</span><span>|</span>${yellow}b</span></p>`);
+  const all = root("<p><mark>abc</mark></p>");
+  CS.char.dropRun(all, 0, 3, "background-color");
+  assert.equal(all.innerHTML, "<p>abc</p>");
+  const part = root("<p><mark>abc def</mark> <mark>gh</mark></p>");
+  CS.char.dropRun(part, 0, 3, "background-color");
+  assert.equal(part.innerHTML, `<p>abc${""}${yellow} def</span> <mark>gh</mark></p>`);
 });
 
 test("a format is given to and taken from the text typed next", () => {

@@ -1,0 +1,723 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// The panel, the pinned window, the context menu, the shortcuts and the options page in the running
+// mail program. Extension pages live in another process and are reached through their message manager.
+/* eslint-disable no-undef, no-unused-vars */
+async function suite() {
+  const t = checker();
+  const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+  const extension = () => ExtensionParent.GlobalManager.getExtension(ENV.addonId);
+  const step = async (name, fn) => {
+    try { await fn(); } catch (e) { t.ok(name + " ran", false, String(e) + " " + (e.stack || "").slice(0, 200)); }
+  };
+
+  // ---- extension pages ----
+  const views = () => [...extension().views].filter((v) => v.xulBrowser && v.xulBrowser.messageManager);
+  const specOf = (v) => v.xulBrowser.currentURI?.spec || v.uri?.spec || "";
+  const panelView = (pinned) => views().find((v) => specOf(v).includes("/ui/panel/panel.html") && specOf(v).includes("?window=") === pinned);
+  const pageView = (part) => views().find((v) => specOf(v).includes(part));
+  async function inView(view, code, data = null) {
+    const mm = view.xulBrowser.messageManager;
+    const name = "cs-e2e-" + Math.random().toString(36).slice(2);
+    let got = null;
+    const listener = (m) => { got = m.data; };
+    mm.addMessageListener(name, listener);
+    const script = "(async () => { let out; try { const arg = " + JSON.stringify(data) + "; const d = content.document; "
+      + "const v = await (async () => { " + code + " })(); out = {ok: true, v: v === undefined ? null : v}; } "
+      + "catch (e) { out = {ok: false, e: String(e) + ' ' + e.stack}; } sendAsyncMessage('" + name + "', JSON.stringify(out)); })();";
+    mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(script), false);
+    const raw = await waitFor(() => got, "answer of the page", 15000, 20);
+    mm.removeMessageListener(name, listener);
+    const out = JSON.parse(raw);
+    if (!out.ok) throw new Error("in page: " + out.e);
+    return out.v;
+  }
+  // the panel shows a state, the options page its heading
+  const ready = (view) => waitFor(() => inView(view, "const v = (i, k) => (d.getElementById(i) || {})[k]; "
+    + "return !!(v('size', 'value') || v('condition', 'textContent') || (d.querySelector('h1') || {}).textContent);"), "the page", 20000, 200);
+  async function background(code, data = null) {
+    await extension().wakeupBackground();
+    const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    return inView(view, "const b = content.wrappedJSObject.browser, clone = (x) => Cu.cloneInto(x, content); " + code, data);
+  }
+
+  const actionButton = (win) => win.document.querySelector("toolbarbutton[id*='composeAction'], button[id*='composeAction']")
+    || win.document.querySelector("[id*='composeAction']");
+  // the add-on's entries in a context menu
+  const ours = (menu) => [...menu.querySelectorAll("menu, menuitem")].filter((e) => e.id.startsWith("compose-studio") || e.id.startsWith("composestudio"));
+  async function openPopup(win) {
+    if (!panelView(false)) actionButton(win).click();
+    const view = await waitFor(() => panelView(false), "the popup", 15000, 100);
+    await ready(view);
+    return view;
+  }
+  async function closePopup() {
+    const view = panelView(false);
+    if (!view) return;
+    await inView(view, "content.setTimeout(() => content.wrappedJSObject.close(), 0);");
+    await waitFor(() => !panelView(false), "the popup to close", 8000, 100);
+  }
+  async function pinnedView() {
+    const view = await waitFor(() => panelView(true), "the pinned window", 15000, 100);
+    await ready(view);
+    return view;
+  }
+
+  // ---- what is done in a page: [kind, id, value] ----
+  const FIND = "const e = d.getElementById(arg.id); if (!e || e.disabled) throw new Error('no usable control ' + arg.id); "
+    + "const fire = (el, n) => el.dispatchEvent(new content.Event(n, {bubbles: true})); ";
+  const ENTER = "for (const n of ['keydown', 'keyup']) (arg.value instanceof Array ? d.getElementById('space-after') : e)"
+    + ".dispatchEvent(new content.KeyboardEvent(n, {key: 'Enter', bubbles: true, cancelable: true}));";
+  const DO = {
+    click: "e.click();",
+    type: "e.value = arg.value; fire(e, 'input'); " + ENTER,
+    pick: "e.value = arg.value; if (e.value !== arg.value) throw new Error('no option ' + arg.value); fire(e, 'change');",
+    space: "const a = d.getElementById('space-after'); e.value = arg.value[0]; fire(e, 'input'); a.value = arg.value[1]; fire(a, 'input'); " + ENTER,
+    whole: "for (const [i, v] of Object.entries(arg.value)) d.getElementById(i).value = v; e.click();",
+  };
+  const act = (view, [kind, id, value]) => inView(view, FIND + DO[kind], { id, value: value ?? null });
+  const screen = (view) => inView(view, "const v = (i) => d.getElementById(i).value, p = (i) => d.getElementById(i).getAttribute('aria-pressed'), "
+    + "s = (i) => d.getElementById(i).textContent; return {font: v('font'), size: v('size'), line: v('line'), before: v('space-before'), "
+    + "bold: p('bold'), italic: p('italic'), center: p('align-center'), red: p('color-ff0000'), notice: s('notice'), "
+    + "condition: s('condition'), lang: d.documentElement.lang, title: d.getElementById('bold').title, disabled: d.getElementById('bold').disabled};");
+  const shows = async (view, want) => {
+    let last = null;
+    await waitFor(async () => {
+      last = await screen(view);
+      return Object.entries(want).every(([k, v]) => last[k] === v);
+    }, "the panel to show", 5000, 100).catch(() => null);
+    return { ok: Object.entries(want).every(([k, v]) => last[k] === v), last };
+  };
+
+  // ---- the message ----
+  const run = (win, id, args) => csEval(win, "return CS.commands.run(arg.id, arg.args)", { id, args });
+  const html = (win) => editorDoc(win).body.innerHTML;
+  const picked = (win) => editorDoc(win).defaultView.getSelection().toString();
+  const focusEditor = (win) => { win.focus(); win.document.getElementById("messageEditor").focus(); };
+  async function fixture(win, source, prepare) {
+    const d = editorDoc(win);
+    d.body.innerHTML = source || "<p>alpha beta gamma</p>";
+    clearUndo(win);
+    for (const [id, args] of prepare || []) {
+      selText(d, "beta", "beta");
+      await run(win, id, args);
+    }
+    clearUndo(win);
+    if (d.body.textContent.includes("beta")) selText(d, "beta", "beta");
+    await sleep(60);
+  }
+  const changed = async (win, from) => {
+    await waitFor(() => html(win) !== from, "a change", 6000, 50).catch(() => null);
+    await sleep(150);
+    return html(win);
+  };
+  const undo = async (win) => { cmd(win, "cmd_undo"); await sleep(60); };
+  const lastCaret = (win) => {
+    const d = editorDoc(win), p = d.body.querySelector("p");
+    d.defaultView.getSelection().collapse(p, p.childNodes.length - (p.lastChild && p.lastChild.nodeName === "BR" ? 1 : 0));
+  };
+  const words = (win) => editorDoc(win).body.textContent.replace(/\u00a0/g, " ");
+
+  await background("await b.storage.local.clear();");
+
+  // ---- the popup: marks U and C for five controls ----
+  const FIVE = [
+    ["bold", ["click", "bold"], /<b>beta<\/b>|font-weight: bold/],
+    ["size", ["type", "size", "14"], /font-size: 14pt/],
+    ["colour", ["click", "color-ff0000"], /color: (#ff0000|rgb\(255, 0, 0\))/],
+    ["align", ["click", "align-center"], /text-align: center/],
+    ["line spacing", ["pick", "line", "1.5"], /line-height: (1\.5|150%)/],
+  ];
+  for (const [name, action, expect] of FIVE) {
+    await step(name + " U", async () => {
+      await closePopup().catch(() => null);
+      const win = await freshWin(), d = editorDoc(win);
+      focusEditor(win);
+      typeText(win, "alpha beta gamma");
+      await sleep(80);
+      const h0 = html(win), n0 = countUndo(win).n;
+      selText(d, "beta", "beta");
+      const view = await openPopup(win);
+      await act(view, action);
+      const h1 = await changed(win, h0);
+      t.ok(name + " U output", h1 !== h0 && expect.test(h1), h1);
+      t.ok(name + " U one undo step", countUndo(win).n === n0 + 1, { before: n0, after: countUndo(win).n });
+      t.ok(name + " C selection on the same text", picked(win) === "beta", picked(win));
+      await sleep(200);
+      const focused = Services.focus.focusedWindow;
+      t.ok(name + " focus back in the message", focused === d.defaultView, String(focused && focused.location && focused.location.href));
+      t.note(name + ": popup still open after the command: " + !!panelView(false));
+      await undo(win);
+      t.ok(name + " U undo", html(win) === h0, sdiff(h0, html(win)));
+      t.ok(name + " C selection after undo", picked(win) === "beta", picked(win));
+      cmd(win, "cmd_redo");
+      await sleep(60);
+      t.ok(name + " U redo", html(win) === h1, sdiff(h1, html(win)));
+      await closePopup().catch(() => null);
+      focusEditor(win);
+      lastCaret(win);
+      typeText(win, " delta");
+      await sleep(80);
+      t.ok(name + " U typing after the command", words(win).includes("gamma delta"), html(win));
+      await undo(win);
+      await undo(win);
+      t.ok(name + " U both undone", html(win) === h0, sdiff(h0, html(win)));
+      lastCaret(win);
+      typeText(win, " after");
+      await sleep(80);
+      t.ok(name + " U typing after undo", words(win).includes("gamma after"), html(win));
+    });
+  }
+
+  // ---- the pinned window: opened from the popup, every control once ----
+  let win, pin;
+  await step("pin", async () => {
+    await closePopup().catch(() => null);
+    win = await freshWin();
+    const view = await openPopup(win);
+    await act(view, ["click", "pin"]);
+    pin = await pinnedView();
+    t.ok("pin: the window is open and follows the compose window", !!pin, specOf(pin));
+  });
+
+  const none = (part) => new RegExp("^(?![\\s\\S]*" + part + ")");
+  const CONTROLS = [
+    ["font name field", ["type", "font", "Georgia"], /font-family: Georgia/],
+    ["font list", ["pick", "font-pick", "Verdana"], /font-family: Verdana/],
+    ["size field", ["type", "size", "14"], /font-size: 14pt/],
+    ["size list", ["pick", "size-pick", "18"], /font-size: 18pt/],
+    ["grow", ["click", "grow"], /font-size: \d/],
+    ["shrink", ["click", "shrink"], /font-size: \d/],
+    ["bold", ["click", "bold"], /<b>beta<\/b>|font-weight: bold/],
+    ["italic", ["click", "italic"], /<i>beta<\/i>|font-style: italic/],
+    ["underline", ["click", "underline"], /<u>beta<\/u>|underline/],
+    ["strike", ["click", "strike"], /line-through/],
+    ["subscript", ["click", "sub"], /<sub>|vertical-align: sub/],
+    ["superscript", ["click", "sup"], /<sup>|vertical-align: super/],
+    ["clear", ["click", "clear"], none("<b>"), { prepare: [["font.bold"]] }],
+    ["case", ["pick", "case", "upper"], /BETA/],
+    ["colour swatch", ["click", "color-ff0000"], /color: (#ff0000|rgb\(255, 0, 0\))/],
+    ["colour automatic", ["click", "color-auto"], none("color:"), { prepare: [["font.color", { color: "#ff0000" }]] }],
+    ["colour as hex", ["type", "color-hex", "0070C0"], /color: (#0070c0|rgb\(0, 112, 192\))/],
+    ["recent colour", ["click", "recent-0070c0"], /color: (#0070c0|rgb\(0, 112, 192\))/],
+    ["highlight swatch", ["click", "highlight-ffff00"], /background-color: (#ffff00|rgb\(255, 255, 0\))/],
+    ["highlight none", ["click", "highlight-none"], none("background"), { prepare: [["font.highlight", { color: "#ffff00" }]] }],
+    ["highlight as hex", ["type", "highlight-hex", "#00ff00"], /background-color: (#00ff00|rgb\(0, 255, 0\))/],
+    ["align left", ["click", "align-left"], none("center"), { prepare: [["para.align", { value: "center" }]] }],
+    ["align center", ["click", "align-center"], /text-align: center/],
+    ["align right", ["click", "align-right"], /text-align: right/],
+    ["justify", ["click", "align-justify"], /text-align: justify/],
+    ["indent more", ["click", "indent-more"], /margin-left: 18pt/],
+    ["indent less", ["click", "indent-less"], none("margin-left: 18pt"), { prepare: [["para.indentMore"]] }],
+    ["line spacing list", ["pick", "line", "2"], /line-height: (2|200%)/],
+    ["line spacing exact", ["type", "line-exact", "18"], /line-height: 18pt/],
+    ["space before and after", ["space", "space-before", ["6", "12"]], /margin-top: 6pt; margin-bottom: 12pt/],
+    ["indent left field", ["type", "indent-left", "36"], /margin-left: 36pt/],
+    ["indent right field", ["type", "indent-right", "9"], /margin-right: 9pt/],
+    ["first line field", ["type", "indent-first", "18"], /text-indent: 18pt/],
+    ["horizontal line", ["click", "hr"], /<hr/],
+    ["whole message", ["whole", "all-apply", { "all-font": "Arial", "all-size": "11", "all-line": "" }], /font-size: 11pt/],
+  ];
+  for (const [name, action, expect, opts] of CONTROLS) {
+    await step(name, async () => {
+      await fixture(win, opts?.html, opts?.prepare);
+      await sleep(500); // the window has shown the new selection
+      const h0 = html(win);
+      await act(pin, action);
+      const h1 = await changed(win, h0), n = countUndo(win).n;
+      t.ok("control " + name, h1 !== h0 && expect.test(h1) && n === 1, { h1, steps: n, screen: (await screen(pin)).notice });
+    });
+  }
+
+  await step("state", async () => {
+    await fixture(win, "<p>alpha <b>beta</b> gamma</p><p style=\"text-align: center; line-height: 1.5; margin-top: 6pt\">"
+      + "<span style=\"font-size: 18pt; color: #ff0000\">delta</span></p>");
+    let s = await shows(pin, { bold: "true", center: "false", line: "normal" });
+    t.ok("state: bold word", s.ok, s.last);
+    selText(editorDoc(win), "delta", "delta");
+    s = await shows(pin, { bold: "false", center: "true", line: "1.5", size: "18", before: "6", red: "true" });
+    t.ok("state: after a change of the selection", s.ok, s.last);
+    selText(editorDoc(win), "alpha", "beta");
+    s = await shows(pin, { bold: "mixed" });
+    t.ok("state: mixed bold", s.ok, s.last);
+    selText(editorDoc(win), "gamma", "delta");
+    s = await shows(pin, { size: "", line: "" });
+    t.ok("state: mixed size and spacing are empty", s.ok, s.last);
+  });
+
+  await step("notices", async () => {
+    await fixture(win);
+    await act(pin, ["type", "size", "big"]);
+    let s = await shows(pin, { notice: "That value cannot be used. Check what you typed." });
+    t.ok("notice: a value that is no number", s.ok, s.last);
+    await fixture(win, "<p style=\"font-size: 14pt\">alpha beta gamma</p>");
+    caretAt(editorDoc(win), "beta", 1);
+    await sleep(500);
+    await act(pin, ["click", "clear"]);
+    s = await shows(pin, { notice: "This format belongs to the whole paragraph. Select its text to change it." });
+    t.ok("notice: the format of the whole paragraph", s.ok, s.last);
+    await fixture(win, "<p>mine</p><blockquote type=\"cite\"><p>beta</p></blockquote>");
+    await sleep(500);
+    s = await shows(pin, { condition: "The cursor is in a quote, a forwarded message or a signature. These are not changed." });
+    t.ok("notice: in a quote", s.ok, s.last);
+  });
+
+  await step("keyboard", async () => {
+    await fixture(win);
+    await sleep(600);
+    const got = await inView(pin, "const key = (k) => d.activeElement.dispatchEvent(new content.KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true})); "
+      + "const stops = [...d.querySelectorAll('[role=toolbar]')].map((r) => [...r.querySelectorAll('button')].filter((x) => x.tabIndex === 0).length); "
+      + "d.getElementById('bold').focus(); key('ArrowRight'); const right = d.activeElement.id; key('End'); const end = d.activeElement.id; "
+      + "key('ArrowRight'); const round = d.activeElement.id; d.getElementById('tab-text').focus(); key('ArrowRight'); const tab = d.activeElement.id; "
+      + "key('ArrowLeft'); const unnamed = [...d.querySelectorAll('button, input, select')].filter((x) => !(x.getAttribute('aria-label') "
+      + "|| x.textContent.trim() || x.closest('label'))).map((x) => x.id); return {stops, right, end, round, tab, unnamed};");
+    t.ok("keyboard: one tab stop in each row", got.stops.length > 5 && got.stops.every((n) => n <= 1), got);
+    t.ok("keyboard: arrow keys in a row", got.right === "italic" && got.end === "clear" && got.round === "bold", got);
+    t.ok("keyboard: arrow keys in the tabs", got.tab === "tab-insert", got);
+    t.ok("keyboard: every control has a name", got.unnamed.length === 0, got.unnamed);
+    const h0 = html(win);
+    const line = "const e = d.getElementById('line'); const key = (k) => e.dispatchEvent(new content.KeyboardEvent('keydown', {key: k, bubbles: true})); ";
+    await inView(pin, line + "key('ArrowDown'); e.value = '1.5'; e.dispatchEvent(new content.Event('change', {bubbles: true}));");
+    await sleep(500);
+    t.ok("keyboard: browsing a list changes nothing", html(win) === h0, sdiff(h0, html(win)));
+    await inView(pin, line + "e.value = '1.5'; key('Enter');");
+    const h1 = await changed(win, h0);
+    t.ok("keyboard: Enter takes the value of the list", /line-height: (1\.5|150%)/.test(h1), h1);
+  });
+
+  // ---- the mail program's own keys, buttons and Format menu ----
+  await step("own formats", async () => {
+    const SOURCE = "<p><b>bo</b>ld <u>un</u>der end</p>", LINES = "<span style=\"text-decoration: line-through\">";
+    const inside = (open, close, x) => "<p>" + open + x + close + "</p>";
+    const B = inside("<b>", "</b>", "bold <u>un</u>der end"), I = inside("<i>", "</i>", "<b>bo</b>ld <u>un</u>der end"), UL = inside("<u>", "</u>", "<b>bo</b>ld under end");
+    const item = (name) => [...win.document.querySelectorAll("menuitem")].find((m) => m.getAttribute("observes") === name || m.getAttribute("command") === name).doCommand();
+    const button = (id) => win.document.getElementById(id).click();
+    const WAYS = [
+      ["Ctrl+B", () => pressKey(win, "b", { Control: true }), B], ["Ctrl+I", () => pressKey(win, "i", { Control: true }), I],
+      ["Ctrl+U", () => pressKey(win, "u", { Control: true }), UL],
+      ["bold button", () => button("boldButton"), B], ["italic button", () => button("italicButton"), I], ["underline button", () => button("underlineButton"), UL],
+      ["menu bold", () => item("cmd_bold"), B], ["menu strikethrough", () => item("cmd_strikethrough"), inside(LINES, "</span>", "<b>bo</b>ld <u>un</u>der end")],
+      ["menu superscript", () => item("cmd_superscript"), inside("<sup>", "</sup>", "<b>bo</b>ld <u>un</u>der end")],
+      ["menu subscript", () => item("cmd_subscript"), inside("<sub>", "</sub>", "<b>bo</b>ld <u>un</u>der end")],
+    ];
+    const whole = () => editorDoc(win).defaultView.getSelection().selectAllChildren(editorDoc(win).body.querySelector("p"));
+    for (const [name, go, want] of WAYS) {
+      await fixture(win, SOURCE);
+      whole();
+      focusEditor(win);
+      await sleep(300);
+      const text = picked(win);
+      go();
+      const h1 = await changed(win, SOURCE), n = countUndo(win).n, kept = picked(win) === text;
+      t.ok(name + ": the command of the add-on, one step, the selection stays", h1 === want && n === 1 && kept, { h1, n, picked: picked(win) });
+      await undo(win);
+      const back = html(win);
+      cmd(win, "cmd_redo");
+      await sleep(60);
+      t.ok(name + ": undo and redo", back === SOURCE && html(win) === want, { back, h: html(win) });
+    }
+    // at a caret the editor keeps its own
+    for (const [key, open, close] of [["b", "<b>", "</b>"], ["i", "<i>", "</i>"], ["u", "<u>", "</u>"]]) {
+      await fixture(win);
+      caretAt(editorDoc(win), "beta", 2);
+      focusEditor(win);
+      await sleep(300);
+      pressKey(win, key, { Control: true });
+      await sleep(100);
+      typeText(win, "Qw");
+      await sleep(100);
+      t.ok("Ctrl+" + key + " at a caret: the text typed next has the format", html(win) === "<p>alpha be" + open + "Qw" + close + "ta gamma</p>", html(win));
+    }
+    // a quote stays, and the button says so
+    const quoted = "<p>mine</p><blockquote type=\"cite\"><p>beta</p></blockquote>";
+    await fixture(win, quoted);
+    focusEditor(win);
+    await sleep(300);
+    pressKey(win, "b", { Control: true });
+    const badge = await waitFor(() => actionButton(win).getAttribute("badge"), "the badge", 6000, 100).catch(() => null);
+    t.ok("Ctrl+B in a quote: nothing changes, the button is marked", badge === "!" && html(win) === quoted, { badge, h: html(win) });
+    // a line spacing goes by "Default"
+    await fixture(win, "<p style=\"line-height: 2\">alpha beta gamma</p>");
+    await shows(pin, { line: "2" });
+    await act(pin, ["pick", "line", "normal"]);
+    const h1 = await changed(win, "<p style=\"line-height: 2\">alpha beta gamma</p>");
+    t.ok("line spacing Default takes it away", h1 === "<p>alpha beta gamma</p>" && countUndo(win).n === 1, h1);
+  });
+
+  // ---- typing in the panel never reaches the message ----
+  // Keys for the page, and for whatever has the keyboard afterwards.
+  const TIP = "const tip = Cc['@mozilla.org/text-input-processor;1'].createInstance(Ci.nsITextInputProcessor); "
+    + "if (!tip.beginInputTransactionForTests(content)) throw new Error('no input transaction'); const CODES = {Tab: 9, Enter: 13, Escape: 27}; "
+    + "const press = (key, up = true) => { const e = new content.KeyboardEvent('', {key, keyCode: CODES[key] || key.toUpperCase().charCodeAt(0)}); "
+    + "const f = key.length > 1 ? tip.KEY_NON_PRINTABLE_KEY : 0; tip.keydown(e, f); if (up) tip.keyup(e, f); }; "
+    + "const wait = (ms) => new Promise((r) => content.setTimeout(r, ms)), id = (i) => d.getElementById(i); ";
+  const keys = (view, code, data) => inView(view, TIP + code, data);
+  const inMessage = (w) => Services.focus.focusedWindow === editorDoc(w).defaultView;
+  const LEAVE = {
+    "Tab": "press('Tab'); ",
+    "a click on another field": "id(arg.next).focus(); id(arg.next).select(); ",
+  };
+  async function leaving(name, open) {
+    for (const [how, leave] of Object.entries(LEAVE)) {
+      for (const [from, next, want] of [["space-before", "space-after", /margin-top: 3pt/], ["indent-left", "indent-right", /margin-left: 3pt/]]) {
+        await step(name + ": " + how + " from " + from, async () => {
+          await fixture(win);
+          const view = await open();
+          const got = await keys(view, "const a = id(arg.from); a.focus(); a.select(); press('3'); await wait(60); " + leave
+            + "await wait(900); const at = d.activeElement.id; press('1'); press('2'); await wait(100); return [at, id(arg.next).value, d.hasFocus()];", { from, next });
+          t.ok(name + ": " + how + " takes the value and the next keys stay in the panel, " + from,
+            got[0] === next && got[1].includes("12") && got[2] && want.test(html(win)) && words(win) === "alpha beta gamma" && countUndo(win).n === 1, { got, h: html(win) });
+          await closePopup().catch(() => null);
+        });
+      }
+    }
+    await step(name + ": a button and Enter", async () => {
+      await fixture(win);
+      let view = await open();
+      await keys(view, "const a = id('indent-left'); a.focus(); a.select(); press('3'); await wait(60); id('bold').focus(); await wait(500); id('bold').click();");
+      await waitFor(() => inMessage(win), "the keyboard in the message", 4000, 50).catch(() => null);
+      t.ok(name + ": a click on a button runs both and gives the keyboard back", inMessage(win) && /margin-left: 3pt/.test(html(win)) && /<b>beta<\/b>/.test(html(win))
+        && countUndo(win).n === 2, html(win));
+      await fixture(win);
+      view = await open();
+      await keys(view, "const a = id('size'); a.focus(); a.select(); press('1'); press('4'); press('Enter', false); await wait(700); return null;");
+      const held = !inMessage(win);
+      await inView(view, "d.dispatchEvent(new content.KeyboardEvent('keyup', {key: 'Enter', bubbles: true}));");
+      await waitFor(() => inMessage(win), "the keyboard in the message", 4000, 50).catch(() => null);
+      t.ok(name + ": Enter gives the keyboard back when the key is up", held && inMessage(win) && /<p>alpha <span style="font-size: 14pt">beta<\/span> gamma<\/p>/.test(html(win)), { held, h: html(win) });
+      await fixture(win);
+      view = await open();
+      const on = await keys(view, "const a = id('size'); a.focus(); a.select(); press('1'); press('4'); press('Enter'); press('Tab'); await wait(700); return d.hasFocus();");
+      t.ok(name + ": who goes on in the panel keeps the keyboard", on && !inMessage(win) && /font-size: 14pt/.test(html(win)), html(win));
+      await closePopup().catch(() => null);
+    });
+    await step(name + ": Escape and wrong values", async () => {
+      await fixture(win);
+      const h0 = html(win), view = await open();
+      let got = await keys(view, "const a = id('size'), was = a.value; a.focus(); a.select(); press('3'); await wait(60); press('Escape'); await wait(60); const now = a.value; "
+        + "id('grow').focus(); await wait(700); return [was, now, d.hasFocus()];");
+      t.ok(name + ": Escape puts the value back and takes nothing", got[0] === got[1] && got[2] && html(win) === h0, { got, h: html(win) });
+      got = await keys(view, "const a = id('size'), was = a.value; a.focus(); a.select(); press('x'); press('Enter'); await wait(700); const one = a.value; "
+        + "const b = id('space-before'), wasB = b.value; b.focus(); b.select(); press('x'); press('Enter'); await wait(700); return [was, one, wasB, b.value, id('notice').textContent];");
+      t.ok(name + ": a wrong value goes, the sentence stays", got[0] === got[1] && got[2] === got[3] && !!got[4] && html(win) === h0, got);
+      got = await keys(view, "const a = id('size-pick'); a.focus(); a.dispatchEvent(new content.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true})); a.value = '9'; "
+        + "a.dispatchEvent(new content.Event('change', {bubbles: true})); id('bold').focus(); await wait(300); return a.value;");
+      t.ok(name + ": a value that was only browsed goes", got === "" && html(win) === h0, got);
+      await closePopup().catch(() => null);
+    });
+  }
+  await step("typing", async () => {
+    const pinnedTop = pin.xulBrowser.ownerDocument.defaultView.top;
+    await leaving("pinned", async () => {
+      focusEditor(win);
+      await sleep(500);
+      pinnedTop.focus();
+      await sleep(400);
+      return pin;
+    });
+    // another paragraph is clicked while a value is typed: it must not get it
+    await fixture(win, "<p>alpha beta gamma</p><p>delta</p>");
+    focusEditor(win);
+    await sleep(500);
+    pinnedTop.focus();
+    await sleep(400);
+    const h0 = html(win);
+    await keys(pin, "const a = id('indent-left'); a.focus(); a.select(); press('3'); await wait(60);");
+    focusEditor(win);
+    caretAt(editorDoc(win), "delta", 2);
+    await sleep(1200);
+    const left = await inView(pin, "return d.getElementById('indent-left').value;");
+    t.ok("pinned: a value is dropped when the message is clicked", html(win) === h0 && left === "0", { left, h: html(win) });
+    // a colour that is refused is no recent colour
+    await fixture(win, "<p>mine</p><blockquote type=\"cite\"><p>beta</p></blockquote>");
+    await sleep(500);
+    await act(pin, ["type", "color-hex", "#a1b2c3"]);
+    await sleep(500);
+    t.ok("pinned: a refused colour is no recent colour", !(await inView(pin, "return !!d.getElementById('recent-a1b2c3');")));
+    await leaving("popup", async () => {
+      await closePopup().catch(() => null);
+      focusEditor(win);
+      await sleep(300);
+      pressKey(win, "A", { Alt: true, Shift: true });
+      const view = await waitFor(() => panelView(false), "the popup", 8000, 100);
+      await ready(view);
+      await sleep(300);
+      view.xulBrowser.focus(); // as a click into the panel does
+      await waitFor(() => !inMessage(win), "the keyboard in the popup", 5000, 50);
+      await sleep(200);
+      return view;
+    });
+  });
+
+  await step("plain text", async () => {
+    const plain = await openCompose({ plain: true });
+    await commandsReady(plain);
+    focusEditor(plain);
+    const s = await shows(pin, { condition: "This message is plain text, which has no formatting.", disabled: true });
+    t.ok("plain text: the window follows it and is disabled", s.ok, s.last);
+    pressKey(plain, "S", { Alt: true, Shift: true });
+    const badge = await waitFor(() => actionButton(plain)?.getAttribute("badge"), "the badge", 6000, 100).catch(() => null);
+    t.ok("plain text: a shortcut marks the button", badge === "!", badge);
+    const b = actionButton(plain);
+    t.ok("the label of the button stays, the sentence is its tooltip", b.getAttribute("label") === "Format" && b.getAttribute("tooltiptext").startsWith("This message is plain text"),
+      [b.getAttribute("label"), b.getAttribute("tooltiptext")]);
+    const menu = plain.document.getElementById("msgComposeContext");
+    rightClick(editorDoc(plain), editorDoc(plain).body);
+    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
+    const shownIn = () => ours(menu).filter((e) => !e.hidden && !e.closest("[hidden]")).length;
+    await waitFor(() => shownIn() === 0, "the entries to go", 4000, 50).catch(() => null);
+    t.ok("plain text: the menu has no entries of the add-on", shownIn() === 0, shownIn());
+    menu.hidePopup();
+    closeNoSave(plain);
+  });
+
+  await step("follow", async () => {
+    const second = await openCompose();
+    await commandsReady(second);
+    await fixture(second);
+    focusEditor(second);
+    await sleep(700);
+    let h0 = html(second);
+    const first = html(win);
+    await act(pin, ["click", "bold"]);
+    let h1 = await changed(second, h0);
+    t.ok("follow: the second window when it has the focus", /<b>beta<\/b>|font-weight: bold/.test(h1) && html(win) === first, { h1, first: html(win) });
+    await fixture(win);
+    focusEditor(win);
+    await sleep(700);
+    h0 = html(win);
+    const other = html(second);
+    await act(pin, ["click", "italic"]);
+    h1 = await changed(win, h0);
+    t.ok("follow: back to the first", /<i>beta<\/i>|font-style: italic/.test(h1) && html(second) === other, { h1, other: html(second) });
+    closeNoSave(second);
+    await sleep(500);
+    t.ok("follow: the pinned window stays while a compose window is open", !!panelView(true));
+  });
+
+  await step("size and place", async () => {
+    const own = pin.xulBrowser.ownerDocument.defaultView.top;
+    own.resizeTo(520, 610);
+    own.moveTo(90, 70);
+    await sleep(2500);
+    const before = await background("return JSON.stringify(await b.storage.local.get(clone('toolBounds')));");
+    closeAll();
+    const gone = await waitFor(() => !panelView(true), "the pinned window to close", 10000, 100).catch(() => false);
+    t.ok("closes with the last compose window", !!gone);
+    win = await freshWin();
+    focusEditor(win);
+    pressKey(win, "W", { Alt: true, Shift: true });
+    pin = await pinnedView();
+    await sleep(800);
+    const again = pin.xulBrowser.ownerDocument.defaultView.top;
+    t.ok("Alt+Shift+W opens the pinned window", !!pin);
+    t.ok("size and place are remembered", Math.abs(again.outerWidth - 520) <= 2 && Math.abs(again.outerHeight - 610) <= 2
+      && Math.abs(again.screenX - 90) <= 10 && Math.abs(again.screenY - 70) <= 10,
+    { before, after: [again.outerWidth, again.outerHeight, again.screenX, again.screenY] });
+  });
+
+  // ---- shortcuts ----
+  const KEYS = [
+    ["Y", /background-color: (#ffff00|rgb\(255, 255, 0\))/],
+    ["N", none("background"), [["font.highlight", { color: "#ffff00" }]]],
+    ["S", /line-through/],
+    ["X", none("<b>"), [["font.bold"]]],
+    ["M", /text-align: center/],
+    ["L", none("center"), [["para.align", { value: "center" }]]],
+    ["R", /text-align: right/],
+    ["J", /text-align: justify/],
+  ];
+  for (const [key, expect, prepare] of KEYS) {
+    await step("Alt+Shift+" + key, async () => {
+      await fixture(win, null, prepare);
+      focusEditor(win);
+      await sleep(300); // the window is activated a moment later
+      const h0 = html(win);
+      pressKey(win, key, { Alt: true, Shift: true });
+      const h1 = await changed(win, h0), n = countUndo(win).n;
+      t.ok("shortcut Alt+Shift+" + key, h1 !== h0 && expect.test(h1) && n === 1,
+        { h1, steps: n, active: Services.focus.activeWindow === win, on: Services.focus.activeWindow?.document.documentElement.getAttribute("windowtype") });
+    });
+  }
+  await step("Alt+Shift+A", async () => {
+    await fixture(win);
+    focusEditor(win);
+    pressKey(win, "A", { Alt: true, Shift: true });
+    const view = await waitFor(() => panelView(false), "the popup", 8000, 100).catch(() => null);
+    t.ok("shortcut Alt+Shift+A opens the panel", !!view);
+    await closePopup();
+  });
+
+  // ---- where the keyboard is ----
+  // A key for a window of the program that is not a compose window.
+  function keyInto(top, key, mods) {
+    const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+    if (!tip.beginInputTransactionForTests(top)) throw new Error("no input transaction");
+    const event = (k, keyCode) => new top.KeyboardEvent("", { key: k, keyCode });
+    const held = Object.keys(mods).map((m) => event(m, { Alt: 18, Shift: 16, Control: 17 }[m]));
+    for (const e of held) tip.keydown(e, tip.KEY_NON_PRINTABLE_KEY);
+    tip.keydown(event(key, key.charCodeAt(0)));
+    tip.keyup(event(key, key.charCodeAt(0)));
+    for (const e of held.reverse()) tip.keyup(e, tip.KEY_NON_PRINTABLE_KEY);
+  }
+  await step("a shortcut elsewhere", async () => {
+    await fixture(win);
+    focusEditor(win);
+    await sleep(500);
+    const h0 = html(win), badge = () => actionButton(win).getAttribute("badge") || "";
+    const subject = win.document.getElementById("msgSubject"), b0 = badge();
+    subject.value = "Offer 12";
+    subject.focus();
+    await sleep(300);
+    pressKey(win, "S", { Alt: true, Shift: true });
+    await sleep(900);
+    t.ok("a shortcut in the subject does nothing", html(win) === h0 && badge() === b0 && win.document.activeElement === subject, [html(win), badge()]);
+    const top = pin.xulBrowser.ownerDocument.defaultView.top;
+    top.focus();
+    await inView(pin, "d.getElementById('italic').focus();");
+    await sleep(500);
+    const title = await inView(pin, "return [d.title, d.getElementById('serves').textContent];");
+    t.ok("the pinned window names the message", title[0] === "Offer 12 - Compose Studio" && title[1] === "Offer 12", title);
+    keyInto(top, "S", { Alt: true, Shift: true });
+    const h1 = await changed(win, h0);
+    t.ok("a shortcut in the pinned window acts on its message, the keyboard stays", /line-through/.test(h1) && countUndo(win).n === 1 && !inMessage(win)
+      && (await inView(pin, "return d.hasFocus();")), h1);
+  });
+
+  // ---- the context menu ----
+  const openMenu = async () => {
+    const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");
+    focusEditor(win);
+    rightClick(d, d.querySelector("p"));
+    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
+    await sleep(200);
+    return menu;
+  };
+  await step("context menu", async () => {
+    await fixture(win);
+    const menu = await openMenu();
+    const labels = ours(menu).map((e) => e.getAttribute("label"));
+    t.note("context menu: " + JSON.stringify(labels));
+    t.ok("menu: the entries are there", ["Font", "Align right", "Horizontal line", "Clear formatting"].every((x) => labels.includes(x)), labels);
+    const item = ours(menu).find((e) => e.id.endsWith("_align-right"));
+    const h0 = html(win);
+    item.doCommand();
+    menu.hidePopup();
+    const h1 = await changed(win, h0), n = countUndo(win).n;
+    t.ok("menu: an entry runs its command", /text-align: right/.test(h1) && n === 1, { h1, steps: n });
+  });
+
+  // ---- options and Greek ----
+  async function openOptions() {
+    await background("await b.windows.create(clone({type: 'popup', url: b.runtime.getURL('ui/options/options.html'), width: 500, height: 400}));");
+    const view = await waitFor(() => pageView("/ui/options/options.html"), "the options page", 15000, 100);
+    await ready(view);
+    return view;
+  }
+  await step("options", async () => {
+    const options = await openOptions();
+    await act(options, ["pick", "language", "el"]);
+    await sleep(800);
+    const title = await inView(options, "return [d.querySelector('h1').textContent, d.documentElement.lang];");
+    t.ok("options: Greek is shown at once", title[0] === "Επιλογές του Compose Studio" && title[1] === "el", title);
+    await act(options, ["pick", "open", "window"]);
+    await sleep(800);
+    const stored = await background("return (await b.storage.local.get(clone('settings'))).settings;");
+    t.ok("options: stored", stored && stored.language === "el" && stored.open === "window", stored);
+    options.xulBrowser.ownerDocument.defaultView.top.close();
+
+    // the pinned window anew, in Greek
+    closeAll();
+    await waitFor(() => !panelView(true), "the pinned window to close", 10000, 100).catch(() => null);
+    win = await freshWin();
+    focusEditor(win);
+    actionButton(win).click();
+    pin = await pinnedView();
+    t.ok("options: the button opens the window", !!pin && !panelView(false));
+    const s = await shows(pin, { lang: "el", title: "Έντονη γραφή" });
+    t.ok("Greek: the panel", s.ok, s.last);
+    await fixture(win);
+    const menu = await openMenu();
+    const labels = ours(menu).map((e) => e.getAttribute("label"));
+    menu.hidePopup();
+    t.ok("Greek: the context menu", labels.includes("Γραμματοσειρά") && labels.includes("Στοίχιση δεξιά"), labels);
+  });
+
+  // ---- the popup: numbers of the language, and all of it in the 600 px a popup gets ----
+  for (const [lang, number, points] of [["en", "10.5", "8 pt"], ["el", "10,5", "8 στ."]]) {
+    await step("popup " + lang, async () => {
+      closeAll();
+      await background("await b.storage.local.set(clone({settings: {language: arg, open: 'popup'}, recentColors: ['#ff0000']}));", lang);
+      await sleep(600);
+      win = await freshWin();
+      await fixture(win, "<p>alpha beta gamma</p>", [["font.size", { pt: 10.5 }]]);
+      let view = await openPopup(win);
+      const s = await shows(view, { size: number, lang });
+      const more = await inView(view, "const opt = (i, v) => [...d.getElementById(i).options].find((o) => o.value === v).textContent; "
+        + "return [opt('all-size', '8'), opt('size-pick', '10.5'), opt('line', '1.15')];");
+      t.ok(lang + ": numbers", s.ok && more[0] === points && more[1] === number && more[2] === (lang === "el" ? "1,15" : "1.15"), [s.last, more]);
+      await act(view, ["type", "size", lang === "el" ? "13,5 στ." : "13.5 pt"]);
+      await waitFor(() => /13\.5pt/.test(html(win)), "the size", 5000, 50).catch(() => null);
+      t.ok(lang + ": a typed number", /font-size: 13\.5pt/.test(html(win)), html(win));
+      await closePopup();
+      const quoted = "<p>mine</p><blockquote type=\"cite\"><p>beta</p></blockquote>";
+      await fixture(win, quoted);
+      view = await openPopup(win);
+      await act(view, ["click", "bold"]);
+      await sleep(900);
+      const m = await inView(view, "const tops = [...d.querySelectorAll('#page-text .swatches')].map((r) => new Set([...r.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2))).size); "
+        + "return {recent: d.querySelectorAll('#recent button').length, height: d.documentElement.scrollHeight, view: content.innerHeight, tops, notice: d.getElementById('notice').textContent, condition: d.getElementById('condition').getBoundingClientRect().height, "
+        + "wide: d.documentElement.scrollWidth <= content.innerWidth};");
+      t.note("popup " + lang + ": " + JSON.stringify(m));
+      t.ok(lang + ": the popup with a notice fits, each row of swatches is one line", m.height <= m.view && m.view <= 600 && m.wide && m.tops.every((n) => n === 1)
+        && !!m.notice && m.condition === 0 && html(win) === quoted, m);
+      await closePopup();
+    });
+  }
+
+  await background("await b.storage.local.clear();");
+
+  // ---- a compose window that is open when the add-on comes ----
+  await step("open windows", async () => {
+    const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+    closeAll();
+    win = await freshWin();
+    const folder = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+    folder.initWithPath(ENV.addonDir);
+    const CTRL_B = "<p>alpha <b>beta</b> gamma</p>";
+    const WAYS = [["installed again", () => AddonManager.installTemporaryAddon(folder)], ["switched off and on", async () => {
+      const addon = await AddonManager.getAddonByID(ENV.addonId);
+      await addon.disable();
+      await sleep(800);
+      await fixture(win);
+      focusEditor(win);
+      await sleep(300);
+      pressKey(win, "b", { Control: true });
+      await sleep(300);
+      t.ok("switched off: the editor has its keys back", html(win) === CTRL_B, html(win));
+      await addon.enable();
+    }]];
+    for (const [name, go] of WAYS) {
+      await fixture(win);
+      await go();
+      await commandsReady(win);
+      await fixture(win, "<p><b>bo</b>ld <u>un</u>der end beta</p>");
+      const d = editorDoc(win);
+      d.defaultView.getSelection().selectAllChildren(d.body.querySelector("p"));
+      focusEditor(win);
+      await sleep(300);
+      const h0 = html(win);
+      pressKey(win, "b", { Control: true });
+      const h1 = await changed(win, h0), n = countUndo(win).n;
+      t.ok("open window, " + name + ": Ctrl+B is the command of the add-on, once", h1 === "<p><b>bold <u>un</u>der end beta</b></p>" && n === 1, { h1, n });
+      await waitFor(() => actionButton(win), "the button", 8000, 100);
+      const s = await shows(await openPopup(win), { bold: "true", disabled: false });
+      t.ok("open window, " + name + ": the panel works", s.ok, s.last);
+      await closePopup();
+    }
+  });
+  closeAll();
+  return t.result();
+}

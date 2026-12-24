@@ -24,11 +24,11 @@ export default [
     languageOptions: { sourceType: "script", globals: {} },
   },
   {
-    files: ["src/compose/**/*.js", "src/background.js"],
+    files: ["src/compose/**/*.js"],
     languageOptions: { sourceType: "script", globals: extension },
   },
   {
-    files: ["src/ui/**/*.js"],
+    files: ["src/ui/**/*.js", "src/background.js"],
     languageOptions: { sourceType: "module", globals: extension },
   },
   {
