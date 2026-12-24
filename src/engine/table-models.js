@@ -115,6 +115,74 @@
     return CS.cssText.serializeDecls(decls);
   }
 
+  // ---- font stacks and widths ------------------------------------------------
+
+  // A recipient may lack every named font: a stack ends in a generic family.
+  const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy|system-ui)$/i;
+  const NOT_A_STACK = /^(inherit|initial|unset)$/i;
+  // The family list of a "font" shorthand: what stands after the size.
+  const SHORTHAND = /(^|\s)[\d.]+pt(\s*\/\s*\S+)?\s+/i;
+  const FAULT_FONT = "a font stack has a name with spaces without quotes or no generic family at its end";
+  const FAULT_WIDTH = "a cell has no width";
+
+  const endsGeneric = (stack) => NOT_A_STACK.test(stack.trim())
+    || GENERIC.test(CS.cssText.splitValue(stack, ",").at(-1) ?? "");
+
+  const isQuoted = (family) => /^(".*"|'.*')$/.test(family);
+  // As the output rules ask for it: a name with spaces stands in quotes.
+  const isStack = (stack) => endsGeneric(stack)
+    && CS.cssText.splitValue(stack, ",").every((family) => !/\s/.test(family) || isQuoted(family));
+
+  // The stack as the output rules ask for it: names with spaces in quotes and, when it ends in
+  // no generic family, the one that goes with its first font behind it.
+  function fontStack(stack) {
+    if (isStack(stack)) return stack;
+    const families = CS.cssText.splitValue(stack, ",").map((family) => (!/\s/.test(family)
+      || isQuoted(family) ? family : `'${family.replace(/["']/g, "").replace(/\s+/g, " ")}'`));
+    if (!GENERIC.test(families.at(-1) ?? "")) {
+      families.push(CS.cssText.splitValue(CS.out.fontStack(families[0]), ",").at(-1));
+    }
+    return families.join(", ");
+  }
+
+  // The family list a declaration names, or null.
+  function stackOf({ name, value }) {
+    if (name === "font-family") return value;
+    const size = name === "font" ? SHORTHAND.exec(value) : null;
+    return size ? value.slice(size.index + size[0].length) : null;
+  }
+
+  // Every font stack of a style text in the form of the output rules.
+  function genericStyle(text) {
+    const decls = CS.cssText.parseDecls(text);
+    let changed = false;
+    for (const d of decls) {
+      const stack = stackOf(d);
+      if (stack === null || isStack(stack)) continue;
+      d.value = d.value.slice(0, d.value.length - stack.length) + fontStack(stack);
+      changed = true;
+    }
+    return changed ? CS.cssText.serializeDecls(decls) : text;
+  }
+
+  function fontFault(name, value) {
+    if (name === "face") return !isStack(value);
+    return name === "style" && CS.cssText.parseDecls(value).some((d) => {
+      const stack = stackOf(d);
+      return stack !== null && !isStack(stack);
+    });
+  }
+
+  const hasWidth = (attrs) => Array.isArray(attrs) && attrs.some((pair) => Array.isArray(pair)
+    && typeof pair[1] === "string" && (pair[0] === "width"
+      || (pair[0] === "style" && CS.cssText.parseDecls(pair[1]).some((d) => d.name === "width"))));
+
+  // Why validate() said no, from its list: "font", "width" or "other".
+  function reason(errors) {
+    if (errors.some((e) => e.endsWith(FAULT_FONT))) return "font";
+    return errors.some((e) => e.endsWith(FAULT_WIDTH)) ? "width" : "other";
+  }
+
   const match = (pattern) => (value) => pattern.test(value);
   const SIZE = (value) => /^\d{1,5}(\.\d{1,2})?%?$/.test(value)
     && parseFloat(value) <= (value.endsWith("%") ? 100 : MAX_PX);
@@ -195,10 +263,12 @@
     for (let { name, value } of el.attributes) {
       if (!Object.hasOwn(allowed, name)) continue;
       if (name === "style") {
-        value = cleanStyle(value, CONTENT[kind] ? TEXT_CSS : BOX_CSS);
+        value = genericStyle(cleanStyle(value, CONTENT[kind] ? TEXT_CSS : BOX_CSS));
         if (value === "") continue;
       } else if (name === "bgcolor" || name === "color") {
         value = CS.cssText.normalizeColor(value) ?? value;
+      } else if (name === "face" && value.trim() !== "") {
+        value = fontStack(value.trim());
       } else value = value.trim();
       if (goodText(name, value) && allowed[name](value)) out.push([name, value]);
     }
@@ -310,6 +380,7 @@
           || !Object.hasOwn(allowed, name) || !goodText(name, value) || !allowed[name](value)) {
         out.push(`${at}: attribute ${String(name).slice(0, 40)} is not allowed like this`);
       }
+      if (typeof value === "string" && fontFault(name, value)) out.push(`${at}: ${FAULT_FONT}`);
       seen.add(name);
     }
   }
@@ -454,6 +525,7 @@
           if (!keysOk(cell, ["tag", "attrs", "content"], `${at} cell`, out)) break;
           if (cell.tag !== "td" && cell.tag !== "th") out.push(`${at}: a cell is td or th`);
           attrFaults(cell.attrs, ATTRS.cell, `${at} cell`, out);
+          if (!hasWidth(cell.attrs)) out.push(`${at} cell: ${FAULT_WIDTH}`);
           contentFaults(cell.content, `${at} cell`, out, used);
         }
       }
@@ -526,5 +598,5 @@
     return table;
   }
 
-  CS.table.model = { save, insert, validate };
+  CS.table.model = { save, insert, validate, reason, fontStack };
 })((globalThis.CS = globalThis.CS || {}));
