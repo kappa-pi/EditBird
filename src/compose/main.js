@@ -38,9 +38,16 @@
     formatBold: "font.bold", formatItalic: "font.italic", formatUnderline: "font.underline",
     formatStrikeThrough: "font.strike", formatSubscript: "font.sub", formatSuperscript: "font.sup",
   };
+  // In a quote or a signature writers format their inline answers: there the mail program's own bold,
+  // italic and underline run as they are.
+  const LEFT_IN_FENCE = new Set(["formatBold", "formatItalic", "formatUnderline"]);
+  const inFence = (s) => Array.from({ length: s.rangeCount }, (_, i) => s.getRangeAt(i))
+    .every((range) => !!CS.island.fenceOf(range.commonAncestorContainer));
   if (first) document.addEventListener("beforeinput", (event) => {
     if (!Object.hasOwn(OWN, event.inputType) || !event.cancelable) return;
-    if (CS.commands.isPlainText() || window.getSelection().isCollapsed) return;
+    const selection = window.getSelection();
+    if (CS.commands.isPlainText() || selection.isCollapsed) return;
+    if (LEFT_IN_FENCE.has(event.inputType) && inFence(selection)) return;
     event.preventDefault();
     // the editor takes no command while it asks
     setTimeout(() => {

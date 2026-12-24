@@ -388,5 +388,92 @@
   },
   "optionsNames": {
     "message": "Names of shortcuts and of the button in the toolbar follow the language of the mail program."
+  },
+  "groupPaste": {
+    "message": "Paste"
+  },
+  "pasteNextLabel": {
+    "message": "Next paste"
+  },
+  "pasteAgainLabel": {
+    "message": "Last paste again"
+  },
+  "pasteKeep": {
+    "message": "Keep source"
+  },
+  "pasteMerge": {
+    "message": "Merge"
+  },
+  "pasteText": {
+    "message": "Text only"
+  },
+  "pasteNextKeep": {
+    "message": "Next paste: keep source formatting"
+  },
+  "pasteNextMerge": {
+    "message": "Next paste: merge formatting"
+  },
+  "pasteNextText": {
+    "message": "Next paste: text only"
+  },
+  "pasteAgainKeep": {
+    "message": "Paste again: keep source formatting"
+  },
+  "pasteAgainMerge": {
+    "message": "Paste again: merge formatting"
+  },
+  "pasteAgainText": {
+    "message": "Paste again: text only"
+  },
+  "errorNoClip": {
+    "message": "There is no last paste to repeat. It is kept until the message is changed."
+  },
+  "noticeEmpty": {
+    "message": "There was nothing in the clip that could be pasted."
+  },
+  "noticeFallback": {
+    "message": "The formatting of the pasted content could not be kept in full."
+  },
+  "noticeHiddenRemoved": {
+    "message": "Hidden rows, columns or text were left out of the paste."
+  },
+  "noticePictureReplaced": {
+    "message": "A picture of the paste was taken from the data that came with it."
+  },
+  "noticePictureMissing": {
+    "message": "A picture could not be had. A placeholder stands where it was."
+  },
+  "noticePictureUnsized": {
+    "message": "A picture from the web has no known size. Check how it looks."
+  },
+  "noticeBorderRemoved": {
+    "message": "A border on a list item or inside a line was left out."
+  },
+  "noticeContentRemoved": {
+    "message": "Parts that a mail cannot hold were left out of the paste."
+  },
+  "noticeHtmlSize": {
+    "message": "The pasted content is very large. Some mail programs cut off a message of this size."
+  },
+  "noticeTooDeep": {
+    "message": "The pasted content was nested too deeply and was inserted as text."
+  },
+  "optionsPasteWord": {
+    "message": "Paste from Word"
+  },
+  "optionsPasteExcel": {
+    "message": "Paste from Excel"
+  },
+  "optionsPasteOther": {
+    "message": "Paste from web pages and other mail"
+  },
+  "modeKeep": {
+    "message": "keep source formatting"
+  },
+  "modeMerge": {
+    "message": "merge formatting"
+  },
+  "modeText": {
+    "message": "text only"
   }
 }

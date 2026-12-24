@@ -42,7 +42,9 @@ function randomList(rng, level) {
     const own = rng.pick(["", "", ' style="margin: 0cm 0cm 8pt"', ' style="margin-left: -6pt"', ' value="2"']);
     const content = rng.pick([word(), `<b>${word()}</b> ${word()}`, `<p>${word()}</p>`, "<br>"]);
     const sub = level < 4 && rng.chance(0.25) ? randomList(rng, level + 1) : "";
-    return `<li${own}>${content}${sub}</li>`;
+    const tail = sub && rng.chance(0.4) ? word() : "";
+    const stray = rng.chance(0.08) ? rng.pick([word(), "<br>", `<p>${word()}</p>`]) : "";
+    return `<li${own}>${content}${sub}${tail}</li>${stray}`;
   };
   return `<${tag}${attributes}>${Array.from({ length: rng.int(1, 4) }, item).join("")}</${tag}>`;
 }
@@ -56,7 +58,9 @@ function randomRoot(rng) {
     return randomList(rng, 1);
   };
   root.innerHTML = Array.from({ length: rng.int(1, 4) }, part).join("");
+  const words = wordsOf(root);
   L.normalize(root);
+  assert.deepEqual(wordsOf(root), words, "normalize keeps the order of the text");
   return root;
 }
 

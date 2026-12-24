@@ -121,12 +121,12 @@ test("an operation brings the tree into one form first, a refused one changes no
   assert.equal(root.innerHTML, html);
   assert.equal(L.setType(root.firstChild, { kind: "number" }).ok, true);
   assert.equal(root.innerHTML, `<ol start="4" type="1" style="list-style-type: decimal; ${M0}">`
-    + `<li style="${M0}" value="4">a</li><li style="${M0}"><p>x</p></li><li style="${M0}">b</li></ol>`);
+    + `<li style="${M0}" value="4">a<p>x</p></li><li style="${M0}">b</li></ol>`);
   assert.deepEqual(lint(root), []);
-  // What stands between two items is an item afterwards, and the second one goes under it.
+  // What stands between two items belongs to the first one, and the second goes under that.
   const under = copy(html);
   assert.equal(L.indent(item(under, "b")).ok, true);
-  assert.equal(under.querySelectorAll("li")[1].lastChild.localName, "ol");
+  assert.equal(under.querySelector("li").lastChild.localName, "ol");
   // Nothing changes its place when what was no item stands between or before the chosen ones.
   const mixed = "<ol><li>z</li><li>a</li><p>x</p><li>b</li><p>y</p><li>c</li></ol>";
   for (const operation of [
@@ -235,14 +235,27 @@ test("outdent moves an item behind the one that holds its list", () => {
   assert.equal(result.caret, item(last, "d"));
   const both = copy("<ol><li>a<ol><li>b</li><li>c</li></ol>tail</li></ol>");
   L.outdent([item(both, "b"), item(both, "c")]);
-  assert.equal(shape(both), "ol{atail b c}");
-  // Text behind the list stays with its item, on a line of its own.
-  assert.equal(both.querySelector("li").innerHTML, `a<p style="${M0}">tail</p>`);
-  // A second list of the same item does not stay behind: it goes with the raised item.
+  assert.equal(shape(both), "ol{a b ctail}");
+  // Text behind the list keeps its place, on a line of its own.
+  assert.equal(item(both, "c").innerHTML, `c<p style="${M0}">tail</p>`);
+  // A second list of the same item goes with the raised item too, behind the text.
   const two = copy("<ol><li>a<ol><li>b</li></ol>tail<ul><li>c</li></ul></li></ol>");
   L.outdent(item(two, "b"));
-  assert.equal(two.textContent, "atailbc");
+  assert.equal(two.textContent, "abtailc");
   assert.equal(two.querySelectorAll("li")[1].querySelector("ul").textContent, "c");
+});
+
+test("repair joins what is no item to the item beside it, and no number changes", () => {
+  const stray = copy("<ol><li>a</li> text <b>bold</b><li>c</li><br><li>d</li></ol>");
+  L.repair(stray);
+  const items = [...stray.firstChild.children];
+  assert.deepEqual(items.map((e) => e.localName), ["li", "li", "li"]);
+  assert.equal(items[0].innerHTML, `a<p style="${M0}"> text <b>bold</b></p>`);
+  assert.equal(items[1].innerHTML, "c<br>");
+  const front = copy("<ol>front<li>a</li></ol>");
+  L.repair(front);
+  assert.equal(front.firstChild.children.length, 1);
+  assert.equal(front.querySelector("li").innerHTML, `<p style="${M0}">front</p>a`);
 });
 
 test("outdent at the first level makes a paragraph and the numbers go on", () => {
@@ -363,12 +376,12 @@ test("repair moves a list out of a list into the item before", () => {
   assert.equal(shape(first), "ul{a b}");
 });
 
-test("repair puts what is no item into an item of its own, in its place", () => {
+test("repair puts what is no item into the item beside it, in its place", () => {
   const root = copy("<ol>front<li>a</li>\n<ul><li>b</li></ul>\n text <b>bold</b><li>c</li><p>para</p></ol>");
   L.repair(root);
   const own = [...root.firstChild.children];
-  assert.deepEqual(own.map((e) => e.localName), ["li", "li", "li", "li", "li"]);
-  assert.deepEqual(own.map((e) => e.textContent.replace(/\s+/g, "")), ["front", "ab", "textbold", "c", "para"]);
+  assert.deepEqual(own.map((e) => e.localName), ["li", "li"]);
+  assert.deepEqual(own.map((e) => e.textContent.replace(/\s+/g, "")), ["frontabtextbold", "cpara"]);
   const alone = copy("<ul>text</ul>");
   L.repair(alone);
   assert.equal(alone.innerHTML, "<ul><li>text</li></ul>");

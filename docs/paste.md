@@ -113,11 +113,67 @@ makes real lists fails, all lists stay typed, with the warning `lists-typed`.
 | `html-size` | the result is above the size limit of the output rules (some programs cut it off) |
 | `too-deep` | too many elements inside each other; the clip was pasted as text |
 
+## In the compose window
+
+`src/compose/paste-hook.js` listens for `paste` and `drop` in the capture phase. It reads the clip
+while the event is handled, converts it with `CS.paste.run` (`lists: "real"`) and inserts the result
+with one `insertHTML`, so one undo step takes the paste back.
+
+It takes a paste or drop over when the HTML holds a style block or Office marks, or a picture from a
+local file, or when the mode that applies is not `keep`. Everything else stays with the mail program,
+and so do: a plain-text message, a caret or drop point in a quote, a forwarded message or a
+signature, a drag that started in the same message, and a clip with neither HTML nor text. A drop
+goes to the point of the pointer. Of several selected table cells the first gets the clip.
+
+| Source | Mode without a choice | Key in `settings` |
+|---|---|---|
+| Word | keep | `pasteWord` |
+| Excel | keep | `pasteExcel` |
+| web pages, mail, PowerPoint, other | merge | `pasteOther` |
+
+`merge` takes the declared font family, size and colour around the caret. Since it is the default for
+everything but Word and Excel, text copied inside a message and pasted again is converted as well.
+
+Commands (`CS.commands.run`):
+
+- `paste.next {mode}`: the mode of the next paste or drop, once.
+- `paste.again {mode}`: the last paste once more in another mode. It takes the paste back and makes it
+  anew, so that one undo step still removes it. The clip is kept in the memory of the compose script
+  until the next edit of the message (undo and redo are edits); after that the answer is `no-clip`.
+  A paste that was left to the mail program can be done again too.
+
+What the engine warns about reaches the panel as a notice, with a mark on the button. When a step
+fails, the fragment is inserted as the sanitiser leaves it (`fallback`), else the text of the clip.
+
+### Pictures
+
+`data:` addresses stay, with or without `filename=`. A picture that the clip names by a `file:`
+address is taken from a file that the event offers, else from the RTF of the event, else it becomes a
+placeholder with a notice. No `file:` address reaches the message. A compose script cannot read one:
+`fetch` answers with a `TypeError`, `XMLHttpRequest` and an image element report an error. Width and
+height are those of the clip, in px; a picture without them gets its natural size.
+
+### What a constructed event can show
+
+Measured in Betterbird 153.8.0:
+
+- `new window.ClipboardEvent("paste", {clipboardData})` ignores the given object. The event has a
+  `DataTransfer` of its own, empty at first. Data written into it (`setData`, `items.add(file)`)
+  before the dispatch reaches a listener of the compose script: HTML, text, RTF and files.
+- `new window.DragEvent("drop", {dataTransfer})` delivers the given object with all of it.
+- A paste event dispatched by the program itself is trusted and empty.
+
+So the tests show what the listener does with a clip that holds these types. They do not show whether
+a real paste from another program offers `text/rtf` or files to the listener: that needs a paste from
+the system clipboard by hand.
+
 ## Tests and stored results
 
 `test/clips/` holds sample clips. `node tools/make-expected.mjs` writes `test/expected/`;
 `test/unit/paste-expected.test.js` compares the engine with those files. After a deliberate change
 of output, run the tool again and read the difference.
+
+`test/e2e/paste.js` drives the hook in a running mail program with constructed events.
 
 ## Known limits
 

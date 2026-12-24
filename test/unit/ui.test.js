@@ -22,7 +22,10 @@ const UI = ["background.js", "ui/panel/panel.js", "ui/options/options.js",
 
 test("settings are checked when read", () => {
   assert.deepEqual(validSettings(undefined), DEFAULTS);
-  assert.deepEqual(validSettings({ language: "el", open: "window", other: 1 }), { language: "el", open: "window" });
+  assert.deepEqual(validSettings({ language: "el", open: "window", other: 1 }), { ...DEFAULTS, language: "el", open: "window" });
+  assert.deepEqual(validSettings({ pasteWord: "text", pasteExcel: "merge", pasteOther: "keep" }),
+    { ...DEFAULTS, pasteWord: "text", pasteExcel: "merge", pasteOther: "keep" });
+  assert.deepEqual(validSettings({ pasteWord: "plain", pasteExcel: null }), DEFAULTS);
   assert.deepEqual(validSettings({ language: "fr", open: 5 }), DEFAULTS);
 });
 
@@ -68,6 +71,9 @@ test("the state on screen", () => {
   assert.deepEqual(lineChoice(null), { choice: "", exact: "" });
 });
 
+const ERROR_CODES = ["fence", "not-applied", "plain-text", "not-ready", "bad-argument", "command-failed", "not-restored",
+  "no-selection", "no-block", "no-clip"];
+
 test("an answer becomes sentences that exist in both languages", () => {
   assert.deepEqual(sentences(null), []);
   assert.deepEqual(sentences({ ok: true, steps: 1, notice: null }), []);
@@ -75,12 +81,14 @@ test("an answer becomes sentences that exist in both languages", () => {
   assert.deepEqual(sentences({ ok: false, steps: 2, error: "fence" }), [["errorFence"], ["noticePartial", 2]]);
   assert.deepEqual(sentences({ ok: false, steps: 0, error: "something new" }), [["errorException"]]);
   const codes = ["fence", "block-format", "not-applied", "plain-text", "not-ready", "bad-argument", "command-failed",
-    "not-restored", "lists-typed", "clip-cut", "no-selection", "no-block", "exception"];
+    "not-restored", "lists-typed", "clip-cut", "no-selection", "no-block", "no-clip", "empty", "fallback", "hidden-removed",
+    "picture-replaced", "picture-missing", "picture-unsized", "border-removed", "content-removed", "html-size",
+    "too-deep", "exception"];
   for (const code of codes) {
     const found = [...sentences({ ok: false, steps: 0, error: code }), ...sentences({ ok: true, steps: 0, notice: code })];
     assert.ok(found.length, code);
     for (const [name] of found) assert.ok(en[name] && el[name], name);
-    if (code !== "exception" && code !== "lists-typed" && code !== "clip-cut" && code !== "block-format") {
+    if (ERROR_CODES.includes(code)) {
       assert.ok(found.some(([name]) => name !== "errorException"), code);
     }
   }
@@ -100,6 +108,7 @@ test("the pinned window follows the compose window that had the focus last", () 
 const commands = () => {
   const context = vm.createContext({ CS: {} });
   vm.runInContext(read("compose/commands.js"), context);
+  vm.runInContext(read("compose/paste-hook.js"), context);
   return context.CS.commands;
 };
 
@@ -109,7 +118,7 @@ test("every action runs a command that exists and has a title", () => {
     assert.ok(known.has(id), `${name}: ${id}`);
     assert.ok(en[TITLES[name]], `title of ${name}`);
   }
-  const panel = [...read("ui/panel/panel.js").matchAll(/"((?:font|para|insert|message)\.[A-Za-z]+)"/g)].map((m) => m[1]);
+  const panel = [...read("ui/panel/panel.js").matchAll(/"((?:font|para|insert|message|paste)\.[A-Za-z]+)"/g)].map((m) => m[1]);
   assert.ok(panel.length > 15);
   for (const id of panel) assert.ok(known.has(id), id);
   const entries = [];

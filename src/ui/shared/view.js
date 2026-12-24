@@ -51,11 +51,16 @@ export function lineChoice(value, mark) {
 
 const NOTICES = {
   "fence": "noticeFence", "block-format": "noticeBlockFormat", "lists-typed": "noticeListsTyped", "clip-cut": "noticeClipCut",
+  // what a paste has to say
+  "empty": "noticeEmpty", "fallback": "noticeFallback", "hidden-removed": "noticeHiddenRemoved",
+  "picture-replaced": "noticePictureReplaced", "picture-missing": "noticePictureMissing",
+  "picture-unsized": "noticePictureUnsized", "border-removed": "noticeBorderRemoved",
+  "content-removed": "noticeContentRemoved", "html-size": "noticeHtmlSize", "too-deep": "noticeTooDeep",
 };
 const ERRORS = {
   "fence": "errorFence", "not-applied": "errorNotApplied", "plain-text": "errorPlainText", "not-ready": "errorNotReady",
   "bad-argument": "errorBadArgument", "command-failed": "errorCommandFailed", "not-restored": "errorNotRestored",
-  "no-selection": "errorNoSelection", "no-block": "errorNoBlock",
+  "no-selection": "errorNoSelection", "no-block": "errorNoBlock", "no-clip": "errorNoClip",
 };
 
 // The sentences for an answer {ok, steps, notice, error}, or for a list of warnings, as

@@ -361,8 +361,22 @@ function textTab() {
         button("all-apply", "applyWhole", word("apply"), whole))),
   ];
 }
-// What the mail program does itself, and where.
+// Of each mode: its value, its word on the button, its title as the next one and as one again.
+const PASTE_MODES = [
+  ["keep", "pasteKeep", "pasteNextKeep", "pasteAgainKeep"], ["merge", "pasteMerge", "pasteNextMerge", "pasteAgainMerge"],
+  ["text", "pasteText", "pasteNextText", "pasteAgainText"],
+];
+// The mode of the next paste, and the last paste again in another mode.
+const pasteRow = (id, command, caption, titleOf) => h("div", { class: "row" },
+  h("span", { "class": "caption", "data-i18n": caption }),
+  row(caption, ...PASTE_MODES.map(([mode, label, next, again]) => button(`${id}-${mode}`, titleOf(next, again), word(label),
+    () => run(command, { mode })))));
+
+// Paste, and what the mail program does itself, and where.
 const insertTab = () => [
+  h("fieldset", {}, h("legend", { "data-i18n": "groupPaste" }),
+    pasteRow("paste-next", "paste.next", "pasteNextLabel", (next) => next),
+    pasteRow("paste-again", "paste.again", "pasteAgainLabel", (next, again) => again)),
   h("p", { "data-i18n": "insertNative" }),
   h("ul", {}, ...["nativeLink", "nativeSymbols", "nativeUnderline", "nativePage"].map((name) => h("li", { "data-i18n": name }))),
 ];

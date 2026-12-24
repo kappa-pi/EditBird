@@ -49,6 +49,7 @@ as one check.
 | `commands.js` | the commands: undo and redo, selection, stored message, reply, refusals, messages, state |
 | `text.js` | the character commands, also in cells, across a quote and at a caret |
 | `para.js` | the paragraph commands, the horizontal line and the format of the whole message |
+| `paste.js` | paste and drop: clips of every source in every mode, places, limits, "paste again", pictures, the panel, menu and options for it |
 | `ui.js` | the panel, the pinned window, the context menu, the shortcuts, the options and the Greek texts |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its

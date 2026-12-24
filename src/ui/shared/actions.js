@@ -7,6 +7,8 @@
 
 const align = (value) => ["para.align", { value }];
 const spacing = (multiple) => ["para.lineSpacing", { multiple }];
+const next = (mode) => ["paste.next", { mode }];
+const again = (mode) => ["paste.again", { mode }];
 
 export const ACTIONS = Object.freeze({
   "bold": ["font.bold"],
@@ -31,6 +33,12 @@ export const ACTIONS = Object.freeze({
   "spacing-15": spacing(1.5),
   "spacing-2": spacing(2),
   "hr": ["insert.hr"],
+  "paste-next-keep": next("keep"),
+  "paste-next-merge": next("merge"),
+  "paste-next-text": next("text"),
+  "paste-again-keep": again("keep"),
+  "paste-again-merge": again("merge"),
+  "paste-again-text": again("text"),
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -47,6 +55,8 @@ export const MENU = Object.freeze([
   "indent-less",
   "clear",
   "hr",
+  { title: "groupPaste", items: ["paste-next-keep", "paste-next-merge", "paste-next-text", "paste-again-keep",
+    "paste-again-merge", "paste-again-text"] },
   PIN,
 ]);
 
@@ -58,4 +68,6 @@ export const TITLES = Object.freeze({
   "indent-more": "indentMore", "indent-less": "indentLess",
   "spacing-1": "spacing1", "spacing-115": "spacing115", "spacing-15": "spacing15", "spacing-2": "spacing2",
   "hr": "horizontalLine", [PIN]: "openPinned",
+  "paste-next-keep": "pasteNextKeep", "paste-next-merge": "pasteNextMerge", "paste-next-text": "pasteNextText",
+  "paste-again-keep": "pasteAgainKeep", "paste-again-merge": "pasteAgainMerge", "paste-again-text": "pasteAgainText",
 });

@@ -3,12 +3,19 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // What the add-on keeps in storage.local, checked when it is read. Pure.
-//   settings    {language: "auto" | "en" | "el", open: "popup" | "window"}
+//   settings    {language: "auto" | "en" | "el", open: "popup" | "window",
+//                pasteWord, pasteExcel, pasteOther: "keep" | "merge" | "text"}
 //   toolBounds  {left, top, width, height} of the pinned window
 //   recentColors  ["#rrggbb", ...], the last used first
 
-export const DEFAULTS = Object.freeze({ language: "auto", open: "popup" });
-const CHOICES = { language: ["auto", "en", "el"], open: ["popup", "window"] };
+export const PASTE_MODES = Object.freeze(["keep", "merge", "text"]);
+export const DEFAULTS = Object.freeze({
+  language: "auto", open: "popup", pasteWord: "keep", pasteExcel: "keep", pasteOther: "merge",
+});
+const CHOICES = {
+  language: ["auto", "en", "el"], open: ["popup", "window"],
+  pasteWord: PASTE_MODES, pasteExcel: PASTE_MODES, pasteOther: PASTE_MODES,
+};
 
 export function validSettings(value) {
   return Object.fromEntries(Object.entries(DEFAULTS).map(([name, fallback]) =>

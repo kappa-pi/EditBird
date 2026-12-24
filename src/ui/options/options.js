@@ -2,12 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// The options page: two choices, stored as storage.local "settings".
+// The options page: its choices, stored as storage.local "settings".
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
 import { validSettings } from "../shared/settings.js";
 
-const NAMES = ["language", "open"];
+const NAMES = ["language", "open", "pasteWord", "pasteExcel", "pasteOther"];
 const choice = (name) => document.getElementById(name);
 
 async function show() {

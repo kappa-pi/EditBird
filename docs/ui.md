@@ -18,7 +18,8 @@ Two tabs. **Format text**: font, size (typed or from the list), grow, shrink, bo
 strikethrough, subscript, superscript, clear, change case, font colour, highlight, alignment, indents,
 line spacing (multiple or exact), space before and after, horizontal line, and the format of the whole
 message. **Insert**: says where the mail program's own features are (link, symbols, plain underline,
-page colour).
+page colour). Above that the group **Paste**: the mode of the next paste, and the last paste again in another
+mode (`docs/paste.md`).
 
 - The panel asks for `{cs: "state"}` every 400 ms. A value that differs within the selection is shown
   empty; a toggle then has `aria-pressed="mixed"`.
@@ -57,7 +58,8 @@ window. Its size and place are stored (`toolBounds`).
 ## Context menu
 
 In the message, under the add-on's name: Font, Text highlight colour, Alignment, Line spacing, indent
-more and less, clear formatting, horizontal line, and opening the pinned window. The entries act on the
+more and less, clear formatting, horizontal line, Paste (next paste and last paste again, each in three
+modes), and opening the pinned window. The entries act on the
 selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden
 (`menus.onShown`). The entries do not show which formats are on.
 
@@ -79,7 +81,8 @@ Bold, italic, underline, indent and font size already have keys of the mail prog
 buttons and Format menu entries for bold, italic, underline, strikethrough, superscript and subscript
 run the command of the add-on when text is selected: the compose script stops the editor's own at
 `beforeinput`. The editor's leaves text that has the format in part half done, and its undo fails. At a
-caret the editor keeps them. Its other text styles (Emphasis, Strong, Code and so on) cannot be
+caret the editor keeps them, and it keeps bold, italic and underline when the whole selection lies in a
+quote, a forwarded message or a signature, where writers format their inline answers. Its other text styles (Emphasis, Strong, Code and so on) cannot be
 stopped and stay as they are.
 
 The shortcuts of an add-on reach every window of the mail program. One that changes the message acts
@@ -106,7 +109,7 @@ Checked against the compose window of the 153 series:
 
 | Key | Value |
 |---|---|
-| `settings` | `{language: "auto" \| "en" \| "el", open: "popup" \| "window"}` |
+| `settings` | `{language: "auto" \| "en" \| "el", open: "popup" \| "window", pasteWord, pasteExcel, pasteOther}`; the last three `"keep" \| "merge" \| "text"` |
 | `toolBounds` | `{left, top, width, height}` of the pinned window |
 | `recentColors` | up to eight `#rrggbb`, the last used first |
 

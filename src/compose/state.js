@@ -151,10 +151,10 @@
     const out = [], space = [];
     const walker = document.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
     for (let n = walker.currentNode.nodeType === 3 ? walker.currentNode : walker.nextNode(); n && out.length < most; n = walker.nextNode()) {
-      if (!range.intersectsNode(n) || (n === a && ao >= n.data.length) || (n === b && bo === 0)) continue;
+      if (!range.intersectsNode(n) || !CS.char.units(n) || (n === a && ao >= n.data.length) || (n === b && bo === 0)) continue;
       (/[^ \t\r\n]/.test(n.data) ? out : space).push(n);
     }
-    return out.length ? out : space.filter((n) => CS.char.units(n) > 0);
+    return out.length ? out : space;
   }
   // The text nodes the range covers, or the node at the caret.
   function nodesOf(range, most) {

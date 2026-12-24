@@ -50,6 +50,7 @@
         "compose/replace.js",
         "compose/commands.js",
         "compose/state.js",
+        "compose/paste-hook.js",
         "compose/main.js"
       ]
     }

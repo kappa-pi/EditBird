@@ -23,6 +23,19 @@ const sized = (html, from, to, pt = 14) => {
 };
 const S = (text, pt = 14) => `<span style="font-size: ${pt}pt">${text}</span>`;
 
+test("text inside style, script and form elements is not text of the message", () => {
+  const hidden = "<style>p{}</style><script>x()</script><textarea>t</textarea><select><option>o</option></select>"
+    + "<title>n</title><template></template>";
+  assert.equal(CS.char.units(root(`ab${hidden}cd`)), 4);
+  const el = root(`<p>ab${hidden}cd</p>`);
+  CS.char.setSize(el, 0, 4, 14);
+  for (const name of ["style", "script", "textarea", "option", "title"]) {
+    const found = el.querySelector(name);
+    assert.ok(found && !found.querySelector("span") && !found.closest("span span"), name);
+  }
+  assert.equal(el.textContent.replace(/[^a-z]/g, "").startsWith("ab"), true);
+});
+
 test("units count characters, <br> and pictures, not the layout white space of a table", () => {
   assert.equal(CS.char.units(root("ab<br><img><b>c</b>")), 5);
   assert.equal(CS.char.units(root("<table>\n<tbody>\n<tr>\n<td>ab</td>\n</tr></tbody></table>")), 2);

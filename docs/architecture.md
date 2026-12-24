@@ -9,6 +9,7 @@ the message document; everything with fields lives in extension pages.
 | Folder | Runs in | Job |
 |---|---|---|
 | `src/engine/` | compose window, and Node.js for tests | pure functions: CSS text, sanitiser, output rules, islands, character and paragraph formatting, tables, the check for Outlook |
+| `src/reading/` | extension pages or message display, and Node.js for tests | decodes winmail.dat; pure functions, see `docs/reading.md` |
 | `src/compose/` | compose window (compose scripts) | reads the selection, listens, applies results |
 | `src/background.js` | event page (module) | context menu, shortcuts, the pinned window; holds no state that matters |
 | `src/ui/` | extension pages | panel, pinned window, options (`docs/ui.md`) |
@@ -166,9 +167,19 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.list` | `engine/list.js` | `CS.cssText` | operations on `<ul>` and `<ol>` and their one output form, on a copy (`docs/lists.md`) |
 | `CS.paste.wordLists` | `engine/paste/word-lists.js` | `CS.cssText`, `CS.list` | real lists from the list paragraphs of Word |
 | `CS.tableOps` | `engine/table.js` | `CS.tableModel` | inner calls of the table engine for the two files below |
+| `CS.pasteHook` | `compose/paste-hook.js` | `CS.paste`, `CS.sanitize`, `CS.sel`, `CS.state`, `CS.commands` | paste and drop: the listeners, the modes, `paste.next` and `paste.again` (`docs/paste.md`) |
 | `CS.table.style` | `engine/table-style.js` | `CS.table`, `CS.tableOps` | table styles: apply, apply again, read, clear, validate; the paste engine asks it, when loaded, whether a style mark can be read |
 | `CS.table.model` | `engine/table-models.js` | `CS.table.style`, `CS.out` | saved tables: save, insert, validate |
 | `CS.check` | `engine/check.js` | `CS.cssText`, `CS.out` | `run(root, {skipFenced})`, the findings of "Check for Outlook" |
+| `CS.style` | `engine/style.js` | `CS.cssText`, `CS.out`, `CS.island`, `CS.char`, `CS.para` | style definitions, apply, read, Normal repairs; see `styles.md` |
+| `CS.box` | `engine/box.js` | `CS.cssText`, `CS.out`, `CS.island`, `CS.para`, `CS.tableModel` | borders and shading of paragraphs; see `styles.md` |
+| `CS.replyHeader` | `engine/reply-header.js` | `CS.out`, `CS.sanitize` | the header block of a reply or forward; finds and replaces Thunderbird's own on a copy (`docs/reply-header.md`) |
+| `CS.mention` | `engine/mention.js` | `CS.out` | `@name`: match, ranking, link, short form, recipients to take out (`docs/mentions.md`) |
+| `CS.fields` | `engine/fields.js` | - | `{{name}}` placeholders: list, fill, escape, the built-in values; refuses HTML too deep or large to parse |
+| `CS.blocks` | `engine/blocks.js` | `CS.sanitize`, `CS.fields` | Quick Parts: store, import, export, HTML ready for the door |
+| `CS.legal` | `engine/legal.js` | `CS.cssText`, `CS.out` | legal numbering as typed text, on a copy |
+| `CS.picture` | `engine/picture.js` | `CS.cssText` | crop and size arithmetic, the form of an `<img>` |
+| `CS.reading.*` | `reading/{codepage,html,tnef,rtf,pim,restore}.js` | `html` needs `codepage`, `CS.cssText`, `CS.sanitize`, `CS.paste.officeCss`; `tnef`, `rtf` need `codepage`; `pim` needs `tnef`; `restore` all | the winmail.dat decoder |
 | `CS.sel` | `compose/selection.js` | `CS.island` | read, put back and keep the selection and the clicked element |
 | `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel` | replaces an island in one undo step |
 | `CS.commands` | `compose/commands.js` | all above | the commands |
@@ -220,3 +231,6 @@ id to a translated string.
 `VENDOR.md` and of the packages are taken over the bytes and would differ otherwise.
 
 The paste engine is described in `docs/paste.md`, the table engine in `docs/tables.md`, the check in `docs/check.md`.
+
+Quick Parts and fields are described in `docs/blocks.md`, legal numbering in `docs/legal-numbering.md`, pictures
+in `docs/pictures.md`.

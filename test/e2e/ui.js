@@ -330,14 +330,38 @@ async function suite() {
       await sleep(100);
       t.ok("Ctrl+" + key + " at a caret: the text typed next has the format", html(win) === "<p>alpha be" + open + "Qw" + close + "ta gamma</p>", html(win));
     }
-    // a quote stays, and the button says so
-    const quoted = "<p>mine</p><blockquote type=\"cite\"><p>beta</p></blockquote>";
-    await fixture(win, quoted);
+    // inside a quote or a signature the mail program's own bold, italic and underline run as they are
+    const FENCED = [
+      ["a quote", "<p>mine</p><blockquote type=\"cite\"><p>beta gamma</p></blockquote>"],
+      ["a signature", "<p>mine</p><div class=\"moz-signature\">beta gamma</div>"],
+    ];
+    const OWN_THERE = [
+      ["Ctrl+B", () => pressKey(win, "b", { Control: true }), "b"], ["italic button", () => button("italicButton"), "i"],
+      ["menu underline", () => item("cmd_underline"), "u"],
+    ];
+    for (const [where, source] of FENCED) {
+      for (const [name, go, tag] of OWN_THERE) {
+        await fixture(win, source);
+        selText(editorDoc(win), "beta", "beta");
+        focusEditor(win);
+        await sleep(300);
+        go();
+        const h1 = await changed(win, source), n = countUndo(win).n;
+        await sleep(400);
+        const badge = actionButton(win).getAttribute("badge");
+        t.ok(name + " in " + where + ": the mail program's own, one step, no mark",
+          h1 === source.replace("beta", "<" + tag + ">beta</" + tag + ">") && n === 1 && badge !== "!", { h1, n, badge });
+      }
+    }
+    // a selection that reaches out of the quote is for the add-on: it changes the writer's own text only
+    const across = "<p>mine</p><blockquote type=\"cite\"><p>beta</p></blockquote>";
+    await fixture(win, across);
+    selText(editorDoc(win), "mine", "beta");
     focusEditor(win);
     await sleep(300);
     pressKey(win, "b", { Control: true });
-    const badge = await waitFor(() => actionButton(win).getAttribute("badge"), "the badge", 6000, 100).catch(() => null);
-    t.ok("Ctrl+B in a quote: nothing changes, the button is marked", badge === "!" && html(win) === quoted, { badge, h: html(win) });
+    const h2 = await changed(win, across);
+    t.ok("Ctrl+B over own text and a quote: the quote stays", h2 === across.replace("mine", "<b>mine</b>"), h2);
     // a line spacing goes by "Default"
     await fixture(win, "<p style=\"line-height: 2\">alpha beta gamma</p>");
     await shows(pin, { line: "2" });

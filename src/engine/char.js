@@ -12,15 +12,18 @@
   // White space directly inside these is layout of the source text, not content.
   const STRUCTURE = /^(TABLE|TBODY|THEAD|TFOOT|TR|UL|OL|DL|COLGROUP)$/;
   const UNIT = /^(BR|IMG)$/;
+  // What stands inside these is never text of the message.
+  const HIDDEN = /^(STYLE|SCRIPT|TEXTAREA|SELECT|OPTION|TITLE|TEMPLATE)$/i;
   // Never wrapped in a span; their content is.
   const NOT_INLINE = "p,div,h1,h2,h3,h4,h5,h6,li,ul,ol,dl,dt,dd,table,tbody,thead,tfoot,tr,td,th,caption,blockquote,pre,hr,center,address";
 
   function units(node) {
     if (node.nodeType === 3) {
-      const layout = STRUCTURE.test(node.parentNode?.nodeName || "") && !/[^ \t\r\n]/.test(node.data);
-      return layout ? 0 : node.data.length;
+      const parent = node.parentNode?.nodeName || "";
+      const layout = STRUCTURE.test(parent) && !/[^ \t\r\n]/.test(node.data);
+      return layout || HIDDEN.test(parent) ? 0 : node.data.length;
     }
-    if (node.nodeType !== 1) return 0;
+    if (node.nodeType !== 1 || HIDDEN.test(node.nodeName)) return 0;
     if (UNIT.test(node.nodeName)) return 1;
     let n = 0;
     for (const child of node.childNodes) n += units(child);

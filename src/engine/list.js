@@ -509,8 +509,8 @@
   }
 
   // A nested item moves behind the item that holds its list. The items after it stay at their
-  // level and become its own list. Text behind the list stays with the item that holds it, as a
-  // paragraph, and so comes before the raised item. A further list there goes with the raised item.
+  // level and become its own list. What stands behind the list in the item that holds it goes with
+  // the raised item, its text as a paragraph of its own, so that nothing changes its place.
   function raise(item) {
     const list = item.parentElement;
     const holder = list.parentElement;
@@ -531,10 +531,7 @@
       target.append(...following);
     }
     item.removeAttribute("value");
-    const cut = tail.findIndex(isList);
-    const text = cut < 0 ? tail : tail.slice(0, cut);
-    holder.append(...released(holder, text, {}));
-    item.append(...released(holder, tail.slice(text.length), {}));
+    item.append(...released(holder, tail, {}));
     holder.after(item);
     dropCopies(outer);
     if (!itemsOf(list).length) list.remove();
@@ -763,15 +760,26 @@
     }
   }
 
-  // What stands directly in the list and is no item gets an item of its own, in its place. A list
-  // moves into the item before it; before the first item there is none: its items move up a level.
+  // What stands directly in the list and is no item joins the item before it, so that no number
+  // changes: text as a paragraph of its own, a lone <br> as it is. Before the first item it joins
+  // that one, and only a list without items gets one. A list moves into the item before it; before
+  // the first item there is none: its items move up a level.
   function repairList(list) {
+    const plain = () => {
+      const p = list.ownerDocument.createElement("p");
+      setStyle(p, NO_SPACE);
+      return p;
+    };
+    const shows = (node) => !isSpace(node) && node.localName !== "br";
     let holder = null;
+    let front = [];
     let node = list.firstChild;
     while (node) {
       let next = node.nextSibling;
       if (node.localName === "li") {
         holder = node;
+        holder.prepend(...front);
+        front = [];
       } else if (isList(node)) {
         if (holder) sink(node, holder);
         else {
@@ -779,16 +787,25 @@
           node.replaceWith(...node.childNodes);
         }
       } else if (!isSpace(node)) {
-        holder = list.ownerDocument.createElement("li");
-        node.before(holder);
-        holder.appendChild(node);
+        const run = [node];
         while (next && next.localName !== "li" && !isList(next)) {
-          const after = next.nextSibling;
-          holder.appendChild(next);
-          next = after;
+          run.push(next);
+          next = next.nextSibling;
+        }
+        const parts = run.some(shows) ? inBlocks(run, plain) : run;
+        if (holder) holder.append(...parts);
+        else {
+          for (const part of parts) part.remove();
+          front.push(...parts);
         }
       }
       node = next;
+    }
+    if (front.length) {
+      // no item at all: one is made of what there is, as it was
+      const item = list.ownerDocument.createElement("li");
+      for (const part of front) item.append(...(part.localName === "p" ? part.childNodes : [part]));
+      list.appendChild(item);
     }
   }
 

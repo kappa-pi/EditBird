@@ -38,9 +38,29 @@
 - Panel under the "Format" button and as a window of its own: font, size, styles, colours, highlight, case, alignment,
   indents, line and paragraph spacing, horizontal line, and the format of the whole message.
 - Context menu entries in the message and keyboard shortcuts.
+- Paste and drop from Word, Excel, web pages and mail in the compose window: keep source formatting, merge formatting
+  or text only; one undo step; pictures of local files are embedded where the clip offers them.
+- "Paste" group in the panel and the context menu: the mode of the next paste, the last paste again in another mode.
+  Options: the mode for Word, Excel and other sources.
 - Ctrl+B, Ctrl+I, Ctrl+U and the mail program's own buttons and Format menu entries for these run the add-on's
-  command when text is selected.
+  command when text is selected; inside a quote or a signature they stay the mail program's own.
 - Greek texts show numbers with a comma and points as "στ.".
 - Works in compose windows that were open before the add-on was installed, updated or switched on.
 - Line spacing can be taken away again ("Default"). An alignment that is there already writes nothing.
 - Options: language of the add-on (English, Greek or that of the mail program) and what the button opens.
+- Outdent keeps text behind a sub-list in its place; text and line breaks between list items join the item before.
+- Text inside style, script and form elements is never counted as message text.
+- Styles engine: Normal, headings, quote, code, character and custom styles, "apply again to all", repairs after Enter
+  and delete.
+- Paragraph borders and shading as one-cell tables; a pasted bordered paragraph becomes such a box.
+- Decoder for winmail.dat (TNEF): body as HTML and text, attachments with a mark on files that can run code, embedded
+  messages, meeting (.ics) and contact (.vcf) data; limits against hostile input. Not yet used by the add-on.
+- Reply header engine: Outlook's From / Sent / To / Cc / Subject block in six languages, and the replacement of
+  Thunderbird's reply line or forward table on a copy of the message.
+- Mentions engine: finding the "@" being typed, ordering contacts, the mail link and its short form, and which
+  recipients a deleted mention had added.
+- Quick Parts engine: blocks with pictures, short names and keys; stored and imported data is checked and limited;
+  export and import as JSON, an import replaces a block only when asked to.
+- Fields in blocks and templates: date, time, recipient and sender names, subject.
+- Legal numbering engine: 1.1.1 schemes with renumber, promote, demote, and taking over typed numbers.
+- Picture arithmetic and the mail-safe form of a picture.

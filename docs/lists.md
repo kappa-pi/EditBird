@@ -38,11 +38,11 @@ directly in a list (the tree leaves it out) or a list has a style of the other k
 | `restart(item, n = 1)` | splits the list at the item; the part from there starts at `n` |
 | `continuePrevious(list)` | joins the list with the one right before it; with text between them a numbered list counts on |
 | `indent(items)` | each item goes into a list at the end of the item before it |
-| `outdent(items)` | one level up; an item of the first level becomes a `<p>`, and the numbers after it go on. Text behind a nested list stays with the item that holds that list, as a paragraph, and so comes before the item that moved out |
+| `outdent(items)` | one level up; an item of the first level becomes a `<p>`, and the numbers after it go on. What stands behind a nested list in the item that holds it goes with the item that moves out, its text as a paragraph of its own: nothing changes its place |
 | `scheme(list, name)` | `numbers` (`1.`, `a.`, `i.`, repeating) or `bullets` (disc, circle, square) on every level of the tree |
 | `toParagraphs(items)` | the items become paragraphs, whatever their level; the items of the first level after them keep their number. Nested items after them keep their level, as a left margin, but their numbers start again: `b.` and `c.` become `a.` and `b.` |
 | `fromParagraphs(blocks, { kind, style })` | paragraphs and headings that follow each other become one list |
-| `repair(root)` | moves a list that stands directly in a list into the item before (the editor's Tab makes such a tree); text, a paragraph or anything else that is no item gets an item of its own in its place, so the numbers after it move on |
+| `repair(root)` | moves a list that stands directly in a list into the item before (the editor's Tab makes such a tree); text, a paragraph or anything else that is no item joins the item before it (text as a paragraph of its own, a lone `<br>` as it is), before the first item that one, so no number changes; only a list without items gets one |
 | `normalize(root)` | `repair`, then completes `type` and `list-style-type` (the shorthand `list-style` too), drops copied `value` attributes (Enter copies them) and `reversed`, lets letters and roman numbers begin at 1, and writes margins in the output form |
 
 `items` is one `<li>` or an array of them. An item inside another chosen item moves with it.
