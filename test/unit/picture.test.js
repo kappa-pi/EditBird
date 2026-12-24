@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import "../../src/engine/css-text.js";
 import "../../src/engine/output-rules.js";
+import "../../src/vendor/purify.min.js";
+import "../../src/engine/sanitize.js";
 import "../../src/engine/picture.js";
 
 const { CS } = globalThis;
@@ -138,6 +140,48 @@ test("read takes foreign pictures", () => {
   assert.equal(P.read(imgOf({ attrs: { width: "x" }, style: "border: 1px none", paragraph: null })).border, null);
 });
 
+test("a caption block passes the output rules and the sanitiser, and reads back", () => {
+  const picture = '<img src="cid:part1@example.org" width="200" height="150" alt="Tree">';
+  const text = 'Figure 1: <b>a & "b"</b>';
+  const parse = (html) => new window.DOMParser().parseFromString(html, "text/html");
+  for (const align of ["inline", "left", "center", "right"]) {
+    for (const wrap of [false, true]) {
+      const settings = { text, widthPx: 200, align, wrap, hspace: 16, vspace: 8, font: { family: "Calibri, Carlito, Arial, sans-serif", sizePt: 11 } };
+      const html = P.caption(settings, picture);
+      assert.deepEqual(CS.out.lintHtml(html, { window }), [], `${align} ${wrap}`);
+      const clean = CS.sanitize.clean(html, { window });
+      assert.deepEqual([clean.html, clean.removed], [html, []]);
+      const doc = parse(html), img = doc.querySelector("img"), found = P.captionOf(img);
+      const floats = wrap && (align === "left" || align === "right");
+      assert.deepEqual([found.text, found.widthPx, found.align, found.wrap, found.hspace, found.vspace],
+        [text, 200, align, floats, floats ? 16 : null, floats ? 8 : null]);
+      assert.equal(found.cell.textContent, text);
+      assert.equal(img.outerHTML, picture);
+      assert.equal(doc.querySelectorAll("b").length, 0);
+    }
+  }
+  assert.equal(P.captionOf(parse(P.caption({ text: "x", widthPx: 9 }, `<a href="https://example.org/">${picture}</a>`)).querySelector("img")).text, "x");
+  assert.match(P.caption({ text: null, widthPx: 9 }, picture), /<br><\/td><\/tr><\/tbody><\/table>$/);
+  assert.match(P.caption({ text: "x", widthPx: 9, font: { family: 'a"; color: red', sizePt: 0 } }, picture), /padding: 3pt 0pt 0pt">x</);
+  for (const settings of [null, {}, { text: "", widthPx: 9 }, { text: " \n ", widthPx: 9 }, { text: "x" }, { text: "x", widthPx: 0 }]) {
+    assert.equal(P.caption(settings, picture), null);
+  }
+  assert.equal(P.caption({ text: "x", widthPx: 9 }, ""), null);
+});
+
+test("only a marked table of the form is a caption block", () => {
+  const block = P.caption({ text: "x", widthPx: 9 }, "<img>");
+  const of = (html) => P.captionOf(new window.DOMParser().parseFromString(html, "text/html").querySelector("img"));
+  assert.equal(of(block).text, "x");
+  assert.equal(of(block.replace("x</td>", "<b>one</b><br>two <p>three</p></td>")).text, "one two three");
+  for (const other of [block.replace(' data-cs-style="caption"', ""), block.replace("<img>", "<img>text"), block.replace("<img>", "<img><img>"),
+    block.replace("x</td>", "x</td><td>y</td>"), block.replace("x</td>", "<img></td>"), block.replace("</tbody>", "<tr><td>y</td></tr></tbody>"),
+    "<img>", "<table><tr><td><img></td></tr><tr><td>x</td></tr></table>"]) {
+    assert.equal(of(other), null, other);
+  }
+  for (const none of [null, undefined, "x", 5, {}, window.document, window.document.createElement("p")]) assert.equal(P.captionOf(none), null);
+});
+
 test("bytes of a data: address", () => {
   for (const length of [0, 1, 2, 3, 100, 101]) {
     const url = `data:image/png;base64,${Buffer.alloc(length).toString("base64")}`;
@@ -216,6 +260,8 @@ test("no function throws on odd arguments", () => {
       P.outputSize(one, two, one, two);
       P.attributes({ widthPx: one, heightPx: two, align: one, wrap: 1, border: { width: 1, style: one, color: two }, hspace: one }, two);
       P.attributes(one, two);
+      P.caption({ text: one, widthPx: 5, align: two, wrap: one, hspace: two, font: one }, "<img>");
+      P.caption(one, two);
       P.needsCompress(one, two);
     }
     P.dataUrlBytes(one);
