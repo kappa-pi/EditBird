@@ -1,0 +1,512 @@
+{
+  "sourceWinTitle": {
+    "message": "Προέλευση HTML"
+  },
+  "sourceWinEditor": {
+    "message": "Προέλευση HTML του μηνύματος"
+  },
+  "sourceWinScope": {
+    "message": "Εμφάνιση"
+  },
+  "sourceWinScopeOwn": {
+    "message": "Μόνο το δικό μου κείμενο"
+  },
+  "sourceWinScopeWhole": {
+    "message": "Ολόκληρο το μήνυμα"
+  },
+  "sourceWinWholeWarning": {
+    "message": "Ολόκληρο το μήνυμα: το κείμενο περιλαμβάνει τα παρατιθέμενα μηνύματα και την υπογραφή. Για κάθε αλλαγή μέσα σε αυτά θα ερωτηθείτε πριν εφαρμοστεί."
+  },
+  "sourceWinWrap": {
+    "message": "Αναδίπλωση γραμμών"
+  },
+  "sourceWinTools": {
+    "message": "Εργαλεία επεξεργασίας"
+  },
+  "sourceWinSmaller": {
+    "message": "Μικρότερα γράμματα"
+  },
+  "sourceWinLarger": {
+    "message": "Μεγαλύτερα γράμματα"
+  },
+  "sourceWinFind": {
+    "message": "Εύρεση"
+  },
+  "sourceWinReplaceOpen": {
+    "message": "Αντικατάσταση…"
+  },
+  "sourceWinGoToOpen": {
+    "message": "Μετάβαση σε γραμμή"
+  },
+  "sourceWinFindLabel": {
+    "message": "Εύρεση του"
+  },
+  "sourceWinReplaceLabel": {
+    "message": "Αντικατάσταση με"
+  },
+  "sourceWinMatchCase": {
+    "message": "Ταίριασμα πεζών-κεφαλαίων"
+  },
+  "sourceWinNext": {
+    "message": "Εύρεση επόμενου"
+  },
+  "sourceWinPrevious": {
+    "message": "Εύρεση προηγούμενου"
+  },
+  "sourceWinReplace": {
+    "message": "Αντικατάσταση"
+  },
+  "sourceWinReplaceAll": {
+    "message": "Αντικατάσταση όλων"
+  },
+  "sourceWinClose": {
+    "message": "Κλείσιμο"
+  },
+  "sourceWinNotFound": {
+    "message": "Δεν βρέθηκε."
+  },
+  "sourceWinWrapped": {
+    "message": "Η αναζήτηση συνεχίστηκε από την άλλη άκρη."
+  },
+  "sourceWinReplaced": {
+    "message": "Έγιναν αντικαταστάσεις: $1"
+  },
+  "sourceWinLine": {
+    "message": "Αριθμός γραμμής"
+  },
+  "sourceWinGo": {
+    "message": "Μετάβαση"
+  },
+  "sourceWinLineRange": {
+    "message": "Πληκτρολογήστε αριθμό γραμμής από 1 έως $1."
+  },
+  "sourceWinGoTo": {
+    "message": "Μετάβαση"
+  },
+  "sourceWinTabHint": {
+    "message": "Το Tab προσθέτει εσοχή. Για έξοδο από το πεδίο κειμένου πατήστε Escape και μετά Tab."
+  },
+  "sourceWinTabFree": {
+    "message": "Τώρα το Tab βγαίνει από το πεδίο. Με δεύτερο Escape κλείνει το παράθυρο."
+  },
+  "sourceWinPosition": {
+    "message": "Γραμμή $1, στήλη $2"
+  },
+  "sourceWinCounts": {
+    "message": "Χαρακτήρες: $1, γραμμές: $2, συμπτυγμένες εικόνες: $3"
+  },
+  "sourceWinWorking": {
+    "message": "Γίνεται επεξεργασία…"
+  },
+  "sourceWinActions": {
+    "message": "Ενέργειες"
+  },
+  "sourceWinRead": {
+    "message": "Νέα ανάγνωση"
+  },
+  "sourceWinCheck": {
+    "message": "Έλεγχος"
+  },
+  "sourceWinApply": {
+    "message": "Εφαρμογή"
+  },
+  "sourceWinOk": {
+    "message": "OK"
+  },
+  "sourceWinCancel": {
+    "message": "Άκυρο"
+  },
+  "sourceWinBefore": {
+    "message": "Μέρη μόνο για ανάγνωση πάνω από το κείμενο"
+  },
+  "sourceWinAfter": {
+    "message": "Μέρη μόνο για ανάγνωση κάτω από το κείμενο"
+  },
+  "sourceWinPart": {
+    "message": "$1 (μόνο για ανάγνωση): $2"
+  },
+  "sourceWinPartQuote": {
+    "message": "Παρατιθέμενο μήνυμα"
+  },
+  "sourceWinPartPrefix": {
+    "message": "Κεφαλίδα απάντησης"
+  },
+  "sourceWinPartForward": {
+    "message": "Προωθημένο μήνυμα"
+  },
+  "sourceWinPartSignature": {
+    "message": "Υπογραφή"
+  },
+  "sourceWinPartOwn": {
+    "message": "Άλλο τμήμα του κειμένου σας"
+  },
+  "sourceWinPartHolds": {
+    "message": "Μπλοκ που περιέχει τμήμα που δεν γράψατε εσείς"
+  },
+  "sourceWinReports": {
+    "message": "Προβλήματα και έλεγχοι"
+  },
+  "sourceWinReportCounts": {
+    "message": "Προβλήματα: $1, προς αφαίρεση: $2, έλεγχος εξόδου: $3"
+  },
+  "sourceWinNoReports": {
+    "message": "Δεν υπάρχει κάτι να αναφερθεί."
+  },
+  "sourceWinNotChecked": {
+    "message": "Το κείμενο είναι μεγάλο και δεν ελέγχεται όσο πληκτρολογείτε: πατήστε «Έλεγχος»."
+  },
+  "sourceWinProblemAt": {
+    "message": "Γραμμή $1, στήλη $2: $3"
+  },
+  "sourceWinProblemCut": {
+    "message": "Μια συμπτυγμένη τιμή έχει καταστραφεί: λείπει ένα μέρος της."
+  },
+  "sourceWinProblemDamaged": {
+    "message": "Μια συμπτυγμένη τιμή έχει καταστραφεί. Αναιρέστε την αλλαγή ή αφαιρέστε τη μαζί με το χαρακτηριστικό, το σχόλιο ή το φύλλο στυλ της."
+  },
+  "sourceWinProblemUnknown": {
+    "message": "Δεν υπάρχει συμπτυγμένη τιμή με αριθμό $1."
+  },
+  "sourceWinProblemMisplaced": {
+    "message": "Μια συμπτυγμένη τιμή πρέπει να είναι ολόκληρη τιμή χαρακτηριστικού, σχόλιο ή φύλλο στυλ."
+  },
+  "sourceWinProblemMore": {
+    "message": "Από εδώ και κάτω υπάρχουν άλλα $1 προβλήματα."
+  },
+  "sourceWinProblemMoved": {
+    "message": "Μετακινήθηκε τμήμα του μηνύματος που δεν γράψατε εσείς. Επαναφέρετέ το στη θέση του και μετακινήστε το δικό σας κείμενο."
+  },
+  "sourceWinProblemGone": {
+    "message": "Το τμήμα του μηνύματος που θα άλλαζε δεν υπάρχει."
+  },
+  "sourceWinProblemPrivate": {
+    "message": "Το κείμενο χρησιμοποιεί όλους τους χαρακτήρες ιδιωτικής χρήσης, οπότε δεν μπορεί να υποβληθεί σε επεξεργασία."
+  },
+  "sourceWinProblemTooLarge": {
+    "message": "Το κείμενο είναι πολύ μεγάλο για να εφαρμοστεί: $1."
+  },
+  "sourceWinProblemOther": {
+    "message": "Δεν είναι δυνατή η ανάγνωση του κειμένου: $1"
+  },
+  "sourceWinTooChars": {
+    "message": "περισσότεροι από 2.000.000 χαρακτήρες"
+  },
+  "sourceWinTooFolded": {
+    "message": "οι συμπτυγμένες εικόνες του ξεπερνούν τους 60.000.000 χαρακτήρες"
+  },
+  "sourceWinTooTags": {
+    "message": "περισσότερα από 40.000 στοιχεία και σχόλια"
+  },
+  "sourceWinTooDepth": {
+    "message": "στοιχεία σε βάθος μεγαλύτερο από 300"
+  },
+  "sourceWinTooAttributes": {
+    "message": "περισσότερα από 400 χαρακτηριστικά σε ένα στοιχείο"
+  },
+  "sourceWinTooSpace": {
+    "message": "περισσότεροι από 2.000 συνεχόμενοι κενοί χαρακτήρες"
+  },
+  "sourceWinTooWork": {
+    "message": "η δομή του είναι πολύ σύνθετη"
+  },
+  "sourceWinTooLimits": {
+    "message": "τα όρια είναι 40.000 στοιχεία και 2.000.000 χαρακτήρες"
+  },
+  "sourceWinTooLargeRead": {
+    "message": "Το μήνυμα είναι πολύ μεγάλο για επεξεργασία ως κείμενο: $1."
+  },
+  "sourceWinRemovedRow": {
+    "message": "Θα αφαιρεθεί: $1. Πού: $2. Γιατί: $3"
+  },
+  "sourceWinWhatTag": {
+    "message": "στοιχείο <$1>"
+  },
+  "sourceWinWhatAttribute": {
+    "message": "χαρακτηριστικό $1"
+  },
+  "sourceWinWhatStyle": {
+    "message": "ιδιότητα στυλ $1"
+  },
+  "sourceWinWhatAddress": {
+    "message": "διεύθυνση στο $1: $2"
+  },
+  "sourceWinWhatComment": {
+    "message": "σχόλιο"
+  },
+  "sourceWinWhatHidden": {
+    "message": "κρυφό στοιχείο <$1>"
+  },
+  "sourceWinWhatMore": {
+    "message": "άλλες αφαιρέσεις: $1"
+  },
+  "sourceWinWhereBlock": {
+    "message": "μπλοκ $1, $2"
+  },
+  "sourceWinWhereBetween": {
+    "message": "ανάμεσα στα μπλοκ"
+  },
+  "sourceWinWhereText": {
+    "message": "μέσα στο κείμενο"
+  },
+  "sourceWinWhyScript": {
+    "message": "οι δέσμες ενεργειών δεν επιτρέπονται σε μήνυμα"
+  },
+  "sourceWinWhySheet": {
+    "message": "πολλά προγράμματα αλληλογραφίας αγνοούν τα φύλλα στυλ"
+  },
+  "sourceWinWhyFrame": {
+    "message": "οι ενσωματωμένες σελίδες δεν επιτρέπονται"
+  },
+  "sourceWinWhyEmbed": {
+    "message": "το ενσωματωμένο περιεχόμενο δεν επιτρέπεται"
+  },
+  "sourceWinWhyForm": {
+    "message": "οι φόρμες δεν λειτουργούν στην αλληλογραφία"
+  },
+  "sourceWinWhyElement": {
+    "message": "αυτό το στοιχείο δεν επιτρέπεται. Το κείμενό του μπορεί να παραμείνει"
+  },
+  "sourceWinWhyComment": {
+    "message": "τα σχόλια δεν αποστέλλονται"
+  },
+  "sourceWinWhyHidden": {
+    "message": "το κρυφό περιεχόμενο αφαιρείται μαζί με το στοιχείο του"
+  },
+  "sourceWinWhyStyle": {
+    "message": "αυτή η ιδιότητα στυλ ή η τιμή της δεν επιτρέπεται"
+  },
+  "sourceWinWhyAttribute": {
+    "message": "αυτό το χαρακτηριστικό δεν επιτρέπεται"
+  },
+  "sourceWinWhyFile": {
+    "message": "δείχνει σε αρχείο αυτού του υπολογιστή"
+  },
+  "sourceWinWhyData": {
+    "message": "μόνο εικόνες μπορούν να γραφτούν μέσα στο ίδιο το μήνυμα"
+  },
+  "sourceWinWhyRelative": {
+    "message": "δεν είναι πλήρης διεύθυνση"
+  },
+  "sourceWinWhyAddress": {
+    "message": "αυτό το είδος διεύθυνσης δεν επιτρέπεται"
+  },
+  "sourceWinWhyNotListed": {
+    "message": "δεν αναφέρονται ξεχωριστά"
+  },
+  "sourceWinLintError": {
+    "message": "Έλεγχος εξόδου, σφάλμα: $1 $2"
+  },
+  "sourceWinLintWarning": {
+    "message": "Έλεγχος εξόδου, προειδοποίηση: $1 $2"
+  },
+  "sourceWinLintWhere": {
+    "message": "Πού: $1"
+  },
+  "sourceWinRuleInlineOnly": {
+    "message": "Ένα στυλ χρησιμοποιεί κάτι που άλλα προγράμματα αλληλογραφίας δεν εφαρμόζουν."
+  },
+  "sourceWinRuleClassFormat": {
+    "message": "Η μορφοποίηση προέρχεται από κλάση, που ο παραλήπτης ίσως δεν λάβει."
+  },
+  "sourceWinRulePtSizes": {
+    "message": "Ένα μέγεθος γραμματοσειράς δεν είναι σε στιγμές."
+  },
+  "sourceWinRulePtSpacing": {
+    "message": "Μια απόσταση δεν είναι σε στιγμές."
+  },
+  "sourceWinRulePtBorders": {
+    "message": "Ένα πλάτος περιγράμματος δεν είναι σε στιγμές."
+  },
+  "sourceWinRulePxSizes": {
+    "message": "Ένα μέγεθος εικόνας ή πίνακα δεν είναι σε εικονοστοιχεία."
+  },
+  "sourceWinRuleMarginBlocks": {
+    "message": "Έχει οριστεί περιθώριο σε κάτι που δεν είναι μπλοκ. Το Outlook το αγνοεί."
+  },
+  "sourceWinRuleMarginNegative": {
+    "message": "Ένα περιθώριο είναι αρνητικό."
+  },
+  "sourceWinRuleMarginBoth": {
+    "message": "Έχει οριστεί μόνο το ένα από τα περιθώρια επάνω και κάτω."
+  },
+  "sourceWinRuleBoxOnCell": {
+    "message": "Μια ιδιότητα πλαισίου βρίσκεται σε στοιχείο όπου το Outlook δεν την εφαρμόζει."
+  },
+  "sourceWinRuleBoxesAsTables": {
+    "message": "Ένα περίγραμμα ή μια σκίαση πρέπει να μπει σε πίνακα για να το δείξει το Outlook."
+  },
+  "sourceWinRuleTableAttrs": {
+    "message": "Από έναν πίνακα λείπουν χαρακτηριστικά που χρειάζεται το Outlook."
+  },
+  "sourceWinRuleCellWidth": {
+    "message": "Ένα κελί πίνακα δεν έχει πλάτος που να διαβάζει το Outlook."
+  },
+  "sourceWinRuleCellFont": {
+    "message": "Η γραμματοσειρά ενός κελιού πίνακα δεν έχει οριστεί εκεί που τη διαβάζει το Outlook."
+  },
+  "sourceWinRuleCellBgcolor": {
+    "message": "Από το γέμισμα ενός κελιού λείπει το χαρακτηριστικό που διαβάζει το Outlook."
+  },
+  "sourceWinRuleImgSize": {
+    "message": "Από μια εικόνα λείπει το χαρακτηριστικό πλάτους ή ύψους."
+  },
+  "sourceWinRuleImgWrap": {
+    "message": "Η αναδίπλωση κειμένου μιας εικόνας δεν έχει οριστεί με τρόπο που ακολουθεί το Outlook."
+  },
+  "sourceWinRuleListStart": {
+    "message": "Ο αρχικός αριθμός μιας λίστας δεν έχει οριστεί με τρόπο που ακολουθεί το Outlook."
+  },
+  "sourceWinRuleLineHeightExact": {
+    "message": "Από ένα ακριβές διάστιχο λείπει ο κανόνας που χρειάζεται το Outlook."
+  },
+  "sourceWinRuleWordIgnored": {
+    "message": "Το Outlook αγνοεί αυτή την ιδιότητα."
+  },
+  "sourceWinRuleBorderMax": {
+    "message": "Ένα περίγραμμα είναι πλατύτερο από όσο εμφανίζει το Outlook."
+  },
+  "sourceWinRuleFontStack": {
+    "message": "Μια γραμματοσειρά δεν έχει εναλλακτική για παραλήπτες που δεν την έχουν."
+  },
+  "sourceWinRuleColorHex": {
+    "message": "Ένα χρώμα δεν είναι γραμμένο ως #rrggbb."
+  },
+  "sourceWinRuleHtmlSize": {
+    "message": "Η HTML ξεπερνά τα 90 kB. Ορισμένα προγράμματα αλληλογραφίας περικόπτουν τα μεγάλα μηνύματα."
+  },
+  "sourceWinRuleAddressLocal": {
+    "message": "Μια διεύθυνση δείχνει σε αυτόν τον υπολογιστή."
+  },
+  "sourceWinRuleDataCs": {
+    "message": "Έμεινε στο μήνυμα βοηθητικό χαρακτηριστικό του πρόσθετου."
+  },
+  "sourceWinRuleMsoOnly": {
+    "message": "Έμεινε στο μήνυμα ιδιότητα του Office."
+  },
+  "sourceWinRuleUiMarkup": {
+    "message": "Σήμανση που δεν έχει θέση σε μήνυμα."
+  },
+  "sourceWinRuleNotChecked": {
+    "message": "Ελέγχθηκαν μόνο τα πρώτα 1.000 στοιχεία."
+  },
+  "sourceWinRuleOther": {
+    "message": "Κανόνας $1."
+  },
+  "sourceWinAskTitle": {
+    "message": "Εφαρμογή αυτών των αλλαγών;"
+  },
+  "sourceWinAskFence": {
+    "message": "Αλλάξατε τμήμα που δεν γράψατε εσείς ($1)."
+  },
+  "sourceWinAskRemoved": {
+    "message": "Τα παρακάτω θα αφαιρεθούν από όσα αλλάξατε, ακόμη και αν υπήρχαν από πριν."
+  },
+  "sourceWinAskLint": {
+    "message": "Οι αλλαγές σας προσθέτουν σφάλματα του ελέγχου εξόδου: άλλα προγράμματα αλληλογραφίας ίσως δεν εμφανίσουν το μήνυμα όπως το βλέπετε."
+  },
+  "sourceWinBack": {
+    "message": "Επιστροφή στο κείμενο"
+  },
+  "sourceWinAskDiscardTitle": {
+    "message": "Απόρριψη των αλλαγών;"
+  },
+  "sourceWinAskDiscard": {
+    "message": "Οι αλλαγές σε αυτό το παράθυρο δεν έχουν εφαρμοστεί στο μήνυμα."
+  },
+  "sourceWinAskDiscardKept": {
+    "message": "Θα χαθεί και το κείμενο που κρατήθηκε κάτω από τον επεξεργαστή."
+  },
+  "sourceWinDiscard": {
+    "message": "Απόρριψη αλλαγών"
+  },
+  "sourceWinKeep": {
+    "message": "Συνέχιση της επεξεργασίας"
+  },
+  "sourceWinStaleTitle": {
+    "message": "Το μήνυμα άλλαξε"
+  },
+  "sourceWinStaleSame": {
+    "message": "Το μήνυμα άλλαξε αφότου το διάβασε αυτό το παράθυρο. Το τμήμα που επεξεργάζεστε έμεινε όπως ήταν, οπότε οι αλλαγές σας μπορούν να εφαρμοστούν στο μήνυμα όπως είναι τώρα."
+  },
+  "sourceWinStaleDiffers": {
+    "message": "Το τμήμα που επεξεργάζεστε άλλαξε μέσα στο μήνυμα, οπότε οι αλλαγές σας δεν μπορούν να εφαρμοστούν χωρίς να το αντικαταστήσουν."
+  },
+  "sourceWinStaleOther": {
+    "message": "Το τμήμα που επεξεργαστήκατε δεν αναγνωρίζεται πλέον με βεβαιότητα στο μήνυμα, οπότε οι αλλαγές σας δεν μπορούν να εφαρμοστούν. Με νέα ανάγνωση, το κείμενό σας κρατιέται παρακάτω για αντιγραφή."
+  },
+  "sourceWinStaleApply": {
+    "message": "Εφαρμογή στη νέα κατάσταση"
+  },
+  "sourceWinStaleRead": {
+    "message": "Νέα ανάγνωση (το κείμενό μου κρατιέται παρακάτω)"
+  },
+  "sourceWinStaleKept": {
+    "message": "Δεν εφαρμόστηκε τίποτα. Το κείμενό σας παραμένει σε αυτό το παράθυρο."
+  },
+  "sourceWinKept": {
+    "message": "Το κείμενό σας, δεν εφαρμόστηκε (για αντιγραφή)"
+  },
+  "sourceWinKeptDrop": {
+    "message": "Διαγραφή αυτού του κειμένου"
+  },
+  "sourceWinKeptSaid": {
+    "message": "Οι αλλαγές σας δεν εφαρμόστηκαν. Το κείμενό σας κρατήθηκε κάτω από τον επεξεργαστή, για αντιγραφή."
+  },
+  "sourceWinComposeGone": {
+    "message": "Το παράθυρο σύνταξης έκλεισε ή το μήνυμα στάλθηκε. Το κείμενο σε αυτό το παράθυρο δεν εφαρμόστηκε. Μπορείτε να το αντιγράψετε από εδώ."
+  },
+  "sourceWinApplied": {
+    "message": "Εφαρμόστηκε."
+  },
+  "sourceWinAppliedSteps": {
+    "message": "Εφαρμόστηκε. Η αναίρεση στο μήνυμα χρειάζεται $1 βήματα."
+  },
+  "sourceWinNothing": {
+    "message": "Δεν υπάρχει κάτι προς εφαρμογή: το μήνυμα θα έμενε όπως είναι."
+  },
+  "sourceWinHasProblems": {
+    "message": "Δεν εφαρμόστηκε τίποτα: το κείμενο έχει προβλήματα, που αναφέρονται παρακάτω."
+  },
+  "sourceWinGone": {
+    "message": "Το τμήμα που επεξεργαστήκατε δεν υπάρχει πια στο μήνυμα. Κάντε νέα ανάγνωση."
+  },
+  "sourceWinPartial": {
+    "message": "Μόνο μέρος των αλλαγών πέρασε στο μήνυμα (βήματα: $1). Αναιρέστε τα εκεί με Ctrl+Z και μετά κάντε νέα ανάγνωση."
+  },
+  "sourceWinErrorNoOwn": {
+    "message": "Δεν υπάρχει δικό σας κείμενο σε αυτό το μήνυμα. Επιλέξτε «Ολόκληρο το μήνυμα»."
+  },
+  "sourceWinNoOwnWhole": {
+    "message": "Δεν υπάρχει δικό σας κείμενο σε αυτό το μήνυμα, οπότε εμφανίζεται ολόκληρο."
+  },
+  "sourceWinErrorPlainText": {
+    "message": "Αυτό το μήνυμα γράφεται ως απλό κείμενο και δεν έχει προέλευση HTML."
+  },
+  "sourceWinErrorNotReady": {
+    "message": "Το παράθυρο σύνταξης δεν αποκρίνεται."
+  },
+  "sourceWinErrorLate": {
+    "message": "Το παράθυρο σύνταξης δεν απάντησε εγκαίρως. Το κείμενό σας είναι ακόμη εδώ. Το μήνυμα ίσως έχει ήδη αλλάξει: ελέγξτε το πριν κάνετε ξανά εφαρμογή."
+  },
+  "sourceWinErrorStopped": {
+    "message": "Αυτό το παράθυρο σταμάτησε να περιμένει απάντηση. Το κείμενό σας είναι ακόμη εδώ. Το μήνυμα ίσως έχει ήδη αλλάξει: ελέγξτε το πριν κάνετε ξανά εφαρμογή."
+  },
+  "sourceWinErrorBadAnswer": {
+    "message": "Το παράθυρο σύνταξης έδωσε απάντηση που δεν μπορεί να χρησιμοποιηθεί. Δεν κρατήθηκε τίποτα από αυτήν. Κάντε νέα ανάγνωση."
+  },
+  "sourceWinErrorNotApplied": {
+    "message": "Δεν ήταν δυνατή η εφαρμογή των αλλαγών. Το μήνυμα έμεινε όπως ήταν."
+  },
+  "sourceWinErrorNotRestored": {
+    "message": "Δεν ήταν δυνατή η εφαρμογή των αλλαγών ούτε η επαναφορά του μηνύματος. Ελέγξτε το και πατήστε Ctrl+Z εκεί."
+  },
+  "sourceWinErrorBadArgument": {
+    "message": "Το παράθυρο σύνταξης δεν δέχτηκε το αίτημα."
+  },
+  "sourceWinErrorRefused": {
+    "message": "Οι αλλαγές δεν μπορούν να εφαρμοστούν σε αυτό το μήνυμα."
+  },
+  "sourceWinErrorFailed": {
+    "message": "Παρουσιάστηκε κάποιο πρόβλημα."
+  }
+}
