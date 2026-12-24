@@ -46,6 +46,7 @@ F6, F7, F10 and F11 alone or with `Shift`; `Alt+F4`.
 | `exportJson(store)` | the file as text |
 | `importJson(text, { store, merge })` | `{ ok, error, store, added, replaced, skipped, changed, omitted }` |
 | `fromSelection(html, { window, pictures, literal })` | `{ ok, block: { html, text, pictures }, removed, warnings, lost }` |
+| `plainText(html, { window })` | the text of the HTML of a block, its placeholders as written; `""` when the HTML is refused |
 | `toInsert(block, values, { window })` | `{ ok, html, unknown, removed, warnings, lost, errors }` |
 
 `add`, `update`, `remove` and `importJson` refuse a store that cannot be read whole (`bad-store`), so that
@@ -77,6 +78,13 @@ beyond 25 MiB in one insert. `lost` has their addresses, at most 20. `fromSelect
 picture data into the `pictures` list; `pictures` in its options maps other picture addresses of
 the selection to `data:` addresses. An `id` or anchor name stays only when a link of the selection
 goes to it.
+
+A block is the writer's own text. `fromSelection()` and `toInsert()` therefore take away the marks of a
+quote, a forwarded message and a signature: the classes `moz-signature`, `moz-cite-prefix` and
+`moz-forward-container`, and `type` and `cite` of a `<blockquote>`. The text and its inline style stay.
+They also take away `action` and `formaction`, which the sanitiser leaves on elements that are no form.
+`importJson()` does not look into the HTML: whoever keeps imported blocks passes them through
+`fromSelection()`, as the Quick Parts window does, and takes the text from there too.
 
 HTML is refused before it is parsed when it has more than 500 elements inside each other, is deep for
 many tags (`too-deep`), or has more than 10,000 tags or 500 attributes on one tag (`too-large`); so is a
