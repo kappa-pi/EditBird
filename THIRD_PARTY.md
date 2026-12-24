@@ -10,7 +10,11 @@ Project page: https://github.com/cure53/DOMPurify
 
 ## Code taken from other add-ons
 
-None so far. A file that reuses MPL-2.0 code keeps a header naming the original add-on, its
+| From | Author | Licence | Where |
+|---|---|---|---|
+| TNEF (winmail.dat) Viewer for Thunderbird 0.5.1, https://addons.thunderbird.net/addon/tnef-winmail-dat-viewer/ | djjo5923 | MIT, notice in the file | `src/reading/rtf.js` (RTF decompression and encapsulated HTML, adapted) |
+
+A file that reuses code of another add-on keeps a header naming the original add-on, its
 version, author and address, and gets a line here.
 
 ## Development tools (not shipped)
