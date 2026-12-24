@@ -25,6 +25,9 @@
     ["Segoe UI", "Tahoma", "Arial", "sans-serif"],
   ];
   const BY_NAME = new Map(FONTS.map((chain) => [chain[0].toLowerCase(), chain]));
+  // Families of the Office themes: Office has them, and what is pasted from it names them.
+  // Not in FONTS: a stack that came with a clip is not changed.
+  const OFFICE = new Set(["aptos display", "aptos narrow", "calibri light"]);
   const GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"]);
 
   // Single quotes: the stack goes into a style="..." attribute.
@@ -68,6 +71,8 @@
   const ADDRESS_ATTRIBUTES = ["href", "src", "srcset", "background", "poster", "cite", "action"];
   // Parts of the message that the writer did not write: quote, forwarded message, signature.
   const FENCED = "blockquote[type=cite], .moz-cite-prefix, .moz-forward-container, .moz-signature";
+  // Our own attributes that may stay in a message; they have no look.
+  const MARKERS = new Set(["data-cs-style", "data-cs-num", "data-cs-table-style"]);
   const KEYWORD = /^(auto|inherit|initial|unset)$/i;
   const BORDER_STYLES = /^(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)$/i;
   const ZERO = /^[+-]?(0+(\.0*)?|\.0+)([a-z]+|%)?$/i;
@@ -269,7 +274,7 @@
       if (/^on/i.test(name) || name === "contenteditable") {
         add("ui-markup", "error", `attribute ${name} does not belong in a message`);
       }
-      if (name.startsWith("data-cs-") && name !== "data-cs-style" && name !== "data-cs-num") {
+      if (name.startsWith("data-cs-") && !MARKERS.has(name)) {
         add("data-cs", "error", `working attribute ${name} is left in the message`);
       }
       if (ADDRESS_ATTRIBUTES.includes(name)) {
@@ -366,6 +371,26 @@
     }
   }
 
+  // Runs the rules over `root` and every element below it; report(element, rule, severity,
+  // message) gets each finding. Nothing is changed.
+  function walk(root, classes, skipFenced, report) {
+    for (const element of [root, ...root.querySelectorAll("*")]) {
+      if (skipFenced && element.closest(FENCED)) continue;
+      checkElement(element, classes, (rule, severity, message) => {
+        report(element, rule, severity, message);
+      });
+    }
+  }
+
+  // The rules of the elements alone (no html-size), on a tree as it is in a window.
+  function lintTree(root, options) {
+    const { skipFenced = true } = options || {};
+    const findings = [];
+    walk(root, styledClasses(root.ownerDocument), skipFenced,
+      (element, rule, severity, message) => findings.push({ element, rule, severity, message }));
+    return findings;
+  }
+
   // skipFenced (default true) leaves out the parts in FENCED with everything inside
   // them. Their style sheets still count for class-format, their length for html-size.
   function lintHtml(html, options) {
@@ -374,19 +399,14 @@
     const text = String(html ?? "");
     const doc = new window.DOMParser().parseFromString(text, "text/html");
     const findings = [];
-    const classes = styledClasses(doc);
+    const paths = new Map();
+    walk(doc.documentElement, styledClasses(doc), skipFenced,
+      (element, rule, severity, message) => {
+        if (!paths.has(element)) paths.set(element, pathOf(element));
+        findings.push({ rule, severity, where: paths.get(element), message });
+      });
 
-    for (const element of [doc.documentElement, ...doc.documentElement.querySelectorAll("*")]) {
-      if (skipFenced && element.closest(FENCED)) continue;
-      let where = null;
-      const add = (rule, severity, message) => {
-        where ??= pathOf(element);
-        findings.push({ rule, severity, where, message });
-      };
-      checkElement(element, classes, add);
-    }
-
-    if (utf8Length(text.replace(/data:[^"')\s>]+/gi, "")) > HTML_LIMIT) {
+    if (messageBytes(text) > HTML_LIMIT) {
       findings.push({
         rule: "html-size",
         severity: "warn",
@@ -397,5 +417,21 @@
     return findings;
   }
 
-  CS.out = { fontStack, lintHtml, rules: () => [...RULES] };
+  // The size of the HTML without the pictures written into it.
+  const messageBytes = (html) => utf8Length(html.replace(/data:[^"')\s>]+/gi, ""));
+
+  // Whether the first family of a list is one this add-on has a safe stack for, or one that
+  // Office itself uses.
+  function isSafeFont(list) {
+    const first = String(list ?? "").split(",")[0].trim().replace(/^["']|["']$/g, "")
+      .toLowerCase();
+    return GENERIC.has(first) || BY_NAME.has(first) || OFFICE.has(first);
+  }
+
+  CS.out = {
+    fontStack, lintHtml, lintTree, messageBytes, utf8Length, isSafeFont,
+    rules: () => [...RULES],
+    // The selector of what the writer did not write.
+    fenced: FENCED,
+  };
 })((globalThis.CS = globalThis.CS || {}));

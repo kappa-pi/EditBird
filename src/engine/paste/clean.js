@@ -367,11 +367,19 @@
     }
   }
 
+  // The add-on's own marks. The one of a table style is kept only when it can be read, so that
+  // "apply again" works after copy and paste and nothing else comes in with it.
+  function isOwnMark(element, name, value) {
+    if (name === "data-cs-style" || name === "data-cs-num") return true;
+    return name === "data-cs-table-style" && element.localName === "table"
+      && (CS.table?.style?.fromText(value) ?? null) !== null;
+  }
+
   function conformAttributes(element) {
     for (const { name, value } of [...element.attributes]) {
       if (name === "class" || name === "id" || name === "contenteditable" || name.includes(":")
           || /^on/i.test(name) || name.startsWith("xmlns")
-          || (name.startsWith("data-") && name !== "data-cs-style" && name !== "data-cs-num")
+          || (name.startsWith("data-") && !isOwnMark(element, name, value))
           || (ADDRESSES.includes(name) && LOCAL.test(value))) {
         element.removeAttribute(name);
       } else if ((name === "alt" || name === "title") && LOCAL_TEXT.test(value)) {

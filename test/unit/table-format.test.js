@@ -336,7 +336,8 @@ test("header off takes away only what header on writes", () => {
   assert.equal(cell(table, 0, 0).getAttribute("align"), null);
   assert.equal(css(table, 0, 1, "text-align"), "right");
   assert.equal(css(table, 0, 2, "font-weight"), "700");
-  assert.equal(css(table, 0, 2, "text-align"), "center");
+  assert.equal(css(table, 0, 2, "text-align"), null);
+  assert.equal(css(table, 0, 1, "font-weight"), null);
 });
 
 test("a preset leaves the writer's own header cells, bold and alignment", () => {
@@ -359,5 +360,17 @@ test("a preset leaves the writer's own header cells, bold and alignment", () => 
     assert.equal(css(table, 0, 0, "font-weight"), isHeader ? "bold" : null, name);
     assertClean(table);
     assertLines(table);
+  }
+});
+
+test("a preset resets the text colour of the cells, a new table keeps its font colour", () => {
+  for (const name of T.presets()) {
+    const table = make({ preset: name, font: { ...FONT, color: "#222222" } });
+    assert.equal(css(table, 0, 0, "color"), "#222222", name);
+    M.setStyle(cell(table, 0, 0), { color: "#ffffff" });
+    cell(table, 1, 1).innerHTML = "<span style=\"color: #ff0000\">x</span>";
+    T.preset(table, name);
+    assert.ok(M.read(table).cells.every((c) => M.getStyle(c.el, "color") === null), name);
+    assert.equal(cell(table, 1, 1).innerHTML, "<span style=\"color: #ff0000\">x</span>");
   }
 });

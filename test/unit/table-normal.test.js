@@ -28,6 +28,7 @@ const make = (options) => tableOf(T.create(window.document,
   { rows: 3, cols: 3, widthPx: 300, font: FONT, ...options }));
 const sel = (top, left, bottom = top, right = left) => ({ top, left, bottom, right });
 const cell = (table, row, col) => M.read(table).grid[row][col].el;
+const css = (table, row, col, name) => M.getStyle(cell(table, row, col), name);
 const side = (table, row, col, name) => M.formatBorder(M.sidesOf(cell(table, row, col))[name]);
 const widths = (table) => Array.from(table.rows,
   (row) => Array.from(row.cells, (c) => c.getAttribute("width")).join(" "));
@@ -276,4 +277,38 @@ test("insert column: the table keeps its width, down to 20 px a column", () => {
   assert.equal(T.insertColumn(percent, sel(0, 0), "right", { measured: [90, 90] }).ok, true);
   assert.deepEqual(widths(percent), ["33.33% 33.34% 33.33%"]);
   assert.equal(percent.getAttribute("width"), "50%");
+});
+
+test("insert column: a narrow spacer column keeps its width and does not stop the insert", () => {
+  const table = make({ rows: 1, cols: 3, widthPx: 300 });
+  T.columnWidth(table, sel(0, 1), 10);
+  assert.equal(T.insertColumn(table, sel(0, 0), "right").ok, true);
+  assert.deepEqual(widths(table), ["67 66 10 67"]);
+  assert.equal(table.getAttribute("width"), "210");
+  T.tableWidth(table, 80);
+  assert.equal(T.insertColumn(table, sel(0, 0), "right").reason, "too-narrow");
+});
+
+test("borders and fills of another program get the engine's form", () => {
+  const table = tableOf("<table width=\"300\" cellspacing=\"0\"><tbody>"
+    + "<tr bgcolor=\"yellow\"><td style=\"border: 1px solid red\">a</td>"
+    + "<td style=\"border: thin dashed rgb(0, 0, 255); background: #eee\">b</td></tr>"
+    + "<tr><td bgcolor=\"Yellow\" style=\"border-left: 2px solid\">c</td>"
+    + "<td bgcolor=\"#ff0000\" style=\"background-color: transparent\">d</td></tr></tbody></table>");
+  assert.equal(T.normalize(table).ok, true);
+  assert.equal(css(table, 0, 0, "border-left"), "0.75pt solid #ff0000");
+  assert.equal(css(table, 0, 1, "border"), "0.75pt dashed #0000ff");
+  assert.equal(css(table, 1, 0, "border-left"), "1.5pt solid #000000");
+  assert.equal(css(table, 0, 1, "background-color"), "#eeeeee");
+  assert.equal(css(table, 0, 1, "background"), null);
+  assert.equal(cell(table, 0, 1).getAttribute("bgcolor"), "#eeeeee");
+  assert.equal(css(table, 1, 0, "background-color"), "#ffff00");
+  assert.equal(cell(table, 1, 1).getAttribute("bgcolor"), null);
+  assert.equal(table.rows[0].getAttribute("bgcolor"), "#ffff00");
+  assert.equal(M.getStyle(table.rows[0], "background-color"), "#ffff00");
+  const rules = CS.out.lintHtml(table.outerHTML, { window }).map((f) => f.rule);
+  for (const rule of ["pt-borders", "color-hex", "cell-bgcolor"]) assert.ok(!rules.includes(rule), rule);
+  const html = table.outerHTML;
+  T.normalize(table);
+  assert.equal(table.outerHTML, html);
 });

@@ -10,8 +10,11 @@
   const ADD_ATTR = [
     "hspace", "vspace", "align", "valign", "bgcolor", "border", "cellpadding", "cellspacing",
     "width", "height", "nowrap", "colspan", "rowspan", "start", "type", "value", "color",
-    "face", "size", "data-cs-style", "data-cs-num",
+    "face", "size", "data-cs-style", "data-cs-num", "data-cs-table-style",
   ];
+
+  // Our own attributes: names and settings, no addresses.
+  const MARKERS = new Set(["data-cs-style", "data-cs-num", "data-cs-table-style"]);
 
   const FORBID_TAGS = [
     "style", "form", "input", "button", "select", "textarea", "svg", "math", "audio", "video",
@@ -169,7 +172,7 @@
       } else if (name === "hidden") {
         // Still here, so display made the element visible. It must stay visible.
         data.keepAttr = false;
-      } else if (name === "data-cs-style" || name === "data-cs-num") {
+      } else if (MARKERS.has(name)) {
         // Our own markers are names, not addresses: a colon in one is harmless.
         data.forceKeepAttr = true;
       } else if (URL_ATTRIBUTES.has(name) && data.allowedAttributes[name]) {
