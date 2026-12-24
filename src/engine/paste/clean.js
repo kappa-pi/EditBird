@@ -152,7 +152,8 @@
 
   // A paragraph or <div> with a border becomes a table of one cell that carries the border, the
   // padding and the fill: other programs draw borders on cells only. The element itself stays in
-  // the cell. Runs before the mode step, which sets the font of cells.
+  // the cell. The mark says that the table is such a box (CS.box) and no table of the clip. Runs
+  // before the mode step, which sets the font of cells.
   function boxes(body, styles) {
     const { borderSides, writeBorders } = CS.paste.officeCss;
     const zero = "0pt";
@@ -163,6 +164,7 @@
       const [table, tbody, row, cell] = ["table", "tbody", "tr", "td"]
         .map((name) => body.ownerDocument.createElement(name));
       element.replaceWith(table);
+      table.setAttribute("data-cs-style", "box");
       table.append(tbody);
       tbody.append(row);
       row.append(cell);
