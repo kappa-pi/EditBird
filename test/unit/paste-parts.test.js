@@ -331,6 +331,7 @@ test("a paragraph or div with a border becomes a table of one cell", () => {
     assert.deepEqual(result.warnings, []);
     assert.deepEqual(CS.out.lintHtml(result.html, { window }), []);
     const [title, box, head] = bodyOf(result.html).querySelectorAll("table");
+    assert.deepEqual([title, box, head].map((e) => e.getAttribute("data-cs-style")), ["box", "box", "box"]);
     assert.equal(styleOf(title, "margin"), "0pt 0pt 6.0pt");
     assert.equal(title.getAttribute("width"), "100%");
     const cell = title.querySelector("td");
@@ -346,6 +347,9 @@ test("a paragraph or div with a border becomes a table of one cell", () => {
     assert.equal(styleOf(head.querySelector("td"), "border-top"), "1pt dotted #ff0000");
     assert.equal(head.querySelector("td > h2").textContent, "head");
   }
+  // A table of one cell that the clip has itself is no box.
+  const own = paste("<table><tr><td style='border:1pt solid red'>x</td></tr></table>").html;
+  assert.equal(bodyOf(own).querySelector("table").hasAttribute("data-cs-style"), false);
   // Elsewhere a border is still given up, with the warning.
   assert.deepEqual(paste("<ul><li style='border:1pt solid red'>x</li></ul>").warnings, [{ id: "border-removed", count: 1 }]);
 });
