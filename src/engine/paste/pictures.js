@@ -200,9 +200,13 @@
     return found;
   }
 
+  // A cid: address names a part of the message it stands in. One that this message does not hold
+  // (known: its addresses) points to nothing.
+  const isForeign = (src, known) => /^cid:/i.test(src) && !(known || []).includes(src);
+
   // Sets the src of every <img> and says for each where its bytes came from.
   function resolve(doc, options) {
-    const { files, rtf } = options || {};
+    const { files, rtf, known } = options || {};
     const offered = (Array.isArray(files) ? files : []).filter((f) => f && RASTER.test(f.dataUrl || ""));
     const images = [...doc.querySelectorAll("img")];
     // Excel and PowerPoint offer one picture of the whole selection. Without a matching name it
@@ -213,7 +217,7 @@
     const shown = new Set();
     for (const img of images) {
       const src = (img.getAttribute("src") || "").trim();
-      if (RASTER.test(src) || REMOTE.test(src)) {
+      if (RASTER.test(src) || (REMOTE.test(src) && !isForeign(src, known))) {
         status.set(img, "kept");
         if (RASTER.test(src)) shown.add(src.slice(src.indexOf(",") + 1).replace(/\s+/g, ""));
         continue;
@@ -257,5 +261,5 @@
     if (!img.getAttribute("alt")) img.setAttribute("alt", "Picture");
   }
 
-  CS.paste.pictures = { rtfPictures, resolve, blank, placeholder: PLACEHOLDER };
+  CS.paste.pictures = { rtfPictures, resolve, blank, isForeign, placeholder: PLACEHOLDER };
 })((globalThis.CS = globalThis.CS || {}));

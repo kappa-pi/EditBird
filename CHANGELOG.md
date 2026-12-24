@@ -64,3 +64,10 @@
 - Fields in blocks and templates: date, time, recipient and sender names, subject.
 - Legal numbering engine: 1.1.1 schemes with renumber, promote, demote, and taking over typed numbers.
 - Picture arithmetic and the mail-safe form of a picture.
+- A paste is in the message at once. A picture file that comes with it follows within a second; sending waits for it.
+- Pasted content holds only elements that the editor can undo and mail programs show.
+- A clip with an address on the computer, in any form, is cleaned in every paste mode.
+- Text copied and pasted inside one message keeps its formatting.
+- The panel shows the mode chosen for the next paste; a second click takes it back.
+- Bold, italic, underline, strikethrough, subscript and superscript inside quotes and signatures are left to the mail program.
+- The mark on the button appears only when something failed or is missing.

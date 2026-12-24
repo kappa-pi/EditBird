@@ -428,6 +428,12 @@
   "errorNoClip": {
     "message": "There is no last paste to repeat. It is kept until the message is changed."
   },
+  "errorNotPasted": {
+    "message": "Nothing could be pasted. The message is as it was."
+  },
+  "noticeTextOnly": {
+    "message": "The content was pasted as text, without its formatting."
+  },
   "noticeEmpty": {
     "message": "There was nothing in the clip that could be pasted."
   },

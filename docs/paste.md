@@ -68,11 +68,26 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    fill of the clip keeps the colour it has there. `text` uses `text/plain` only (Excel columns are
    tabs), drops one line end at the end, and skips steps 2 to 9.
 8. **Clean** (`clean.js`). Comments, Office elements and attributes, classes, `mso-*` properties
-   except `mso-line-height-rule` and empty spans are removed. Tables get `cellspacing`,
+   except `mso-line-height-rule` and empty spans are removed. Only the elements of a closed list stay
+   (see below). A quote of the clip loses `type` and `cite`: it is an indented block of the message,
+   not a quote of the mail program. Tables get `cellspacing`,
    `cellpadding`, `bgcolor` and cell widths, borders and padding are written in the shortest form,
    pictures get a width and height, empty cells and paragraphs get `<br>`.
 9. **Lists and sanitiser.** `CS.list.normalize` gives every list, also one that was real in the
    clip, the form of `docs/lists.md`. `CS.sanitize.clean` runs last.
+
+### The elements of a result
+
+`known()` in `clean.js` keeps text elements, headings, paragraphs, lists, tables, pictures, links,
+`blockquote`, `pre`, `div`, `hr` and `br`. The rest never reaches the message, because the editor
+cannot undo an insertion with most of it loose between blocks:
+
+- Removed with what is in them: form fields, `canvas`, `template`, `dialog`, `object`, `embed`,
+  `audio`, `video`, `progress`, `meter` and the like.
+- `dt`, `dd`, `figcaption` and `legend` become paragraphs, a `dd` indented by 30pt. A bold term stays
+  bold.
+- A list item outside a list gets a `<ul>`; a list with bare content gets an item around it.
+- Every other element goes and its content stays.
 
 If a step fails, the result is the sanitised fragment, brought into the output form when that
 still works, with the warning `fallback`. It holds no class, no picture without an address and no
@@ -112,6 +127,10 @@ makes real lists fails, all lists stay typed, with the warning `lists-typed`.
 | `content-removed` | the sanitiser removed elements or addresses |
 | `html-size` | the result is above the size limit of the output rules (some programs cut it off) |
 | `too-deep` | too many elements inside each other; the clip was pasted as text |
+| `text-only` | from the hook: the editor did not take the formatted result; the text of the clip is in the message |
+
+An answer of the hook can also be the error `not-pasted`: the editor took nothing, the message is as it
+was.
 
 ## In the compose window
 
@@ -119,11 +138,22 @@ makes real lists fails, all lists stay typed, with the warning `lists-typed`.
 while the event is handled, converts it with `CS.paste.run` (`lists: "real"`) and inserts the result
 with one `insertHTML`, so one undo step takes the paste back.
 
-It takes a paste or drop over when the HTML holds a style block or Office marks, or a picture from a
-local file, or when the mode that applies is not `keep`. Everything else stays with the mail program,
-and so do: a plain-text message, a caret or drop point in a quote, a forwarded message or a
+It takes a paste or drop over when the HTML holds a style block or Office marks, or an address on the
+computer (below), or when the mode that applies is not `keep`. Everything else stays with the mail
+program, and so do: a plain-text message, a caret or drop point in a quote, a forwarded message or a
 signature, a drag that started in the same message, and a clip with neither HTML nor text. A drop
 goes to the point of the pointer. Of several selected table cells the first gets the clip.
+
+**Addresses on the computer.** `CS.paste.hasLocalAddress(html, window)` looks at a parsed copy of the
+clip for `file:` addresses, drive paths and network paths in every attribute, in `srcset`, in CSS and
+in comments. Such a clip is taken in every mode. In a quote or a signature the paste stays with the
+mail program all the same.
+
+**Text of the same window.** At `copy` and `cut` outside a quote the hook notes the text of the
+selection. A paste whose plain text is the same is left to the mail program: the formatting is that of
+the message already. This does not hold for a clip of Word or Excel, after `paste.next`, or for a clip
+with an address on the computer. Nothing is read from the clipboard. Text copied in another message
+window is converted like any other clip.
 
 | Source | Mode without a choice | Key in `settings` |
 |---|---|---|
@@ -131,27 +161,51 @@ goes to the point of the pointer. Of several selected table cells the first gets
 | Excel | keep | `pasteExcel` |
 | web pages, mail, PowerPoint, other | merge | `pasteOther` |
 
-`merge` takes the declared font family, size and colour around the caret. Since it is the default for
-everything but Word and Excel, text copied inside a message and pasted again is converted as well.
+`merge` takes the declared font family, size and colour around the caret.
 
 Commands (`CS.commands.run`):
 
-- `paste.next {mode}`: the mode of the next paste or drop, once.
+- `paste.next {mode}`: the mode of the next paste or drop that the add-on takes, once. A paste that is
+  left to the mail program does not use it up. `default` takes the choice back. The panel shows the
+  chosen mode as a pressed button; a second click on it takes it back.
 - `paste.again {mode}`: the last paste once more in another mode. It takes the paste back and makes it
   anew, so that one undo step still removes it. The clip is kept in the memory of the compose script
   until the next edit of the message (undo and redo are edits); after that the answer is `no-clip`.
-  A paste that was left to the mail program can be done again too.
+  A paste that was left to the mail program can be done again too. When the other mode has nothing to
+  give, the paste and the clip stay, with the notice `empty`.
 
-What the engine warns about reaches the panel as a notice, with a mark on the button. When a step
-fails, the fragment is inserted as the sanitiser leaves it (`fallback`), else the text of the clip.
+What the engine warns about reaches the panel as a notice. The button gets a mark only when something
+failed or is visibly missing, such as a picture. When a step fails, the fragment is inserted in the
+engine's own reduced form (`CS.paste.fallback`), else the text of the clip.
+
+A table above 2,000 cells is inserted at once like any other, without a question; the notice `html-size`
+reports the size of the result.
 
 ### Pictures
 
 `data:` addresses stay, with or without `filename=`. A picture that the clip names by a `file:`
 address is taken from a file that the event offers, else from the RTF of the event, else it becomes a
-placeholder with a notice. No `file:` address reaches the message. A compose script cannot read one:
-`fetch` answers with a `TypeError`, `XMLHttpRequest` and an image element report an error. Width and
-height are those of the clip, in px; a picture without them gets its natural size.
+placeholder with a notice. So does a `cid:` picture, whose data is in another message. A paste that the
+add-on takes puts no `file:`
+address into the message. A compose script cannot read one: `fetch` answers with a `TypeError`,
+`XMLHttpRequest` and an image element report an error.
+
+Width and height are those of the clip, in px. A `data:` picture without them gets the size its data
+states. A picture from the web without them goes in without a size, with the notice `picture-unsized`:
+nothing is loaded to measure it. The checker for stored messages reports it (`img-size`).
+
+**A paste never waits.** The text is in the message when the event has been handled. Only a picture
+file that the event offers cannot be read that fast. It goes in as a placeholder and is put in its
+place when it has been read, for which it has one second:
+
+- Message unchanged since the paste: the paste is taken back and made anew with the picture, still one
+  undo step.
+- Message changed since: only the placeholder is replaced, which is an undo step of its own.
+- Not read in time: the placeholder stays, with a notice.
+
+Send and Send Later wait for this through `compose.onBeforeSend`. The editor is locked by then, so the
+message goes back with the picture as `details.body`. The mail program tells an add-on nothing before it
+stores a draft or closes the window: a draft stored within that second can hold the placeholder.
 
 ### What a constructed event can show
 
@@ -188,3 +242,6 @@ of output, run the tool again and read the difference.
 - A line height "at least" has no counterpart and is dropped.
 - Large tables give large messages: 300 to 350 bytes of HTML per Excel cell.
 - The result of the `fallback` step is sanitised but may break some output rules.
+- Pictures of a received message (`mailbox:`, `imap:`) are kept only when the paste stays with the mail
+  program; otherwise they become placeholders.
+- Blocks from a web page pasted inside a list item stay inside that item.

@@ -56,11 +56,13 @@ const NOTICES = {
   "picture-replaced": "noticePictureReplaced", "picture-missing": "noticePictureMissing",
   "picture-unsized": "noticePictureUnsized", "border-removed": "noticeBorderRemoved",
   "content-removed": "noticeContentRemoved", "html-size": "noticeHtmlSize", "too-deep": "noticeTooDeep",
+  "text-only": "noticeTextOnly",
 };
 const ERRORS = {
   "fence": "errorFence", "not-applied": "errorNotApplied", "plain-text": "errorPlainText", "not-ready": "errorNotReady",
   "bad-argument": "errorBadArgument", "command-failed": "errorCommandFailed", "not-restored": "errorNotRestored",
   "no-selection": "errorNoSelection", "no-block": "errorNoBlock", "no-clip": "errorNoClip",
+  "not-pasted": "errorNotPasted",
 };
 
 // The sentences for an answer {ok, steps, notice, error}, or for a list of warnings, as
@@ -74,6 +76,14 @@ export function sentences(result) {
     if (NOTICES[code]) out.push([NOTICES[code], result.steps]);
   }
   return out;
+}
+
+// Whether an answer needs the "!" on the button: the writer did not get what was asked for, or can see
+// that something is missing. The other notices only wait in the panel.
+const QUIET = new Set(["lists-typed", "hidden-removed", "picture-replaced", "picture-unsized", "border-removed", "content-removed", "html-size"]);
+export function needsMark(result) {
+  if (!result) return false;
+  return !result.ok || [result.notice, ...(result.warnings ?? [])].some((code) => Boolean(NOTICES[code]) && !QUIET.has(code));
 }
 
 // The compose windows the pinned panel has seen, the one that had the focus last at the end.
