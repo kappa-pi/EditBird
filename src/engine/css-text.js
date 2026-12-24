@@ -6,7 +6,9 @@
 (function (CS) {
   "use strict";
 
-  const NEWLINES = /\s*[\r\n\f]+\s*/g;
+  // White space with a line break in it becomes one space. Whole runs are looked at, so a long one
+  // is read once.
+  const joinLines = (text) => text.replace(/\s+/g, (run) => (/[\r\n\f]/.test(run) ? " " : run));
   const PROPERTY_NAME = /^(--[^\s:;"']+|-?[A-Za-z_][A-Za-z0-9_-]*)$/;
 
   // Walks CSS text and knows about quotes, parentheses, escapes, comments and
@@ -99,9 +101,9 @@
       if (chunk.trim() === "") continue;
       const colon = chunk.indexOf(":");
       let name = colon < 0 ? "" : chunk.slice(0, colon).trim();
-      let value = colon < 0 ? "" : chunk.slice(colon + 1).replace(NEWLINES, " ").trim();
+      let value = colon < 0 ? "" : joinLines(chunk.slice(colon + 1)).trim();
       let important = false;
-      const bang = /\s*!\s*important$/i.exec(value);
+      const bang = /!\s*important$/i.exec(value);
       if (bang) {
         important = true;
         value = value.slice(0, bang.index).trim();

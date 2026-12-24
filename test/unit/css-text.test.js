@@ -283,3 +283,14 @@ test("scan counts the comments and the unreadable parts it drops", () => {
   ];
   for (const [text, dropped] of cases) assert.equal(css.scan(text).dropped, dropped, text);
 });
+
+test("long runs of white space are read in one pass", () => {
+  const start = performance.now();
+  for (const run of [" ".repeat(200000), "! ".repeat(100000), `${" ".repeat(100000)}\n`]) {
+    const [decl] = css.parseDecls(`color: a${run}b`);
+    assert.ok(decl.value.startsWith("a") && decl.value.endsWith("b"));
+  }
+  assert.ok(performance.now() - start < 2000);
+  assert.equal(css.parseDecls("font-family: a  b \n\n  c")[0].value, "a  b c");
+  assert.deepEqual(css.parseDecls("color: red  !  important"), [{ name: "color", value: "red", important: true }]);
+});
