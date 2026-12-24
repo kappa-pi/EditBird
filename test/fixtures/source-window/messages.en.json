@@ -1,0 +1,512 @@
+{
+  "sourceWinTitle": {
+    "message": "HTML source"
+  },
+  "sourceWinEditor": {
+    "message": "HTML source of the message"
+  },
+  "sourceWinScope": {
+    "message": "Show"
+  },
+  "sourceWinScopeOwn": {
+    "message": "Own text only"
+  },
+  "sourceWinScopeWhole": {
+    "message": "Whole message"
+  },
+  "sourceWinWholeWarning": {
+    "message": "Whole message: the text includes quoted messages and the signature. A change inside them is asked about before it is applied."
+  },
+  "sourceWinWrap": {
+    "message": "Wrap lines"
+  },
+  "sourceWinTools": {
+    "message": "Editor tools"
+  },
+  "sourceWinSmaller": {
+    "message": "Smaller text"
+  },
+  "sourceWinLarger": {
+    "message": "Larger text"
+  },
+  "sourceWinFind": {
+    "message": "Find"
+  },
+  "sourceWinReplaceOpen": {
+    "message": "Replace…"
+  },
+  "sourceWinGoToOpen": {
+    "message": "Go to line"
+  },
+  "sourceWinFindLabel": {
+    "message": "Find what"
+  },
+  "sourceWinReplaceLabel": {
+    "message": "Replace with"
+  },
+  "sourceWinMatchCase": {
+    "message": "Match case"
+  },
+  "sourceWinNext": {
+    "message": "Find next"
+  },
+  "sourceWinPrevious": {
+    "message": "Find previous"
+  },
+  "sourceWinReplace": {
+    "message": "Replace"
+  },
+  "sourceWinReplaceAll": {
+    "message": "Replace all"
+  },
+  "sourceWinClose": {
+    "message": "Close"
+  },
+  "sourceWinNotFound": {
+    "message": "Not found."
+  },
+  "sourceWinWrapped": {
+    "message": "The search went on from the other end."
+  },
+  "sourceWinReplaced": {
+    "message": "Replacements made: $1"
+  },
+  "sourceWinLine": {
+    "message": "Line number"
+  },
+  "sourceWinGo": {
+    "message": "Go"
+  },
+  "sourceWinLineRange": {
+    "message": "Type a line number from 1 to $1."
+  },
+  "sourceWinGoTo": {
+    "message": "Go to"
+  },
+  "sourceWinTabHint": {
+    "message": "Tab indents. To leave the text field press Escape, then Tab."
+  },
+  "sourceWinTabFree": {
+    "message": "Tab now leaves the field. Escape again closes the window."
+  },
+  "sourceWinPosition": {
+    "message": "Line $1, column $2"
+  },
+  "sourceWinCounts": {
+    "message": "Characters: $1, lines: $2, pictures folded: $3"
+  },
+  "sourceWinWorking": {
+    "message": "Working…"
+  },
+  "sourceWinActions": {
+    "message": "Actions"
+  },
+  "sourceWinRead": {
+    "message": "Read again"
+  },
+  "sourceWinCheck": {
+    "message": "Check"
+  },
+  "sourceWinApply": {
+    "message": "Apply"
+  },
+  "sourceWinOk": {
+    "message": "OK"
+  },
+  "sourceWinCancel": {
+    "message": "Cancel"
+  },
+  "sourceWinBefore": {
+    "message": "Read-only parts above the text"
+  },
+  "sourceWinAfter": {
+    "message": "Read-only parts below the text"
+  },
+  "sourceWinPart": {
+    "message": "$1 (read-only): $2"
+  },
+  "sourceWinPartQuote": {
+    "message": "Quoted message"
+  },
+  "sourceWinPartPrefix": {
+    "message": "Reply line"
+  },
+  "sourceWinPartForward": {
+    "message": "Forwarded message"
+  },
+  "sourceWinPartSignature": {
+    "message": "Signature"
+  },
+  "sourceWinPartOwn": {
+    "message": "Another part of your text"
+  },
+  "sourceWinPartHolds": {
+    "message": "Block that holds a part you did not write"
+  },
+  "sourceWinReports": {
+    "message": "Problems and checks"
+  },
+  "sourceWinReportCounts": {
+    "message": "Problems: $1, to be removed: $2, output check: $3"
+  },
+  "sourceWinNoReports": {
+    "message": "Nothing to report."
+  },
+  "sourceWinNotChecked": {
+    "message": "The text is long and is not checked as you type: press Check."
+  },
+  "sourceWinProblemAt": {
+    "message": "Line $1, column $2: $3"
+  },
+  "sourceWinProblemCut": {
+    "message": "A folded value is damaged: part of it is missing."
+  },
+  "sourceWinProblemDamaged": {
+    "message": "A folded value is damaged. Undo the change to it, or remove it together with its attribute, comment or style sheet."
+  },
+  "sourceWinProblemUnknown": {
+    "message": "There is no folded value number $1."
+  },
+  "sourceWinProblemMisplaced": {
+    "message": "A folded value must be a whole attribute value, comment or style sheet."
+  },
+  "sourceWinProblemMore": {
+    "message": "There are $1 more problems from here on."
+  },
+  "sourceWinProblemMoved": {
+    "message": "A part of the message that you did not write was moved. Put it back where it was, and move your own text instead."
+  },
+  "sourceWinProblemGone": {
+    "message": "The part of the message to change is not there."
+  },
+  "sourceWinProblemPrivate": {
+    "message": "The text uses every private-use character, so it cannot be processed."
+  },
+  "sourceWinProblemTooLarge": {
+    "message": "The text is too large to apply: $1."
+  },
+  "sourceWinProblemOther": {
+    "message": "The text cannot be read: $1"
+  },
+  "sourceWinTooChars": {
+    "message": "more than 2,000,000 characters"
+  },
+  "sourceWinTooFolded": {
+    "message": "its folded pictures are more than 60,000,000 characters"
+  },
+  "sourceWinTooTags": {
+    "message": "more than 40,000 elements and comments"
+  },
+  "sourceWinTooDepth": {
+    "message": "elements nested more than 300 deep"
+  },
+  "sourceWinTooAttributes": {
+    "message": "more than 400 attributes on one element"
+  },
+  "sourceWinTooSpace": {
+    "message": "more than 2,000 white space characters in a row"
+  },
+  "sourceWinTooWork": {
+    "message": "its structure is too complex"
+  },
+  "sourceWinTooLimits": {
+    "message": "the limits are 40,000 elements and 2,000,000 characters"
+  },
+  "sourceWinTooLargeRead": {
+    "message": "The message is too large to edit as text: $1."
+  },
+  "sourceWinRemovedRow": {
+    "message": "Will be removed: $1. Where: $2. Why: $3"
+  },
+  "sourceWinWhatTag": {
+    "message": "element <$1>"
+  },
+  "sourceWinWhatAttribute": {
+    "message": "attribute $1"
+  },
+  "sourceWinWhatStyle": {
+    "message": "style property $1"
+  },
+  "sourceWinWhatAddress": {
+    "message": "address in $1: $2"
+  },
+  "sourceWinWhatComment": {
+    "message": "comment"
+  },
+  "sourceWinWhatHidden": {
+    "message": "hidden element <$1>"
+  },
+  "sourceWinWhatMore": {
+    "message": "more removals: $1"
+  },
+  "sourceWinWhereBlock": {
+    "message": "block $1, $2"
+  },
+  "sourceWinWhereBetween": {
+    "message": "between the blocks"
+  },
+  "sourceWinWhereText": {
+    "message": "in the text"
+  },
+  "sourceWinWhyScript": {
+    "message": "scripts are not allowed in a message"
+  },
+  "sourceWinWhySheet": {
+    "message": "many mail programs drop style sheets"
+  },
+  "sourceWinWhyFrame": {
+    "message": "embedded pages are not allowed"
+  },
+  "sourceWinWhyEmbed": {
+    "message": "embedded content is not allowed"
+  },
+  "sourceWinWhyForm": {
+    "message": "forms do not work in mail"
+  },
+  "sourceWinWhyElement": {
+    "message": "this element is not allowed; its text may stay"
+  },
+  "sourceWinWhyComment": {
+    "message": "comments are not sent"
+  },
+  "sourceWinWhyHidden": {
+    "message": "hidden content is removed with its element"
+  },
+  "sourceWinWhyStyle": {
+    "message": "this style property or its value is not allowed"
+  },
+  "sourceWinWhyAttribute": {
+    "message": "this attribute is not allowed"
+  },
+  "sourceWinWhyFile": {
+    "message": "it points to a file on this computer"
+  },
+  "sourceWinWhyData": {
+    "message": "only pictures may be written into the message itself"
+  },
+  "sourceWinWhyRelative": {
+    "message": "it is not a full address"
+  },
+  "sourceWinWhyAddress": {
+    "message": "this kind of address is not allowed"
+  },
+  "sourceWinWhyNotListed": {
+    "message": "not listed one by one"
+  },
+  "sourceWinLintError": {
+    "message": "Output check, error: $1 $2"
+  },
+  "sourceWinLintWarning": {
+    "message": "Output check, warning: $1 $2"
+  },
+  "sourceWinLintWhere": {
+    "message": "Where: $1"
+  },
+  "sourceWinRuleInlineOnly": {
+    "message": "A style uses something other mail programs do not apply."
+  },
+  "sourceWinRuleClassFormat": {
+    "message": "Formatting comes from a class, which the recipient may not get."
+  },
+  "sourceWinRulePtSizes": {
+    "message": "A font size is not in points."
+  },
+  "sourceWinRulePtSpacing": {
+    "message": "A spacing is not in points."
+  },
+  "sourceWinRulePtBorders": {
+    "message": "A border width is not in points."
+  },
+  "sourceWinRulePxSizes": {
+    "message": "A size of a picture or table is not in pixels."
+  },
+  "sourceWinRuleMarginBlocks": {
+    "message": "A margin is set on something other than a block; Outlook ignores it."
+  },
+  "sourceWinRuleMarginNegative": {
+    "message": "A margin is negative."
+  },
+  "sourceWinRuleMarginBoth": {
+    "message": "Only one of the top and bottom margins is set."
+  },
+  "sourceWinRuleBoxOnCell": {
+    "message": "A box property is on an element where Outlook does not apply it."
+  },
+  "sourceWinRuleBoxesAsTables": {
+    "message": "A border or shading belongs in a table so that Outlook shows it."
+  },
+  "sourceWinRuleTableAttrs": {
+    "message": "A table lacks attributes that Outlook needs."
+  },
+  "sourceWinRuleCellWidth": {
+    "message": "A table cell has no width that Outlook reads."
+  },
+  "sourceWinRuleCellFont": {
+    "message": "The font of a table cell is not set where Outlook reads it."
+  },
+  "sourceWinRuleCellBgcolor": {
+    "message": "A cell fill lacks the attribute that Outlook reads."
+  },
+  "sourceWinRuleImgSize": {
+    "message": "A picture lacks its width or height attribute."
+  },
+  "sourceWinRuleImgWrap": {
+    "message": "The text wrapping of a picture is not set in a way Outlook follows."
+  },
+  "sourceWinRuleListStart": {
+    "message": "The start number of a list is not set in a way Outlook follows."
+  },
+  "sourceWinRuleLineHeightExact": {
+    "message": "An exact line spacing lacks the rule Outlook needs."
+  },
+  "sourceWinRuleWordIgnored": {
+    "message": "Outlook ignores this property."
+  },
+  "sourceWinRuleBorderMax": {
+    "message": "A border is wider than Outlook shows."
+  },
+  "sourceWinRuleFontStack": {
+    "message": "A font has no substitute for recipients who do not have it."
+  },
+  "sourceWinRuleColorHex": {
+    "message": "A colour is not written as #rrggbb."
+  },
+  "sourceWinRuleHtmlSize": {
+    "message": "The HTML is above 90 kB; some mail programs cut long messages."
+  },
+  "sourceWinRuleAddressLocal": {
+    "message": "An address points to this computer."
+  },
+  "sourceWinRuleDataCs": {
+    "message": "A working attribute of the add-on is left in the message."
+  },
+  "sourceWinRuleMsoOnly": {
+    "message": "An Office property is left in the message."
+  },
+  "sourceWinRuleUiMarkup": {
+    "message": "Markup that does not belong in a message."
+  },
+  "sourceWinRuleNotChecked": {
+    "message": "Only the first 1,000 elements were checked."
+  },
+  "sourceWinRuleOther": {
+    "message": "Rule $1."
+  },
+  "sourceWinAskTitle": {
+    "message": "Apply these changes?"
+  },
+  "sourceWinAskFence": {
+    "message": "You changed a part you did not write ($1)."
+  },
+  "sourceWinAskRemoved": {
+    "message": "The following will be removed from what you changed, also what stood there before."
+  },
+  "sourceWinAskLint": {
+    "message": "Your changes bring in errors of the output check: other mail programs may not show the message as you see it."
+  },
+  "sourceWinBack": {
+    "message": "Back to the text"
+  },
+  "sourceWinAskDiscardTitle": {
+    "message": "Discard your changes?"
+  },
+  "sourceWinAskDiscard": {
+    "message": "The changes in this window have not been applied to the message."
+  },
+  "sourceWinAskDiscardKept": {
+    "message": "The text kept below the editor will be lost as well."
+  },
+  "sourceWinDiscard": {
+    "message": "Discard changes"
+  },
+  "sourceWinKeep": {
+    "message": "Keep editing"
+  },
+  "sourceWinStaleTitle": {
+    "message": "The message has changed"
+  },
+  "sourceWinStaleSame": {
+    "message": "The message changed after this window read it. The part you are editing is as it was, so your changes can be applied to the message as it is now."
+  },
+  "sourceWinStaleDiffers": {
+    "message": "The part you are editing was changed in the message, so your changes cannot be applied without overwriting that."
+  },
+  "sourceWinStaleOther": {
+    "message": "The part you edited can no longer be recognised with certainty in the message, so your changes cannot be applied. If you read again, your text is kept below to copy from."
+  },
+  "sourceWinStaleApply": {
+    "message": "Apply to the new state"
+  },
+  "sourceWinStaleRead": {
+    "message": "Read again (my text is kept below)"
+  },
+  "sourceWinStaleKept": {
+    "message": "Nothing was applied. Your text is still in this window."
+  },
+  "sourceWinKept": {
+    "message": "Your text, not applied (to copy from)"
+  },
+  "sourceWinKeptDrop": {
+    "message": "Remove this text"
+  },
+  "sourceWinKeptSaid": {
+    "message": "Your changes were not applied. Your text is kept below the editor, to copy from."
+  },
+  "sourceWinComposeGone": {
+    "message": "The compose window was closed or the message was sent. The text in this window was not applied. You can copy it from here."
+  },
+  "sourceWinApplied": {
+    "message": "Applied."
+  },
+  "sourceWinAppliedSteps": {
+    "message": "Applied. Undoing it in the message takes $1 steps."
+  },
+  "sourceWinNothing": {
+    "message": "Nothing to apply: the message would stay as it is."
+  },
+  "sourceWinHasProblems": {
+    "message": "Nothing was applied: the text has problems, listed below."
+  },
+  "sourceWinGone": {
+    "message": "The part you edited is no longer in the message. Read again."
+  },
+  "sourceWinPartial": {
+    "message": "Only part of the changes reached the message ($1 steps). Undo them there with Ctrl+Z, then read again."
+  },
+  "sourceWinErrorNoOwn": {
+    "message": "There is no text of your own in this message. Choose Whole message."
+  },
+  "sourceWinNoOwnWhole": {
+    "message": "There is no text of your own in this message, so the whole message is shown."
+  },
+  "sourceWinErrorPlainText": {
+    "message": "This message is written as plain text; it has no HTML source."
+  },
+  "sourceWinErrorNotReady": {
+    "message": "The compose window does not answer."
+  },
+  "sourceWinErrorLate": {
+    "message": "The compose window did not answer in time. Your text is still here. The message may have been changed already: look at it before you apply again."
+  },
+  "sourceWinErrorStopped": {
+    "message": "This window stopped waiting for an answer. Your text is still here. The message may have been changed already: look at it before you apply again."
+  },
+  "sourceWinErrorBadAnswer": {
+    "message": "The compose window gave an answer that cannot be used. Nothing of it was taken. Read again."
+  },
+  "sourceWinErrorNotApplied": {
+    "message": "The changes could not be applied. The message is as it was."
+  },
+  "sourceWinErrorNotRestored": {
+    "message": "The changes could not be applied, and the message could not be put back. Check it and use Ctrl+Z there."
+  },
+  "sourceWinErrorBadArgument": {
+    "message": "The compose window did not accept the request."
+  },
+  "sourceWinErrorRefused": {
+    "message": "The changes cannot be applied to this message."
+  },
+  "sourceWinErrorFailed": {
+    "message": "Something went wrong."
+  }
+}
