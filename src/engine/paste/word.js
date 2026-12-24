@@ -1,0 +1,184 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// CS.paste.word: what only Word clips need. Works on the elements of an inert document and on
+// the style maps of CS.paste.officeCss. Needs css-text.js and paste/office-css.js loaded first.
+(function (CS) {
+  "use strict";
+
+  CS.paste = CS.paste || {};
+
+  const PARAGRAPHS = "p, h1, h2, h3, h4, h5, h6, li";
+  const PX_PER_PT = 4 / 3;
+  const DEFAULT_SIZE = 11;
+  // The same character looks different in a symbol font: these are the shapes Word shows.
+  const GLYPHS = [
+    [/symbol/i, { "\u00b7": "\u2022", "\uf0b7": "\u2022" }],
+    [/wingdings/i, {
+      "\u00a7": "\u25aa", "\uf0a7": "\u25aa", "\u00d8": "\u27a2", "\uf0d8": "\u27a2",
+      "\u00fc": "\u2713", "\uf0fc": "\u2713", "\u00a8": "\u25c7", "\uf0a8": "\u25c7",
+      v: "\u2756", "\uf076": "\u2756", q: "\u2751", "\uf071": "\u2751",
+    }],
+    [/courier/i, { o: "\u25e6" }],
+  ];
+  const SYMBOL_FONT = /symbol|wingdings|webdings/i;
+
+  const ptOf = (value) => (value === undefined ? null : CS.cssText.toPt(value));
+
+  // The value of a property on the element or the nearest ancestor below root that has it.
+  function inherited(element, name, styles, root) {
+    for (let node = element; node && node !== root; node = node.parentElement) {
+      const value = styles.of(node).get(name);
+      if (value !== undefined) return value;
+    }
+    return undefined;
+  }
+
+  // Replaces the list number or bullet Word typed (mso-list: Ignore) by plain text. The run of
+  // fixed spaces in a small other font that pushes the text to its place is scaled to the
+  // text size, so that no second font stays in the paragraph.
+  function plainMarker(paragraph, ignored, styles, body) {
+    const doc = paragraph.ownerDocument;
+    let outer = ignored;
+    const chain = [ignored];
+    while (outer.parentElement !== paragraph && /^(span|font)$/.test(outer.parentElement.localName)
+        && outer.parentElement.textContent === outer.textContent) {
+      outer = outer.parentElement;
+      chain.unshift(outer);
+    }
+    const carried = new Map();
+    for (const element of chain) {
+      for (const name of ["color", "font-weight", "font-style", "font-size", "font-family"]) {
+        const value = styles.of(element).get(name);
+        if (value !== undefined) carried.set(name, value);
+      }
+    }
+
+    const text = ignored.textContent;
+    let marker = text.replace(/[\s\u00a0]+/g, " ").trim();
+    if (ignored.querySelector("img")) marker = "\u2022";
+    const family = carried.get("font-family") ?? inherited(paragraph, "font-family", styles, body) ?? "";
+    const glyphs = GLYPHS.find(([font, list]) => font.test(family) && Object.hasOwn(list, marker))?.[1];
+    if (glyphs) marker = glyphs[marker];
+    // A character that is not in the list shows its shape only in the symbol font.
+    if (SYMBOL_FONT.test(family) && (glyphs || ignored.querySelector("img"))) carried.delete("font-family");
+
+    const tail = /[\s\u00a0]*$/.exec(text)[0];
+    const fixed = tail.split("\u00a0").length - 1;
+    const spacer = [...ignored.querySelectorAll("*")]
+      .map((element) => ptOf(styles.of(element).get("font-size")))
+      .find((size) => size !== null);
+    const size = ptOf(carried.get("font-size") ?? inherited(paragraph, "font-size", styles, body))
+      ?? DEFAULT_SIZE;
+    const plain = /[ \t\r\n]/.test(tail) ? " " : "";
+    const count = fixed
+      ? Math.max(1, Math.round((fixed * (spacer ?? size)) / size) - plain.length)
+      : (plain ? 0 : 1);
+    const node = doc.createTextNode(marker + "\u00a0".repeat(count) + plain);
+
+    if (carried.size) {
+      const span = doc.createElement("span");
+      span.appendChild(node);
+      styles.set(span, carried);
+      outer.replaceWith(span);
+    } else {
+      outer.replaceWith(node);
+    }
+  }
+
+  // Word's typed lists: the marker stays as text, and it never stands left of the text edge.
+  // A real list item has its marker and its indent from the <ul> or <ol>.
+  function lists(body, styles, listRules) {
+    let count = 0;
+    for (const paragraph of body.querySelectorAll(`${PARAGRAPHS}, div`)) {
+      const map = styles.of(paragraph);
+      if (map.has("mso-list") && paragraph.closest("li, ul, ol")) {
+        map.delete("mso-list");
+        continue;
+      }
+      const item = /(l\d+)\s+level(\d+)/i.exec(map.get("mso-list") ?? "");
+      if (!item) continue;
+      count += 1;
+      for (const element of paragraph.querySelectorAll("*")) {
+        if (!paragraph.contains(element)) continue;
+        if (/^\s*ignore\s*$/i.test(styles.of(element).get("mso-list") ?? "")) {
+          plainMarker(paragraph, element, styles, body);
+        }
+      }
+      const rule = new Map((listRules[`${item[1]}:level${item[2]}`] || [])
+        .flatMap((d) => CS.paste.officeCss.expand(d.name, d.value)));
+      const indent = ptOf(map.get("text-indent")) ?? ptOf(rule.get("text-indent")) ?? -18;
+      let margin = ptOf(map.get("margin-left"));
+      let written = margin === null ? rule.get("margin-left") : map.get("margin-left");
+      margin ??= ptOf(rule.get("margin-left")) ?? Number(item[2]) * 36;
+      if (ptOf(written) === null) written = CS.cssText.fmtPt(margin);
+      const least = Math.max(0, -indent);
+      map.set("margin-left", margin < least ? CS.cssText.fmtPt(least) : written);
+      if (!map.has("text-indent")) map.set("text-indent", CS.cssText.fmtPt(indent));
+    }
+    return count;
+  }
+
+  // Both margins of every paragraph and heading are written, and none is negative.
+  function margins(body, styles) {
+    for (const element of body.querySelectorAll(PARAGRAPHS)) {
+      const map = styles.of(element);
+      for (const side of ["top", "bottom", "left", "right"]) {
+        const name = `margin-${side}`;
+        if (ptOf(map.get(name)) < 0) map.set(name, "0pt");
+        else if (!map.has(name) && (side === "top" || side === "bottom")) map.set(name, "0pt");
+      }
+    }
+  }
+
+  const pxOf = (text) => {
+    const value = String(text ?? "").trim();
+    if (/^\d+(\.\d+)?$/.test(value)) return Number(value);
+    const points = CS.cssText.toPt(value);
+    return points === null ? null : points * PX_PER_PT;
+  };
+
+  // Word's cell width includes the padding; in HTML the padding comes on top of it.
+  function cell(element, table, styles, body) {
+    const map = styles.of(element);
+    const alt = CS.cssText.splitValue(styles.of(table).get("mso-padding-alt") ?? "");
+    if (alt.length && !["top", "right", "bottom", "left"].some((s) => map.has(`padding-${s}`))) {
+      for (const [name, value] of CS.paste.officeCss.expand("padding", alt.join(" "))) {
+        map.set(name, value);
+      }
+    }
+    const total = pxOf(element.getAttribute("width")) ?? pxOf(map.get("width"));
+    if (total !== null) {
+      const padding = ((ptOf(map.get("padding-left")) ?? 0) + (ptOf(map.get("padding-right")) ?? 0))
+        * PX_PER_PT;
+      const width = Math.max(1, Math.round(total - padding));
+      element.setAttribute("width", String(width));
+      map.set("width", `${width}px`);
+    }
+    // The font of the first paragraph is repeated on the cell: not every program lets text
+    // take it from around the table.
+    const first = element.querySelector(PARAGRAPHS) || element;
+    for (const name of ["font-family", "font-size", "color"]) {
+      if (map.has(name)) continue;
+      const value = inherited(first, name, styles, body);
+      if (value !== undefined) map.set(name, value);
+    }
+  }
+
+  function tables(body, styles) {
+    for (const table of body.querySelectorAll("table")) {
+      table.setAttribute("cellspacing", "0");
+      styles.of(table).set("border-collapse", "collapse");
+      for (const element of table.querySelectorAll("td, th")) {
+        if (element.closest("table") === table) cell(element, table, styles, body);
+      }
+    }
+  }
+
+  CS.paste.word = function (body, styles, options) {
+    lists(body, styles, options?.lists || {});
+    margins(body, styles);
+    tables(body, styles);
+  };
+})((globalThis.CS = globalThis.CS || {}));

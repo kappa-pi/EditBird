@@ -1,0 +1,159 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// CS.paste.detect and CS.paste.split: which program a clip comes from, and its parts.
+// Works on text only. Needs engine/css-text.js loaded first.
+(function (CS) {
+  "use strict";
+
+  CS.paste = CS.paste || {};
+
+  // Blocks Office writes for its own eyes. The revealed forms (<![if x]> and
+  // <!--[if x]><!-->) are not matched: a browser shows what stands in them.
+  const CONDITIONAL = /<!--\[if[^\]]*\]>(?!<!-->)[\s\S]*?<!\[endif\]-->/gi;
+  const START = /<!--\s*StartFragment\s*-->/i;
+  const END = /<!--\s*EndFragment\s*-->/gi;
+  const STYLE_BLOCK = /<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi;
+  const TAG = /<(\/?)([A-Za-z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+  // The first tag that is not a comment, a <meta> or a <link>.
+  const TABLE_CONTENT = /^(?:\s|<!--[\s\S]*?-->|<(?:meta|link)\b[^>]*>)*<(col|colgroup|caption|tbody|thead|tfoot|tr|td|th)\b/i;
+  const HAS_BLOCKS = /<(?:p|h[1-6]|li|ul|ol|table|tr|td|div|blockquote|pre)\b/i;
+
+  const VOID = new Set([
+    "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr",
+  ]);
+  const INLINE = new Set([
+    "span", "a", "b", "i", "u", "s", "em", "strong", "font", "sub", "sup", "small", "big",
+    "strike", "code", "mark", "del", "ins",
+  ]);
+  const TEXT_BLOCKS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "td", "th", "div", "pre"]);
+  const PARAGRAPHS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol"]);
+
+  // The header of a CF_HTML file ("Version:...", byte offsets, SourceURL) stands before the
+  // first tag. The fragment is found by its marks, so the offsets are not needed.
+  function withoutHeader(html) {
+    const text = String(html ?? "");
+    if (!/^\uFEFF?\s*Version:\d/.test(text)) return text;
+    const first = text.indexOf("<");
+    return first < 0 ? "" : text.slice(first);
+  }
+
+  function metaContent(html, name) {
+    const meta = new RegExp(`<meta\\b[^>]*\\bname\\s*=\\s*["']?${name}\\b[^>]*>`, "i").exec(html);
+    if (!meta) return "";
+    const content = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i.exec(meta[0]);
+    return content ? content[1] ?? content[2] ?? content[3] : "";
+  }
+
+  function programOf(name) {
+    if (/\bword\b/i.test(name)) return "word";
+    if (/\bexcel\b/i.test(name)) return "excel";
+    if (/\bpowerpoint\b/i.test(name)) return "powerpoint";
+    return null;
+  }
+
+  function detect(html) {
+    const text = withoutHeader(html);
+    const hasStyle = /<style[\s>/]/i.test(text.replace(CONDITIONAL, ""));
+    const source = programOf(metaContent(text, "ProgId").replace(/\./g, " "))
+      || programOf(metaContent(text, "Generator"))
+      || (/\bclass\s*=\s*["']?xl\d/i.test(text) ? "excel" : null)
+      || (/\bclass\s*=\s*["']?Mso/.test(text) ? "word" : null)
+      || (/urn:schemas-microsoft-com:office:excel/i.test(text) ? "excel" : null)
+      || (/urn:schemas-microsoft-com:office:word/i.test(text) ? "word" : null)
+      || (/urn:schemas-microsoft-com|[;"'{\s]mso-[a-z-]+\s*:/i.test(text) ? "office" : "other");
+    return { source, hasStyle };
+  }
+
+  // The elements that are still open where the fragment starts.
+  function openElements(before) {
+    const text = before.replace(/<!--[\s\S]*?-->|<![^>]*>/g, "");
+    const stack = [];
+    for (const [, closing, raw, attributes] of text.matchAll(TAG)) {
+      const name = raw.toLowerCase();
+      if (closing) {
+        const at = stack.map((e) => e.name).lastIndexOf(name);
+        if (at >= 0) stack.length = at;
+      } else if (!VOID.has(name) && !attributes.endsWith("/")) {
+        stack.push({ name, attributes });
+      }
+    }
+    return stack;
+  }
+
+  // Puts back the tags around the fragment without which it cannot be read: the table around
+  // rows (Excel marks the rows only), and the paragraph and character elements around a
+  // selection inside one paragraph. Wrappers that only carry formatting get the attribute marker.
+  function wrap(fragment, stack, marker) {
+    const open = (e, marked) => `<${e.name}${marked ? ` ${marker}="1"` : ""}${e.attributes}>`;
+    const close = (list) => list.map((e) => `</${e.name}>`).reverse().join("");
+    let chain;
+    let marked = () => false;
+    if (TABLE_CONTENT.test(fragment)) {
+      const first = TABLE_CONTENT.exec(fragment)[1].toLowerCase();
+      const at = stack.map((e) => e.name).lastIndexOf("table");
+      chain = at < 0 ? [{ name: "table", attributes: "" }] : stack.slice(at);
+      if ((first === "td" || first === "th") && !chain.some((e) => e.name === "tr")) {
+        chain.push({ name: "tr", attributes: "" });
+      }
+    } else if (!HAS_BLOCKS.test(fragment)) {
+      let from = stack.length;
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        if (INLINE.has(stack[i].name)) from = i;
+        else {
+          if (TEXT_BLOCKS.has(stack[i].name)) from = i;
+          break;
+        }
+      }
+      chain = stack.slice(from);
+      marked = (e) => TEXT_BLOCKS.has(e.name);
+    } else {
+      chain = stack.filter((e) => PARAGRAPHS.has(e.name));
+    }
+    return chain.map((e) => open(e, marked(e))).join("") + fragment + close(chain);
+  }
+
+  function split(html) {
+    const text = withoutHeader(html).replace(CONDITIONAL, "");
+    const styles = [...text.matchAll(STYLE_BLOCK)].map((m) => m[1]);
+    const styleText = styles.join("\n");
+    const lists = {};
+    for (const rule of CS.cssText.parseRules(styleText)) {
+      if (rule.atList) lists[rule.atList.trim()] = rule.decls;
+    }
+
+    const body = /<body\b(?:"[^"]*"|'[^']*'|[^'">])*>/i.exec(text);
+    const start = START.exec(text);
+    let fragment;
+    let stack = [];
+    if (start) {
+      const from = start.index + start[0].length;
+      const ends = [...text.matchAll(END)].filter((m) => m.index >= from);
+      let to = ends.length ? ends[ends.length - 1].index : text.slice(from).search(/<\/body\s*>/i);
+      if (!ends.length && to >= 0) to += from;
+      fragment = text.slice(from, to < 0 ? text.length : to);
+      stack = openElements(text.slice(body && body.index < start.index ? body.index + body[0].length : 0, start.index));
+    } else {
+      fragment = body
+        ? text.slice(body.index + body[0].length)
+        : text.replace(/<head\b[\s\S]*?<\/head\s*>/i, "");
+      fragment = fragment.replace(/<\/body\s*>[\s\S]*$/i, "").replace(/<!--\s*EndFragment[\s\S]*$/i, "");
+    }
+    fragment = fragment.replace(STYLE_BLOCK, "");
+    // A name the clip does not use itself, or its own elements would be taken for wrappers.
+    let marker = "data-cs-wrap";
+    while (text.toLowerCase().includes(marker)) marker += "-x";
+    return { styleText, fragment, lists, wrapped: wrap(fragment, stack, marker), marker };
+  }
+
+  // The table cells of a clip, counted on the text: fast enough to ask before a very large paste.
+  // Hidden cells count too, so the result of run() can have fewer.
+  function countCells(html) {
+    return (String(html ?? "").match(/<t[dh](?=[\s>/])/gi) || []).length;
+  }
+
+  CS.paste.detect = detect;
+  CS.paste.split = split;
+  CS.paste.countCells = countCells;
+})((globalThis.CS = globalThis.CS || {}));

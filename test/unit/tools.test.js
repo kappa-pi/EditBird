@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 import { lintMessage } from "../../tools/lint-output.mjs";
 import { checkVendor, readTable } from "../../tools/check-vendor.mjs";
-import { findProblems, scrubCheck } from "../../tools/scrub-check.mjs";
+import { findProblems, scrubCheck, withoutSampleFolder } from "../../tools/scrub-check.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const { window } = new JSDOM("");
@@ -130,6 +130,22 @@ test("the scrub check finds local paths and mail addresses", () => {
 test("the scrub check accepts example addresses", () => {
   assert.deepEqual(findProblems("a@example.com b@sub.example.org file:///tmp/a"), []);
   assert.deepEqual(findProblems("https://example.com/a cid:a/b"), []);
+});
+
+test("the scrub check lets a clipboard sample name the folder of the user called user", () => {
+  const problems = (line) => findProblems(withoutSampleFolder(line)).length;
+  const folder = ["Us", "ers"].join("");
+  for (const [drive, slash] of [["C:", "/"], ["C:", "\\"], ["D:", "\\\\"], ["C:", "%2F"]]) {
+    const path = (...parts) => [drive, folder, ...parts].join(slash);
+    assert.equal(problems(`a "${path("user", "AppData", "x.png")}" b`), 0, path("user"));
+    assert.equal(problems(`file:///${path("user", "x.png")}`), 0);
+    for (const other of ["users", "user2", "someone", "user name"]) {
+      assert.ok(problems(path(other, "x.png")) > 0, path(other));
+    }
+  }
+  assert.ok(problems(["C:", "Work", "user", "x"].join("/")) > 0);
+  // Outside the samples nothing is allowed.
+  assert.ok(findProblems(["C:", folder, "user", "x"].join("/")).length > 0);
 });
 
 test("the scrub check finds a given word without printing it", async () => {

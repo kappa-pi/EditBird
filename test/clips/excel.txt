@@ -1,0 +1,4 @@
+TitleMerged				
+Item	Date	Qty	Price	Total
+Beam	23/12/2026	12	1,234.50	14,814.00
+Column	24/12/2026	7	25.6%	1.792
