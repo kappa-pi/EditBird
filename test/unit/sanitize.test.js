@@ -358,3 +358,40 @@ HOSTILE.forEach((source, index) => {
 for (const [name, html] of Object.entries(RULE_SAMPLES)) {
   test(`sample passes unchanged: ${name}`, () => unchanged(html));
 }
+
+// The mail program's own mark, and content nobody sees
+
+test("moz-do-not-send stays on a picture with the values true and false only", () => {
+  unchanged('<p><img src="cid:a@example.com" moz-do-not-send="false"></p>');
+  unchanged('<p><img src="https://example.com/a.png" moz-do-not-send="true"></p>');
+  for (const html of ['<img src="cid:a@example.com" moz-do-not-send="x">', '<a href="https://example.com/" moz-do-not-send="true">x</a>']) {
+    const result = clean(html);
+    assert.doesNotMatch(result.html, /moz-do-not-send/);
+    assert.deepEqual(result.removed, [{ kind: "attribute", name: "moz-do-not-send", count: 1 }]);
+  }
+});
+
+test("template and title go with what is in them", () => {
+  const result = clean("<p>a</p><template><p>b</p></template><title>c</title>");
+  assert.equal(result.html, "<p>a</p>");
+  assert.deepEqual(result.removed.map((r) => `${r.kind} ${r.name}`).sort(), ["tag template", "tag title"]);
+});
+
+test("a font size of 0 is removed, so its text shows", () => {
+  for (const size of ["0", "0pt", "0.0px", ".0em", "0%", "calc(0px)"]) {
+    const result = clean(`<span style="color: red; font-size: ${size}">x</span>`);
+    assert.equal(result.html, '<span style="color: red">x</span>', size);
+    assert.deepEqual(result.removed, [{ kind: "style", name: "font-size", count: 1 }], size);
+  }
+  unchanged('<span style="font-size: 0.5pt">x</span>');
+  unchanged('<span style="font-size: 10pt">x</span>');
+});
+
+test("long style values are read in one pass", () => {
+  const start = performance.now();
+  for (const value of ["a".repeat(300000), `x(${"1".repeat(300000)}`, '\\"'.repeat(150000)]) {
+    clean(`<p style='width: ${value}'>x</p>`);
+  }
+  clean(`<p style="font-size: ${"0".repeat(300000)}q">x</p>`);
+  assert.ok(performance.now() - start < 3000);
+});

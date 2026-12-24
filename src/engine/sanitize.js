@@ -18,6 +18,8 @@
 
   const FORBID_TAGS = [
     "style", "form", "input", "button", "select", "textarea", "svg", "math", "audio", "video",
+    // Nobody sees what is in them, but it would be sent.
+    "template", "title",
   ];
 
   const SIDES = ["top", "right", "bottom", "left"];
@@ -74,8 +76,23 @@
     return SCHEMES.has(name);
   }
 
+  // The value without its quoted parts; null when a quote never closes.
   function quotedPartsRemoved(value) {
-    return value.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, "");
+    let out = "", from = 0;
+    for (let i = 0; i < value.length; i += 1) {
+      const quote = value[i];
+      if (quote !== '"' && quote !== "'") continue;
+      out += value.slice(from, i);
+      for (i += 1; value[i] !== quote; i += 1) {
+        if (value[i] === "\\") {
+          i += 1;
+          if (/[\n\r\u2028\u2029]/.test(value[i] ?? "")) return null;
+        }
+        if (i >= value.length) return null;
+      }
+      from = i + 1;
+    }
+    return out + value.slice(from);
   }
 
   // The only functions a value may use. Everything else could load a picture,
@@ -83,14 +100,14 @@
   const FUNCTIONS = new Set(["rgb", "rgba", "hsl", "hsla", "calc"]);
 
   function functionsAllowed(bare) {
-    return [...bare.matchAll(/([^\s(),/*+]*)\(/g)]
-      .every((m) => m[1] === "" || FUNCTIONS.has(m[1].toLowerCase()));
+    // the word before each "("
+    return bare.split("(").slice(0, -1).map((part) => part.split(/[\s),/*+]/).pop())
+      .every((name) => name === "" || FUNCTIONS.has(name.toLowerCase()));
   }
 
   function valueAllowed(value) {
     const bare = quotedPartsRemoved(value);
-    // A left over quote means a string that never closes.
-    if (/["'\\{}<]/.test(bare)) return false;
+    if (bare === null || /["'\\{}<]/.test(bare)) return false;
     let depth = 0;
     for (const c of bare) {
       if (c === "(") depth += 1;
@@ -101,12 +118,16 @@
       && !/url\s*\(|expression\s*\(|javascript:|-moz-binding/i.test(bare);
   }
 
+  // Text of size 0 is not seen by the writer, but it would be sent.
+  const ZERO_SIZE = /^(?:[+-]?(?:0+(?:\.0*)?|\.0+)(?:e[+-]?\d+)?(?:[a-z]+|%)?|calc\([^1-9]*\))$/i;
+
   // Returns null when the text may stay exactly as written.
   function filterStyle(text, report) {
     const { decls, clean, dropped } = CS.cssText.scan(text);
     const kept = [];
     for (const d of decls) {
-      if (STYLE_PROPERTIES.has(d.name) && valueAllowed(d.value)) kept.push(d);
+      if (STYLE_PROPERTIES.has(d.name) && valueAllowed(d.value)
+          && !(d.name === "font-size" && ZERO_SIZE.test(d.value))) kept.push(d);
       else report("style", d.name);
     }
     for (let i = 0; i < dropped; i += 1) report("style", "(unreadable)");
@@ -175,6 +196,11 @@
       } else if (MARKERS.has(name)) {
         // Our own markers are names, not addresses: a colon in one is harmless.
         data.forceKeepAttr = true;
+      } else if (name === "moz-do-not-send") {
+        // The mail program's own mark on a picture: linked (true) or sent with the message (false).
+        if (node.nodeName.toLowerCase() === "img" && /^(?:true|false)$/.test(getAttribute.call(node, name))) {
+          data.forceKeepAttr = true;
+        }
       } else if (URL_ATTRIBUTES.has(name) && data.allowedAttributes[name]) {
         const tag = node.nodeName.toLowerCase();
         if (addressAllowed(tag, name, data.attrValue, keep)) {
