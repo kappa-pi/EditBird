@@ -16,6 +16,10 @@ nothing. Load order: `css-text.js`, `output-rules.js`, `check.js`.
 - `text` is the id of the message for the i18n file: `check_` and the id with `_` for `-`.
 - Some findings have a `value`: a size in bytes, a width in px or a font name.
 
+`CS.check.pathsFrom(root)` returns a function that gives the path of an element in the same form.
+It counts the children of a parent once, so use one function for many elements of a tree that does
+not change in between.
+
 Order: the size of the message first, then by element in document order.
 
 ## Findings
