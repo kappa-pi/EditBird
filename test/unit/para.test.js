@@ -75,3 +75,51 @@ test("wrapLine makes a paragraph and drops the <br> that ended the line", () => 
   for (const line of [[...el.childNodes].slice(0, 2), [el.childNodes[3]], [el.childNodes[4]]]) CS.para.wrapLine(line);
   assert.equal(el.innerHTML, "<p>one <b>two</b></p><p><br></p><p>three</p>");
 });
+
+// ---- alignment, line spacing, indent, the line, the whole message ----
+test("alignment replaces the align attribute", () => {
+  const el = body('<p align="right">a</p>');
+  CS.para.setAlign([el.firstChild], "center");
+  assert.equal(el.innerHTML, '<p style="text-align: center">a</p>');
+});
+
+test("line spacing is a multiple or an exact height, not both", () => {
+  assert.deepEqual(CS.para.lineSpacing({ multiple: 1.5 }), { "line-height": "1.5", "mso-line-height-rule": null });
+  assert.deepEqual(CS.para.lineSpacing({ exactPt: 18 }), { "line-height": "18pt", "mso-line-height-rule": "exactly" });
+  for (const bad of [{}, { multiple: 1, exactPt: 12 }, { multiple: 0 }, { exactPt: -1 }, { multiple: NaN }]) {
+    assert.equal(CS.para.lineSpacing(bad), null);
+  }
+});
+
+test("indent writes both other margins too and keeps those there are", () => {
+  const el = body('<p>a</p><p style="margin: 6pt 1pt 3pt 2pt">b</p>');
+  CS.para.setIndent(el.children[0], { leftPt: 18 }, { top: 0, bottom: 12 });
+  CS.para.setIndent(el.children[1], { firstLinePt: -2 });
+  assert.deepEqual(styles(el), [
+    "margin-top: 0pt; margin-bottom: 12pt; margin-left: 18pt",
+    "margin-top: 6pt; margin-right: 1pt; margin-bottom: 3pt; margin-left: 2pt; text-indent: -2pt",
+  ]);
+});
+
+test("in the whole message code keeps its font and headings their size", () => {
+  const el = body('<h2 style="font-size: 20pt"><span style="font-size: 24pt; font-family: Arial">a</span></h2><pre style="font-family: Consolas">b</pre>'
+    + '<p><code style="font-family: Consolas; font-size: 9pt">c</code></p>');
+  CS.para.formatAll(el, { family: "Georgia", size: "13pt", spacing: null });
+  assert.equal(el.innerHTML, '<h2 style="font-size: 20pt; font-family: Georgia"><span style="font-size: 24pt">a</span></h2>'
+    + '<pre style="font-family: Consolas; font-size: 13pt">b</pre>'
+    + '<p style="font-family: Georgia; font-size: 13pt"><code style="font-family: Consolas">c</code></p>');
+});
+
+test("the horizontal line says the same in attributes and in its style", () => {
+  assert.equal(CS.para.rule(new JSDOM("").window.document).outerHTML,
+    '<hr size="1" color="#a0a0a0" noshade="" style="border: none; border-top: 1pt solid #a0a0a0">');
+});
+
+test("the whole message gets one font, size and spacing; loose lines become paragraphs", () => {
+  const el = body('<p>a <span style="font-size: 20pt; color: #ff0000">b</span> <font face="Arial" size="5">c</font></p>'
+    + "<table><tbody><tr><td>d</td></tr></tbody></table>e<br>");
+  CS.para.formatAll(el, { family: "Georgia", size: "13pt", spacing: CS.para.lineSpacing({ multiple: 1.5 }) });
+  const set = "font-family: Georgia; font-size: 13pt; line-height: 1.5";
+  assert.equal(el.innerHTML, `<p style="${set}">a <span style="color: #ff0000">b</span> c</p>`
+    + `<table><tbody><tr><td style="${set}">d</td></tr></tbody></table><p style="margin-top: 0pt; margin-bottom: 0pt; ${set}">e</p>`);
+});

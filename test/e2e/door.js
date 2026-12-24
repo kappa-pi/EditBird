@@ -103,10 +103,10 @@ async function suite() {
       CS.sel.set = (...a) => { if (!n++) throw new Error("test"); return set(...a); };
       try { return ${SHADE}; } finally { CS.sel.set = set; }`);
     t.ok("exception after the insert: taken back", r.ok === false && r.error === "exception" && html() === h0 && selStr(d) === s0 && !editor.canUndo, [r, html(), selStr(d)]);
-    r = await csEval(win, `const size = CS.char.setSize;
-      CS.char.setSize = () => { throw new Error("test"); };
+    r = await csEval(win, `const size = CS.char.setRun;
+      CS.char.setRun = () => { throw new Error("test"); };
       getSelection().selectAllChildren(document.querySelector("p"));
-      try { return CS.commands.run("font.size", { pt: 14 }); } finally { CS.char.setSize = size; }`);
+      try { return CS.commands.run("font.size", { pt: 14 }); } finally { CS.char.setRun = size; }`);
     t.ok("exception in the engine: answered", r.ok === false && r.error === "exception" && r.steps === 0 && html() === h0 && !editor.canUndo, [r, html()]);
   });
 
@@ -119,16 +119,19 @@ async function suite() {
   // the engine leaves nothing of its target
   const LIST = "<ul id=\"t\"><li>a</li></ul>", PARA = "<p id=\"t\">a</p>", QUOTE = "<blockquote type=\"cite\"><p>q</p></blockquote>";
   for (const [name, fixture, want, sel] of [
-    ["table, first", TABLE + "<p>after</p>", "<p>after</p>", ":0"],
-    ["table, second", "<p>before</p>" + TABLE + "<p>after</p>", "<p>before</p><p>after</p>", ":1"],
+    ["table, first", TABLE + "<p>after</p>", "<p>after</p>", "0.0:0"],
+    ["table, second", "<p>before</p>" + TABLE + "<p>after</p>", "<p>before</p><p>after</p>", "1.0:0"],
     ["table, alone", TABLE, "<br>", ":0"],
     ["table, alone in a cell", "<table><tbody><tr><td>" + TABLE + "</td></tr></tbody></table>", "<table><tbody><tr><td><br></td></tr></tbody></table>", "0.0.0.0:0"],
-    ["block, first", PARA + "<p>after</p>", "<p>after</p>", ":0"],
-    ["block, second", "<p>before</p>" + PARA + "<p>after</p>", "<p>before</p><p>after</p>", ":1"],
-    ["block, last", "<p>before</p>" + PARA, "<p>before</p>", ":1"],
+    ["block, first", PARA + "<p>after</p>", "<p>after</p>", "0.0:0"],
+    ["block, second", "<p>before</p>" + PARA + "<p>after</p>", "<p>before</p><p>after</p>", "1.0:0"],
+    ["block, last", "<p>before</p>" + PARA, "<p>before</p>", "0.0:6"],
     ["block, alone", PARA, "<br>", ":0"],
-    ["block, behind a quote", QUOTE + PARA + "<p>after</p>", QUOTE + "<p>after</p>", ":1"],
-    ["list, first", LIST + "<p>after</p>", "<p>after</p>", ":0"],
+    ["block, behind a quote", QUOTE + PARA + "<p>after</p>", QUOTE + "<p>after</p>", "1.0:0"],
+    ["block, before a quote with own text behind it", PARA + QUOTE + "<p>after</p>", QUOTE + "<p>after</p>", "1.0:0"],
+    ["block, before a signature", "<p>before</p>" + PARA + "<div class=\"moz-signature\">Alex</div>", "<p>before</p><div class=\"moz-signature\">Alex</div>", "0.0:6"],
+    ["block, behind a quote and last", QUOTE + PARA, QUOTE, ":1"],
+    ["list, first", LIST + "<p>after</p>", "<p>after</p>", "0.0:0"],
   ]) {
     await step("empty result: " + name, async () => {
       await load(fixture, (x) => caretAt(x, "a", 1));

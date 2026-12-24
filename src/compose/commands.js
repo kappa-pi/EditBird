@@ -3,8 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // CS.commands: the one way every surface changes the message. Level A is a plain execCommand,
-// level C the door (level B, one block, is its content mode).
-// Needs engine/{island,char,para}.js, compose/selection.js and compose/replace.js.
+// level C the door (level B, one block, is its content mode). Character commands on a caret and on a
+// selection are level B; only the toggles at a caret are the editor's own.
+// Needs engine/{css-text,output-rules,island,char,para}.js, compose/selection.js and
+// compose/replace.js; when a command runs, compose/state.js too.
 (function (CS) {
   "use strict";
   const registry = new Map();
@@ -21,13 +23,31 @@
   // What a door report means for the command.
   const outcome = (rep) => (rep.ok ? done(rep.unchanged ? 0 : 1) : fail(rep.error));
 
+  // The ranges to run a command on, as [first, last] of the selection's. Paragraph commands take
+  // ranges that share a paragraph as one: an indent must not come twice.
+  function rangesFor(command, ranges) {
+    const out = [];
+    let last = null;
+    ranges.forEach((range, i) => {
+      const found = command.level === "C" && ranges.length > 1 ? CS.para.paragraphsIn(document.body, CS.sel.rangeOf(range)).map((p) => (Array.isArray(p) ? p[0] : p)) : [];
+      if (last && found[0] === last) out[out.length - 1][1] = i;
+      else out.push([i, i]);
+      last = found[found.length - 1] || null;
+    });
+    return command.once ? out.slice(-1) : out;
+  }
+
   // Runs a command on the selection: once on every part of it that is the writer's own, each its own
-  // undo step. notice "fence": the selection also covers a quote, a forwarded message or a signature,
-  // which stays as it is. A failure after the first part gives the steps made before it.
+  // undo step; of several ranges (Ctrl and drag) the last first.
+  // once: an insertion, made at the last part or cell only. whole: the command takes the
+  // whole message, not the selection. notice "fence": the selection also covers a quote, a forwarded message or a signature,
+  // which stays as it is; "block-format": the format at the caret is that of the whole block, and nothing was
+  // written. A failure after the first part gives the steps made before it.
   //   command.run(args, {range, cells, parts}) -> {ok, steps, error}
   //     range   the part, a live Range; null for a cell selection
   //     cells   the selected table cells, or null
-  //     parts   all parts, for a command that must do the same to each
+  //     begun   what command.begin(ranges) gave: called once, with all parts or cells as ranges, before
+  //             anything is changed, for a command that must do the same to each
   function run(id, args = {}) {
     const command = registry.get(id);
     if (!command) return fail("unknown-command");
@@ -35,22 +55,32 @@
     if (plainText) return fail("plain-text");
     let steps = 0;
     try {
+      if (command.whole) return command.run(args);
       const { ranges } = CS.sel.current();
       if (!ranges.length) return fail("no-selection");
       if (ranges.length > 1 && ranges.some(([c, o]) => CS.island.fenceOf(CS.island.nodeAt(c, o, false)))) return fail("fence");
       const cells = selectedCells(ranges);
-      if (cells) return command.run(args, { range: null, cells, parts: [] });
-      const own = CS.island.own(document, CS.sel.rangeOf(ranges[0]));
-      const shared = { cells: null, parts: own.ranges };
-      let failed = own.ranges.length ? null : "fence", any = false;
-      for (const range of own.ranges) {
-        const result = command.run(args, { ...shared, range });
-        steps += result.steps;
-        if (result.ok) any = true;
-        else if (result.error === "no-block" || result.error === "fence") failed = failed || result.error;
-        else return fail(result.error, steps);
+      if (cells) return command.run(args, { range: null, cells: command.once ? cells.slice(-1) : cells, begun: command.begin?.(cells.map(rangeIn)) });
+      const list = rangesFor(command, ranges);
+      const ownOf = (now, [i, j]) => CS.island.own(document, CS.sel.rangeOf([now[i][0], now[i][1], now[j][2], now[j][3]]));
+      const all = list.flatMap((pair) => ownOf(ranges, pair).ranges);
+      const shared = { cells: null, begun: all.length ? command.begin?.(all) : null };
+      let failed = all.length ? null : "fence", any = false, notice = null;
+      for (const pair of list.reverse()) {
+        const now = CS.sel.current().ranges; // a change makes new nodes
+        if (now.length !== ranges.length) return fail("not-applied", steps);
+        const own = ownOf(now, pair);
+        if (own.crossed) notice = "fence";
+        for (const range of command.once ? own.ranges.slice(-1) : own.ranges) {
+          const result = command.run(args, { ...shared, range });
+          steps += result.steps;
+          notice ??= result.notice;
+          if (result.ok) any = true;
+          else if (result.error === "no-block" || result.error === "fence") failed = failed || result.error;
+          else return fail(result.error, steps);
+        }
       }
-      return any ? { ...done(steps), notice: own.crossed ? "fence" : null } : fail(failed);
+      return any ? { ...done(steps), notice } : fail(failed);
     } catch (e) {
       console.error(e);
       return fail("exception", steps);
@@ -83,11 +113,30 @@
     return where.ok ? { first: where.target[0], last: where.target[1], content: false } : null;
   }
 
+  // The editor's own toggles; at a caret it writes nothing, but remembers them for the text typed next.
+  const EDITOR = { bold: "bold", italic: "italic", underline: "underline", strike: "strikeThrough", sub: "subscript", sup: "superscript" };
+  function editorToggle(name) {
+    const css = document.queryCommandState("styleWithCSS");
+    document.execCommand("styleWithCSS", false, false);
+    const { ok, steps, error } = CS.door.native(EDITOR[name]);
+    document.execCommand("styleWithCSS", false, css);
+    return ok ? done(steps) : fail(error);
+  }
+
   // Puts an empty span at the caret, the caret in it, for the text typed next. write(span, view) gives
-  // it its style; false when it cannot.
-  function atCaret({ startContainer, startOffset }, target, write) {
-    const parent = target.first.parentNode;
-    let placed = false;
+  // it its style: "none" when there is nothing to write, "block" when that is for the whole block. A
+  // span that ends up without a style does not stay; the caret stands in its place.
+  // What the editor remembers is lost when the caret is put anew, so the span gets it, as far as it
+  // differs from the text there. keep: false when it has to go; flip: a format to switch over in it.
+  function atCaret(range, target, write, { keep = true, flip } = {}) {
+    const { startContainer, startOffset } = range, parent = target.first.parentNode;
+    const { shown, typed } = CS.state.atCaret(range), want = { ...(keep ? typed : shown) };
+    if (flip) {
+      want[flip] = !want[flip];
+      if (want[flip] && flip === "sub") want.sup = false;
+      if (want[flip] && flip === "sup") want.sub = false;
+    }
+    let result = null;
     const rep = CS.door.replace([target.first, target.last], (view, map) => {
       let at = map(startContainer), offset = startOffset;
       if (!at && startContainer === parent) {
@@ -95,97 +144,416 @@
         offset -= Array.prototype.indexOf.call(parent.childNodes, target.first);
       }
       const span = at && CS.char.emptySpan(view, at, offset);
-      placed = !!span && write(span, view);
-      return placed && span;
+      result = span ? write(span, view) : null;
+      if (result !== "done") return false;
+      for (const name of Object.keys(want)) if (want[name] !== shown[name]) CS.char.typeFormat(span, view, name, want[name]);
+      return CS.char.isBare(span) ? CS.char.leaveSpan(span) : span;
     }, { content: target.content });
-    return rep.ok && !placed ? fail("not-applied") : outcome(rep);
+    if (!rep.ok || result === "done") return outcome(rep);
+    if (result !== "none" && result !== "block") return fail("not-applied");
+    if (!keep) for (const name of Object.keys(typed)) if (typed[name] !== shown[name]) editorToggle(name);
+    return result === "block" ? { ...done(0), notice: "block-format" } : done(0);
   }
 
-  register("font.strike", {
-    level: "A",
-    run(args, { range, cells, parts }) {
-      if (range && range.collapsed) {
-        const target = targetOf(range);
-        if (!target) return fail("fence");
-        return atCaret(range, target, (span, view) => CS.char.toggleLine(span, view, "line-through"));
-      }
-      const was = document.queryCommandState("styleWithCSS");
-      document.execCommand("styleWithCSS", false, true);
-      try {
-        if (cells || parts.length < 2) return strike(cells ? null : range);
-        // several parts: all get the line, unless all have it
-        const has = parts.map((part) => onRange(part, () => document.queryCommandState("strikeThrough")));
-        return has.every(Boolean) || !has[parts.indexOf(range)] ? strike(range) : done(0);
-      } finally {
-        document.execCommand("styleWithCSS", false, was);
-      }
-    },
-  });
-  function strike(range) {
-    const before = CS.door.revision;
-    const ok = range ? onRange(range, () => document.execCommand("strikeThrough")) : document.execCommand("strikeThrough");
-    return ok ? done(CS.door.revision !== before ? 1 : 0) : fail("command-failed");
+  // Formats the text of a part of the selection, or of the selected cells, with one door call.
+  //   plan(base, start, from, to, nodes) -> edit(copy): changes the units from `from` to `to` of a copy.
+  //     base, start: where the units are counted from in the message; nodes: what is copied
+  //   concerns(block): the block's own style is concerned, so the block itself is replaced
+  //   own(cell): what a cell that is selected whole needs for itself
+  function onText(range, cells, plan, { concerns, own } = {}) {
+    if (cells) {
+      const where = CS.island.of(document, cells[0]);
+      if (!where.ok) return fail("fence");
+      const edits = cells.map((cell) => plan(cell, 0, 0, CS.char.units(cell), [cell]));
+      return outcome(CS.door.replace(where.target, (view, map) => {
+        cells.forEach((cell, i) => {
+          const copy = map(cell);
+          if (!copy) return;
+          edits[i](copy);
+          if (own) own(copy);
+        });
+      }));
+    }
+    const target = targetOf(range);
+    if (!target) return fail("fence");
+    let { first, last, content } = target;
+    if (content && concerns && concerns(first)) content = false;
+    const root = first.parentNode, start = CS.char.offsetOf(root, root, Array.prototype.indexOf.call(root.childNodes, first));
+    const from = Math.max(0, CS.char.offsetOf(root, range.startContainer, range.startOffset) - start);
+    const to = CS.char.offsetOf(root, range.endContainer, range.endOffset) - start;
+    if (to <= from || !range.toString()) return done(0); // nothing but pictures or line breaks
+    const edit = plan(root, start, from, to, CS.island.run(first, last));
+    return outcome(CS.door.replace([first, last], (view) => { edit(view); }, { content, units: true }));
   }
 
-  // Runs an execCommand on one part of the selection and leaves the user's selection as it was.
-  function onRange(part, act) {
-    const user = CS.sel.read(), live = getSelection().getRangeAt(0).cloneRange();
-    const starts = part.compareBoundaryPoints(0, live) === 0, ends = part.compareBoundaryPoints(2, live) === 0; // START_TO_START, END_TO_END
-    if (starts && ends) return act();
-    CS.sel.set([[part.startContainer, part.startOffset, part.endContainer, part.endOffset]], false);
-    const result = act();
-    const now = getSelection().getRangeAt(0);
-    const a = starts ? now : live, b = ends ? now : live;
-    CS.sel.set([[a.startContainer, a.startOffset, b.endContainer, b.endOffset]], user.back);
-    return result;
+  // ---- the toggles ----
+  // On a selection the editor's own commands leave the message half changed, and undo with it, when
+  // the text holds an element that has the format already. So the door does it: the format goes when
+  // all the selected text has it, else all of it gets the format.
+  // At a caret it is the editor's own command, with tags. For strike it would write <strike>: a span of
+  // ours instead.
+  function toggleAtCaret(name, range) {
+    const target = targetOf(range);
+    if (name === "strike") return target ? atCaret(range, target, CS.char.toggleStrike) : fail("fence");
+    // in an empty element of ours the editor would type beside it
+    const host = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentNode;
+    const ours = /^(SPAN|B|I|U|SUB|SUP)$/.test(host.nodeName) && !host.textContent && !host.firstElementChild;
+    return target && ours ? atCaret(range, target, () => "done", { flip: name }) : editorToggle(name);
+  }
+
+  for (const name of ["bold", "italic", "underline", "strike", "sub", "sup"]) {
+    register(`font.${name}`, {
+      level: "B",
+      begin: (ranges) => (ranges[0].collapsed ? null : CS.state.has(ranges, name)),
+      run(args, { range, cells, begun }) {
+        if (range && range.collapsed) return toggleAtCaret(name, range);
+        if (begun === null) return done(0); // pictures, or a link, which is underlined by itself
+        const on = !begun;
+        return onText(range, cells, (base, start, from, to) => {
+          const has = CS.state.shows(base, name);
+          return (copy) => CS.char.setFormat(copy, from, to, name, on, has);
+        }, {
+          concerns: on ? null : (block) => CS.char.drawsOwn(block, name),
+          own: on ? null : (cell) => CS.char.dropOwnLine(cell, name),
+        });
+      },
+    });
+  }
+
+  // ---- size, font, colour ----
+  // A character property on the selection, or for the text typed at a caret.
+  function setProp(range, cells, prop, value) {
+    if (range && range.collapsed) {
+      const target = targetOf(range);
+      return target ? atCaret(range, target, (span) => CS.char.propSpan(span, prop, value)) : fail("fence");
+    }
+    return onText(range, cells, (base, start, from, to) => (copy) => CS.char.setRun(copy, from, to, prop, value));
+  }
+  // The same property taken away: "auto" and "none".
+  function dropProp(range, cells, prop) {
+    if (range && range.collapsed) {
+      const target = targetOf(range);
+      return target ? atCaret(range, target, (span, view) => CS.char.dropAtCaret(span, view, prop)) : fail("fence");
+    }
+    // a block's background is its shading, not a highlight
+    const block = prop !== "background-color";
+    return onText(range, cells, (base, start, from, to) => (copy) => CS.char.dropRun(copy, from, to, prop), {
+      concerns: block ? (el) => !!el.style.getPropertyValue(prop) : null,
+      own: block ? (cell) => CS.char.dropOwn(cell, prop) : null,
+    });
   }
 
   register("font.size", {
     level: "B",
     run({ pt }, { range, cells }) {
       if (!Number.isFinite(pt) || pt < 1 || pt > 400) return fail("bad-argument");
-      if (cells) {
-        const where = CS.island.of(document, cells[0]);
-        if (!where.ok) return fail("fence");
-        return outcome(CS.door.replace(where.target, (view, map) => {
-          for (const cell of cells.map(map).filter(Boolean)) CS.char.setSize(cell, 0, CS.char.units(cell), pt);
-        }));
-      }
-      const target = targetOf(range);
-      if (!target) return fail("fence");
-      const { first, last, content } = target;
-      if (range.collapsed) return atCaret(range, target, (span) => CS.char.sizeSpan(span, pt));
-      const root = first.parentNode, start = CS.char.offsetOf(root, root, Array.prototype.indexOf.call(root.childNodes, first));
-      const from = Math.max(0, CS.char.offsetOf(root, range.startContainer, range.startOffset) - start);
-      const to = CS.char.offsetOf(root, range.endContainer, range.endOffset) - start;
-      if (to <= from || !range.toString()) return done(0); // nothing but pictures or line breaks
-      return outcome(CS.door.replace([first, last], (view) => { CS.char.setSize(view, from, to, pt); }, { content, units: true }));
+      return setProp(range, cells, "font-size", CS.cssText.fmtPt(pt));
     },
   });
+
+  // Something is left of the name once the characters are gone that a style cannot hold.
+  const isFontName = (name) => typeof name === "string" && /[^\s"'\\;:{}<>(),]/.test(name);
+  register("font.name", {
+    level: "B",
+    run({ name }, { range, cells }) {
+      if (!isFontName(name)) return fail("bad-argument");
+      return setProp(range, cells, "font-family", CS.out.fontStack(name));
+    },
+  });
+
+  const HEX = /^#[0-9a-f]{6}$/i;
+  for (const [id, prop, none] of [["font.color", "color", "auto"], ["font.highlight", "background-color", "none"]]) {
+    register(id, {
+      level: "B",
+      run({ color }, { range, cells }) {
+        if (color === none) return dropProp(range, cells, prop);
+        if (typeof color !== "string" || !HEX.test(color)) return fail("bad-argument");
+        return setProp(range, cells, prop, color.toLowerCase());
+      },
+    });
+  }
+
+  // Each run of one size moves one step. The places are counted along the way: one walk.
+  const stepPlan = (up) => (base, start, from, to, nodes) => {
+    const runs = [], sizeOf = CS.state.sizes();
+    let at = 0;
+    const walk = (node) => {
+      if (node.nodeType === 1 && node.firstChild) {
+        for (const child of node.childNodes) walk(child);
+        return;
+      }
+      const a = Math.max(from, at), b = Math.min(to, at + CS.char.units(node));
+      at += CS.char.units(node);
+      if (node.nodeType !== 3 || a >= b) return;
+      const now = sizeOf(node), pt = CS.char.stepSize(now, up), last = runs[runs.length - 1];
+      if (pt === now) return;
+      if (last && last.to === a && last.pt === pt) last.to = b;
+      else runs.push({ from: a, to: b, pt });
+    };
+    nodes.forEach(walk);
+    return (copy) => { for (const r of runs) CS.char.setSize(copy, r.from, r.to, r.pt); };
+  };
+  for (const [id, up] of [["font.grow", true], ["font.shrink", false]]) {
+    register(id, {
+      level: "B",
+      run(args, { range, cells }) {
+        if (range && range.collapsed) {
+          const target = targetOf(range);
+          if (!target) return fail("fence");
+          const now = CS.state.sizes()(CS.state.typedIn(range));
+          const pt = CS.char.stepSize(now, up);
+          return pt === now ? done(0) : atCaret(range, target, (span) => CS.char.sizeSpan(span, pt));
+        }
+        return onText(range, cells, stepPlan(up));
+      },
+    });
+  }
+
+  register("font.clear", {
+    level: "B",
+    run(args, { range, cells }) {
+      if (range && range.collapsed) {
+        const target = targetOf(range);
+        return target ? atCaret(range, target, CS.char.clearAtCaret, { keep: false }) : fail("fence");
+      }
+      return onText(range, cells, (base, start, from, to) => (copy) => CS.char.clear(copy, from, to),
+        { concerns: CS.char.hasCharFormat, own: CS.char.clearOwn });
+    },
+  });
+
+  // The word at a caret as a range, or null.
+  function wordRange(range) {
+    const target = targetOf(range);
+    if (!target) return null;
+    const root = target.content ? target.first : target.first.parentNode;
+    const word = CS.char.wordAt(root, CS.char.offsetOf(root, range.startContainer, range.startOffset));
+    return word && CS.sel.rangeOf([...CS.char.pointAt(root, word[0], false), ...CS.char.pointAt(root, word[1], true)]);
+  }
+  // Letter case changes the text alone: at a caret that of the word there.
+  register("font.case", {
+    level: "B",
+    run({ mode }, { range, cells }) {
+      if (!["upper", "lower", "sentence", "title", "toggle"].includes(mode)) return fail("bad-argument");
+      const text = range && range.collapsed ? wordRange(range) : range;
+      if (!text && !cells) return done(0);
+      return onText(text, cells, (base, start, from, to) => (copy) => CS.char.changeCase(copy, from, to, mode));
+    },
+  });
+
+  // ---- paragraphs ----
+  const rangeIn = (cell) => {
+    const inside = document.createRange();
+    inside.selectNodeContents(cell);
+    return inside;
+  };
+  // The margins a block is shown with, in pt.
+  function shownMargins(el) {
+    const style = getComputedStyle(el), pt = (v) => Math.max(0, Number((parseFloat(v) * 0.75).toFixed(2)) || 0);
+    return { top: pt(style.marginTop), bottom: pt(style.marginBottom), left: pt(style.marginLeft) };
+  }
+
+  // Changes the paragraphs of the selection, or of the selected cells, with one door call.
+  // edit(blocks, shown): blocks are the copies, lines of loose text already made paragraphs;
+  // shown[i] = {wrapped, top, bottom, left} says how block i looked. A line that became a paragraph
+  // has no margins, so that it looks as before. check(shown) gives an error or nothing.
+  function onBlocks(range, cells, edit, check) {
+    const ranges = cells ? cells.map(rangeIn) : [range];
+    // blocks, and lines of loose text (arrays of nodes) that become paragraphs
+    const found = ranges.flatMap((r) => CS.para.paragraphsIn(document.body, r)).filter((p) => Array.isArray(p) || !p.querySelector(CS.island.FENCE));
+    if (!found.length) return fail("no-block");
+    const shown = found.map((p) => (Array.isArray(p) ? { wrapped: true, top: 0, bottom: 0, left: 0 } : { wrapped: false, ...shownMargins(p) }));
+    const wrong = check && check(shown, found);
+    if (wrong) return fail(wrong);
+    const nodes = found.flat(), run = document.createRange();
+    run.setStartBefore(nodes[0]);
+    run.setEndAfter(nodes[nodes.length - 1]);
+    const where = CS.island.of(document, run);
+    if (!where.ok) return fail("fence");
+    return outcome(CS.door.replace(where.target, (view, map) => {
+      const copies = found.map((p) => (Array.isArray(p) ? p.map(map) : map(p)));
+      const lines = [];
+      const blocks = copies.map((p) => (Array.isArray(p) ? lines[lines.push(CS.para.wrapLine(p)) - 1] : p));
+      if (edit(blocks, shown) === false) return false;
+      for (const p of lines) {
+        const missing = {};
+        for (const side of ["top", "bottom"]) if (CS.para.marginOf(p, side) === null) missing[side] = "0pt";
+        CS.para.setMargins(p, missing);
+      }
+      return undefined;
+    }));
+  }
 
   register("para.space", {
     level: "C",
     run({ beforePt, afterPt }, { range, cells }) {
       const valid = (v) => Number.isFinite(v) && v >= 0 && v <= 400;
       if (!valid(beforePt) || !valid(afterPt)) return fail("bad-argument");
-      const ranges = cells ? cells.map((cell) => {
-        const inside = document.createRange();
-        inside.selectNodeContents(cell);
-        return inside;
-      }) : [range];
-      // blocks, and lines of loose text (arrays of nodes) that become paragraphs
-      const found = ranges.flatMap((r) => CS.para.paragraphsIn(document.body, r)).filter((p) => Array.isArray(p) || !p.querySelector(CS.island.FENCE));
-      if (!found.length) return fail("no-block");
-      const nodes = found.flat(), run = document.createRange();
-      run.setStartBefore(nodes[0]);
-      run.setEndAfter(nodes[nodes.length - 1]);
-      const where = CS.island.of(document, run);
+      return onBlocks(range, cells, (blocks) => { CS.para.setSpace(blocks, beforePt, afterPt); });
+    },
+  });
+
+  register("para.align", {
+    level: "C",
+    run({ value }, { range, cells }) {
+      if (!["left", "center", "right", "justify"].includes(value)) return fail("bad-argument");
+      return onBlocks(range, cells, (blocks) => CS.para.setAlign(blocks, value));
+    },
+  });
+
+  register("para.lineSpacing", {
+    level: "C",
+    run(args, { range, cells }) {
+      const spacing = CS.para.lineSpacing(args);
+      if (!spacing) return fail("bad-argument");
+      return onBlocks(range, cells, (blocks) => CS.para.setLineSpacing(blocks, spacing));
+    },
+  });
+
+  // The pt of a block's declared left margin or first line, else the fallback.
+  const declaredPt = (value, fallback) => (value === null ? fallback : CS.cssText.toPt(value) ?? fallback);
+  const leftOf = (el, shown) => declaredPt(CS.para.marginOf(el, "left"), shown.left);
+  const firstOf = (el) => declaredPt(CS.cssText.getProp(el.getAttribute("style") || "", "text-indent"), 0);
+
+  // A negative first line (hanging) needs a left margin at least as large.
+  register("para.indent", {
+    level: "C",
+    run({ leftPt, rightPt, firstLinePt }, { range, cells }) {
+      const given = [leftPt, rightPt, firstLinePt].filter((v) => v !== undefined);
+      const bad = !given.length || !given.every((v) => Number.isFinite(v) && Math.abs(v) <= 1000)
+        || leftPt < 0 || rightPt < 0 || (firstLinePt < 0 && leftPt !== undefined && leftPt < -firstLinePt);
+      if (bad) return fail("bad-argument");
+      const values = { leftPt, rightPt, firstLinePt };
+      return onBlocks(range, cells, (blocks, shown) => {
+        blocks.forEach((el, i) => CS.para.setIndent(el, values, shown[i]));
+      }, (shown, found) => {
+        const hangs = found.some((p, i) => {
+          const left = leftPt ?? (shown[i].wrapped ? 0 : leftOf(p, shown[i]));
+          const first = firstLinePt ?? (shown[i].wrapped ? 0 : firstOf(p));
+          return left + first < 0;
+        });
+        return hangs ? "bad-argument" : null;
+      });
+    },
+  });
+
+  const INDENT_STEP = 18;
+  for (const [id, step] of [["para.indentMore", INDENT_STEP], ["para.indentLess", -INDENT_STEP]]) {
+    register(id, {
+      level: "C",
+      run: (args, { range, cells }) => onBlocks(range, cells, (blocks, shown) => {
+        let changed = false;
+        blocks.forEach((el, i) => {
+          const left = leftOf(el, shown[i]), least = Math.max(0, -firstOf(el));
+          const next = step > 0 ? left + step : Math.min(left, Math.max(least, left + step));
+          if (next === left) return;
+          CS.para.setIndent(el, { leftPt: next }, shown[i]);
+          changed = true;
+        });
+        return changed;
+      }),
+    });
+  }
+
+  // ---- horizontal line ----
+  const onlySpace = (node) => {
+    for (let n = node; n; n = n.nextSibling) if (!CS.island.isWs(n)) return false;
+    return true;
+  };
+
+  // The line goes behind the paragraph that holds the end of the selection, in front of it when the
+  // caret stands at its start; behind the whole list from inside one. At the very end an empty
+  // paragraph follows, with the caret in it.
+  register("insert.hr", {
+    level: "B",
+    once: true,
+    run(args, { range, cells }) {
+      const chosen = cells ? rangeIn(cells[0]) : range, caret = chosen.cloneRange();
+      caret.collapse(false);
+      // a selection can end between blocks: the last paragraph of the writer's own that it holds
+      const found = CS.para.paragraphsIn(document.body, chosen)
+        .filter((x) => !CS.island.fenceOf(Array.isArray(x) ? x[0] : x) && (Array.isArray(x) || !x.querySelector(CS.island.FENCE)));
+      let p = found[found.length - 1];
+      if (!p) return fail("no-block");
+      if (!Array.isArray(p)) {
+        for (let n = p; n && n !== document.body; n = n.parentNode) if (CS.island.isList(n)) p = n;
+      }
+      const nodes = Array.isArray(p) ? [...p] : [p];
+      const inside = caret.cloneRange();
+      inside.setStartBefore(nodes[0]);
+      const before = !cells && range.collapsed && !inside.toString() && nodes.some((n) => /[^ \t\r\n]/.test(n.textContent));
+      if (CS.island.isBr(nodes[nodes.length - 1].nextSibling)) nodes.push(nodes[nodes.length - 1].nextSibling);
+      const first = nodes[0], last = nodes[nodes.length - 1];
+      const atEnd = !before && onlySpace(last.nextSibling);
+      // the caret goes into the paragraph behind the line: the new one, or the one that is there
+      let next = before || atEnd ? null : last.nextSibling;
+      while (next && CS.island.isWs(next)) next = next.nextSibling;
+      if (next && !(/^(P|DIV|H[1-6])$/.test(next.nodeName) && !CS.island.isFence(next) && !next.querySelector(CS.island.FENCE))) next = null;
+      const where = next ? CS.island.of(document, rangeBetween(first, next)) : CS.island.of(document, rangeBetween(first, last));
       if (!where.ok) return fail("fence");
       return outcome(CS.door.replace(where.target, (view, map) => {
-        const copies = found.map((p) => (Array.isArray(p) ? p.map(map) : map(p)));
-        const blocks = copies.map((p) => (Array.isArray(p) ? CS.para.wrapLine(p) : p));
-        CS.para.setSpace(blocks, beforePt, afterPt);
+        const hr = CS.para.rule(document), end = map(last);
+        if (before) map(first).before(hr);
+        else end.after(hr);
+        if (atEnd) {
+          const empty = document.createElement("p");
+          empty.append(document.createElement("br"));
+          hr.after(empty);
+          return empty;
+        }
+        return next ? map(next) : undefined;
       }));
+    },
+  });
+  function rangeBetween(first, last) {
+    const r = document.createRange();
+    r.setStartBefore(first);
+    r.setEndAfter(last);
+    return r;
+  }
+
+  // ---- the whole message ----
+  // The runs of sibling nodes that are the writer's own: between quotes and signatures.
+  function ownRuns(parent) {
+    const runs = [];
+    let run = [];
+    const flush = () => {
+      if (run.some((n) => n.nodeType === 1 || (n.nodeType === 3 && !CS.island.isWs(n)))) runs.push(run);
+      run = [];
+    };
+    for (const child of parent.childNodes) {
+      if (CS.island.isFence(child)) flush();
+      else if (child.nodeType === 1 && child.querySelector(CS.island.FENCE)) {
+        flush();
+        runs.push(...ownRuns(child));
+      } else run.push(child);
+    }
+    flush();
+    return runs;
+  }
+
+  register("message.format", {
+    level: "C",
+    whole: true,
+    run({ fontName, sizePt, lineSpacing } = {}) {
+      const given = (v) => v !== undefined && v !== null;
+      const format = {
+        family: given(fontName) && isFontName(fontName) ? CS.out.fontStack(fontName) : null,
+        size: given(sizePt) && Number.isFinite(sizePt) && sizePt >= 1 && sizePt <= 400 ? CS.cssText.fmtPt(sizePt) : null,
+        spacing: given(lineSpacing) ? CS.para.lineSpacing(typeof lineSpacing === "number" ? { multiple: lineSpacing } : lineSpacing) : null,
+      };
+      const wrong = [[fontName, format.family], [sizePt, format.size], [lineSpacing, format.spacing]].some(([a, v]) => given(a) && !v);
+      if (wrong || !(format.family || format.size || format.spacing)) return fail("bad-argument");
+      const fenced = !!document.body.querySelector(CS.island.FENCE);
+      let steps = 0;
+      // the last run first; the runs are looked up again, as an insert makes new nodes
+      for (let i = ownRuns(document.body).length - 1; i >= 0; i--) {
+        const run = ownRuns(document.body)[i];
+        if (!run) continue;
+        const rep = CS.door.replace([run[0], run[run.length - 1]], (view) => { CS.para.formatAll(view, format); });
+        if (!rep.ok && rep.error !== "fence") return fail(rep.error, steps);
+        steps += outcome(rep).steps;
+      }
+      return { ...done(steps), notice: fenced ? "fence" : null };
     },
   });
 

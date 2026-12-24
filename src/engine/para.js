@@ -91,24 +91,126 @@
     return p;
   }
 
+  function setStyle(el, changes) {
+    const style = CS.cssText.setProps(el.getAttribute("style") || "", changes);
+    if (style) el.setAttribute("style", style);
+    else el.removeAttribute("style");
+  }
+
+  const SIDES = ["top", "right", "bottom", "left"];
+  // The margin an element declares on one side, as written, or null.
+  function marginOf(el, side) {
+    const style = el.getAttribute("style") || "";
+    const own = CS.cssText.getProp(style, `margin-${side}`);
+    if (own !== null) return own;
+    const short = CS.cssText.getProp(style, "margin");
+    if (short === null) return null;
+    const [t, r = t, b = t, l = r] = CS.cssText.splitValue(short);
+    return { top: t, right: r, bottom: b, left: l }[side];
+  }
+
+  // Writes margins, {top, right, bottom, left} as CSS values; a side that is not given stays.
+  function setMargins(el, values) {
+    const changes = {};
+    // a shorthand would override what is written beside it: split it into its four sides
+    if (CS.cssText.getProp(el.getAttribute("style") || "", "margin") !== null) {
+      for (const side of SIDES) changes[`margin-${side}`] = marginOf(el, side);
+      changes.margin = null;
+    }
+    for (const side of SIDES) if (values[side] !== undefined) changes[`margin-${side}`] = values[side];
+    setStyle(el, changes);
+  }
+
   // Writes both margins of every block, in pt.
   function setSpace(blocks, beforePt, afterPt) {
     const before = CS.cssText.fmtPt(beforePt), after = CS.cssText.fmtPt(afterPt);
     if (!before || !after || beforePt < 0 || afterPt < 0) return false;
-    for (const el of blocks) {
-      const style = el.getAttribute("style") || "";
-      const changes = { "margin-top": before, "margin-bottom": after };
-      // a shorthand would override what is written beside it: split it into its four sides
-      const short = CS.cssText.getProp(style, "margin");
-      if (short !== null) {
-        const [t, r = t, , l = r] = CS.cssText.splitValue(short);
-        Object.assign(changes, { margin: null, "margin-right": CS.cssText.getProp(style, "margin-right") || r,
-          "margin-left": CS.cssText.getProp(style, "margin-left") || l });
-      }
-      el.setAttribute("style", CS.cssText.setProps(style, changes));
-    }
+    for (const el of blocks) setMargins(el, { top: before, bottom: after });
     return true;
   }
 
-  CS.para = { isBlock, blockOf, paragraphsIn, wrapLine, setSpace };
+  // value: left, center, right or justify.
+  function setAlign(blocks, value) {
+    for (const el of blocks) {
+      el.removeAttribute("align");
+      setStyle(el, { "text-align": value });
+    }
+  }
+
+  // The declarations of a line spacing: {multiple} or {exactPt}; null when it is neither or both.
+  function lineSpacing({ multiple, exactPt } = {}) {
+    const given = (v) => v !== undefined && v !== null;
+    if (given(multiple) === given(exactPt)) return null;
+    if (given(multiple)) {
+      if (!Number.isFinite(multiple) || multiple < 0.5 || multiple > 10) return null;
+      return { "line-height": String(Number(multiple.toFixed(2))), "mso-line-height-rule": null };
+    }
+    if (!Number.isFinite(exactPt) || exactPt < 1 || exactPt > 400) return null;
+    return { "line-height": CS.cssText.fmtPt(exactPt), "mso-line-height-rule": "exactly" };
+  }
+  function setLineSpacing(blocks, declarations) {
+    for (const el of blocks) setStyle(el, declarations);
+  }
+
+  // Left and right margin and first line of one block, in pt; what is not given stays. A block gets
+  // both of its other margins too (top, bottom: used where it declares none), as some programs drop
+  // the rest without them.
+  function setIndent(el, { leftPt, rightPt, firstLinePt }, { top = 0, bottom = 0 } = {}) {
+    const fmt = CS.cssText.fmtPt, values = {};
+    if (marginOf(el, "top") === null) values.top = fmt(top);
+    if (marginOf(el, "bottom") === null) values.bottom = fmt(bottom);
+    if (leftPt !== undefined) values.left = fmt(leftPt);
+    if (rightPt !== undefined) values.right = fmt(rightPt);
+    setMargins(el, values);
+    if (firstLinePt !== undefined) setStyle(el, { "text-indent": fmt(firstLinePt) });
+  }
+
+  // A horizontal line that other mail programs show too: the attributes for those that take no style.
+  const RULE = { size: "1", color: "#a0a0a0", noshade: "", style: "border: none; border-top: 1pt solid #a0a0a0" };
+  function rule(document) {
+    const hr = document.createElement("hr");
+    for (const [name, value] of Object.entries(RULE)) hr.setAttribute(name, value);
+    return hr;
+  }
+
+  // Gives every paragraph and cell inside `root` the same font, size and line spacing, and takes
+  // those from everything else. Lines of loose text become paragraphs, except in a cell, which takes
+  // the format itself. Code keeps its font and headings keep their size. family, size: CSS values;
+  // spacing: from lineSpacing(). Each may be null.
+  function formatAll(root, { family, size, spacing }) {
+    const newFamily = (el) => family && !el.closest("pre,code,tt,kbd,samp"), newSize = (el) => size && !el.closest("h1,h2,h3,h4,h5,h6");
+    const drop = (el) => ({
+      ...(newFamily(el) ? { "font-family": null } : null),
+      ...(newSize(el) ? { "font-size": null } : null),
+      ...(spacing ? { "line-height": null, "mso-line-height-rule": null } : null),
+    });
+    const set = (el) => ({
+      ...(newFamily(el) ? { "font-family": family } : null),
+      ...(newSize(el) ? { "font-size": size } : null),
+      ...spacing,
+    });
+    for (const el of [...root.querySelectorAll("*")]) {
+      if (el.hasAttribute("style") && Object.keys(drop(el)).some((name) => CS.cssText.getProp(el.getAttribute("style"), name) !== null)) setStyle(el, drop(el));
+      if (el.nodeName === "FONT") {
+        if (newFamily(el)) el.removeAttribute("face");
+        if (newSize(el)) el.removeAttribute("size");
+      }
+      // the editor marks what it inserted with _moz attributes: they are not formatting
+      if ((el.nodeName === "SPAN" || el.nodeName === "FONT") && [...el.attributes].every((a) => a.name.startsWith("_moz"))) el.replaceWith(...el.childNodes);
+    }
+    root.normalize();
+    const all = root.ownerDocument.createRange();
+    all.selectNodeContents(root);
+    for (const found of paragraphsIn(root, all)) {
+      if (Array.isArray(found) && !/^(TD|TH)$/.test(found[0].parentNode.nodeName)) setMargins(wrapLine(found), { top: "0pt", bottom: "0pt" });
+    }
+    for (const el of root.querySelectorAll(`${SELECTOR},td,th`)) {
+      if (isBlock(el) || el.matches("td,th")) setStyle(el, set(el));
+    }
+  }
+
+  CS.para = {
+    isBlock, blockOf, paragraphsIn, wrapLine, marginOf, setMargins, setSpace, setAlign, lineSpacing,
+    setLineSpacing, setIndent, rule, formatAll,
+  };
 })((globalThis.CS = globalThis.CS || {}));

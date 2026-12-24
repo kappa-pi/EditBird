@@ -10,7 +10,8 @@
 //     target  an element, or [first, last] = a run of sibling nodes
 //     engine  function(view, map): edits the copy in place. view is a detached <div> that holds the
 //             copy of the target; map(node) is the copy of an original node (null outside the island).
-//             It may return an element of the copy: the caret goes into it. false: nothing to do.
+//             It may return an element of the copy, or [node, offset]: the caret goes there, also when
+//             nothing else has changed. false: nothing to do.
 //     opts    content: true    the target is one block; try with its content alone first
 //             units: true      the engine splits and wraps text: keep the ends of the selection by
 //                              counting characters, not by node
@@ -203,6 +204,17 @@
     return { undone, messageRestored: back };
   }
 
+  // One command of the editor itself. When it fails after it has changed the message, the change is
+  // taken back. Returns {ok, steps, error}.
+  function native(command) {
+    const seen = revision, before = document.body.innerHTML, sel = CS.sel.read();
+    const ok = document.execCommand(command);
+    if (ok || revision === seen) return { ok, steps: revision === seen ? 0 : 1, error: ok ? null : "command-failed" };
+    const { messageRestored } = takeBack(() => document.body.innerHTML === before, 1);
+    CS.sel.set(sel.ranges, sel.back);
+    return { ok: false, steps: 0, error: messageRestored ? "command-failed" : "not-restored" };
+  }
+
   // The ways to insert, tried in this order; a failed one is undone before the next. "newline" puts a
   // white-space node behind the island, for the ends that the editor would change.
   function replace(target, engine, opts = {}) {
@@ -256,7 +268,7 @@
     const map = (node) => copies.get(node) || null;
     rep.filledCells = fillCells(holder);
     const sel = CS.sel.read();
-    const byUnits = opts.units && sel.ranges.length === 1;
+    const byUnits = opts.units;
     // An end inside the island: {u} characters from its start, or {m, off} a node of the copy, with the
     // nodes on both sides of the point. One outside: {n, off} or {fromEnd}.
     const mark = (c, off, atEnd) => {
@@ -282,9 +294,21 @@
     }
     const leftovers = [...view.querySelectorAll("span")].filter(CS.char.isLeftover);
     const same = view.innerHTML;
-    const caret = engine(view, map);
-    if (caret === false || view.innerHTML === same) return { ok: true, unchanged: true, error: null };
+    const placed = engine(view, map), point = Array.isArray(placed) ? placed : null, caret = point ? null : placed;
+    if (placed === false || view.innerHTML === same) {
+      const path = point && pathOf(point[0], view);
+      if (path) {
+        const at = path.length ? resolve([indexOf(t1) + path[0], ...path.slice(1)], t1.parentNode) : t1.parentNode;
+        const off = path.length ? point[1] : point[1] + indexOf(t1);
+        CS.sel.set([[at, off, at, off]], false);
+      }
+      return { ok: true, unchanged: true, error: null };
+    }
+    if (point) marks.splice(0, marks.length, [point[0].nodeType === 1
+      ? { m: point[0], off: point[1], next: point[0].childNodes[point[1]] || null, prev: point[0].childNodes[point[1] - 1] || null, atEnd: false }
+      : { m: point[0], off: point[1] }]);
     if (revision !== seen) return { ...rep, error: "changed" };
+    const emptied = !view.hasChildNodes();
     view.replaceWith(...view.childNodes);
     for (const el of leftovers) {
       if (el !== caret && holder.contains(el) && CS.char.isLeftover(el) && !marks.flat().some((m) => m.m === el)) el.remove();
@@ -380,7 +404,8 @@
         return e.n.isConnected ? [e.n, Math.min(e.off, maxOffset(e.n))] : null;
       };
       let points = paths.map((ends) => ends.map(at));
-      if (!points.length || !points.flat().every(Boolean)) points = [[endOf(parent, start, intended.length)]];
+      if (emptied) points = [[besides(parent, start, intended.length)]];
+      else if (!points.length || !points.flat().every(Boolean)) points = [[endOf(parent, start, intended.length)]];
       const ranges = points.map(([a, b = a]) => [...a, ...b]);
       CS.sel.set(ranges, sel.back && points[0].length > 1);
       remember(originals[0] || null, parent.childNodes[start] && intended.length ? parent.childNodes[start] : null, sel, CS.sel.read());
@@ -393,17 +418,37 @@
     }
   }
 
-  // Where the caret goes when its place is gone: the end of what was inserted. When nothing was, the
-  // place itself.
+  // The first or last point inside a node. White space of the source text and comments are passed over.
+  function edgeOf(node, atEnd) {
+    let n = node;
+    for (;;) {
+      const kids = [...n.childNodes].filter((k) => k.nodeType !== 8 && !CS.island.isWs(k));
+      if (!kids.length) break;
+      n = kids[atEnd ? kids.length - 1 : 0];
+    }
+    if (n.nodeType === 1 && /^(BR|IMG|HR)$/.test(n.nodeName)) return [n.parentNode, indexOf(n)];
+    return [n, atEnd ? maxOffset(n) : 0];
+  }
+
+  // Where the caret goes when its place is gone: the end of what was inserted.
   function endOf(parent, start, count) {
-    if (!count) return [parent, start];
-    let n = parent.childNodes[start + count - 1];
-    while (n.lastChild && n.lastChild.nodeType !== 8) n = n.lastChild;
-    return n.nodeType === 1 && /^(BR|IMG|HR)$/.test(n.nodeName) ? [n.parentNode, indexOf(n)] : [n, maxOffset(n)];
+    return count ? edgeOf(parent.childNodes[start + count - 1], true) : [parent, start];
+  }
+
+  // Where the caret goes when the engine left nothing: the start of the writer's own block or line
+  // that follows, else the end of the one before, else the place itself.
+  function besides(parent, start, count) {
+    const own = (n) => n.nodeType !== 8 && !CS.island.isWs(n) && !CS.island.isFence(n)
+      && !(n.nodeType === 1 && (/^(BR|HR)$/.test(n.nodeName) || n.querySelector(CS.island.FENCE)));
+    const kids = [...parent.childNodes];
+    const next = kids.slice(start + count).find(own);
+    if (next) return edgeOf(next, false);
+    const before = kids.slice(0, start).reverse().find(own);
+    return before ? edgeOf(before, true) : [parent, start];
   }
 
   CS.door = {
-    replace, normalise, fillCells, firstDiff,
+    replace, native, normalise, fillCells, firstDiff,
     get revision() { return revision; },
   };
 })((globalThis.CS = globalThis.CS || {}));

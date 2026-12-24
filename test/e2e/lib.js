@@ -513,3 +513,201 @@ async function runAll(cases, winOpts) {
   const passed = out.filter((r) => r.pass).length;
   return { lines: out.map(lineOf).concat([passed + " of " + out.length + " pass"]), passed, failed: out.length - passed, results: out };
 }
+
+// ---- command cases ----
+// A case c: {name, id, args,
+//   word(x)       a word as the fixtures of the cells and the reply write it (default: as it is)
+//   prepare       [[id, args], ...] run on the word before the command (typed text)
+//   out           RegExp the message must match after the command
+//   picked        the selected text after the command (default "beta"; null: not looked at)
+//   state         [key, value] of CS.state.read() after the command, or (before, after) => boolean}
+function commandKit(t, eml) {
+  const run = (win, id, args) => csEval(win, "return CS.commands.run(arg.id, arg.args)", { id, args });
+  const state = (win) => csEval(win, "return CS.state.read()");
+  const html = (win) => editorDoc(win).body.innerHTML;
+  const steps = (win) => countUndo(win).n;
+  const undo = async (win) => { cmd(win, "cmd_undo"); await sleep(50); };
+  const redo = async (win) => { cmd(win, "cmd_redo"); await sleep(50); };
+  const picked = (win) => editorDoc(win).defaultView.getSelection().toString();
+  const word = (c, x) => (c.word ? c.word(x) : x);
+  const step = async (name, fn) => {
+    try { await fn(); } catch (e) { t.ok(name + " ran", false, String(e) + " " + (e.stack || "")); }
+  };
+  // The end of the first paragraph or line, where typing goes on.
+  const lastCaret = (win) => {
+    const d = editorDoc(win), p = d.body.querySelector("p") || d.body;
+    d.defaultView.getSelection().collapse(p, p.childNodes.length - (p.lastChild && p.lastChild.nodeName === "BR" ? 1 : 0));
+  };
+  const text = (win) => editorDoc(win).body.textContent.replace(/\u00a0/g, " ");
+
+  // U and C: type, command, type; one undo step per command; redo; typing after undo.
+  async function typed(c) {
+    await step(c.name + " U", async () => {
+      const win = await freshWin(), d = editorDoc(win);
+      win.document.getElementById("messageEditor").focus();
+      typeText(win, "alpha beta gamma");
+      await sleep(80);
+      for (const [id, args] of c.prepare || []) {
+        selText(d, "beta", "beta");
+        await run(win, id, args);
+        await sleep(40);
+      }
+      const h0 = html(win), n0 = steps(win), found = c.find || "beta";
+      selText(d, found, found);
+      const before = c.state ? await state(win) : null;
+      const r = await run(win, c.id, c.args);
+      await sleep(80);
+      const h1 = html(win), want = c.picked === undefined ? "beta" : c.picked;
+      t.ok(c.name + " U ok, one step announced", r.ok && r.steps === 1 && !r.error, r);
+      t.ok(c.name + " U output", c.out.test(h1), h1);
+      if (want !== null) t.ok(c.name + " C selection on the same text", picked(win) === want, picked(win));
+      if (c.state) {
+        const after = await state(win);
+        t.ok(c.name + " state", typeof c.state === "function" ? c.state(before, after) : after[c.state[0]] === c.state[1], after);
+      }
+      await undo(win);
+      t.ok(c.name + " U undo", html(win) === h0, sdiff(h0, html(win)));
+      await redo(win);
+      t.ok(c.name + " U redo", html(win) === h1, sdiff(h1, html(win)));
+      t.ok(c.name + " U one undo step", steps(win) === n0 + 1, { before: n0, after: steps(win) });
+      lastCaret(win);
+      typeText(win, " delta");
+      await sleep(80);
+      t.ok(c.name + " U typing after the command", text(win).includes(" delta"), html(win));
+      await undo(win);
+      t.ok(c.name + " U undo of the typing", html(win) === h1, sdiff(h1, html(win)));
+      await undo(win);
+      t.ok(c.name + " U undo of the command", html(win) === h0, sdiff(h0, html(win)));
+      lastCaret(win);
+      typeText(win, " after");
+      await sleep(80);
+      t.ok(c.name + " U typing after undo", text(win).includes(" after"), html(win));
+      await undo(win);
+      t.ok(c.name + " U undo after that", html(win) === h0, sdiff(h0, html(win)));
+    });
+  }
+
+  // Two selected table cells, as a mouse drag over them makes them; the other two stay.
+  async function cells(c) {
+    await step(c.name + " cells", async () => {
+      const win = await freshWin(), d = editorDoc(win), b = d.body;
+      const fixture = "<table border=\"1\"><tbody><tr><td>" + word(c, "aa") + "</td><td>" + word(c, "bb") + "</td></tr><tr><td>"
+        + word(c, "cc") + "</td><td>" + word(c, "dd") + "</td></tr></tbody></table><p>z</p>";
+      b.innerHTML = fixture;
+      clearUndo(win);
+      const all = () => [...b.querySelectorAll("td")].map((td) => td.outerHTML);
+      const was = all(), s = d.defaultView.getSelection();
+      s.removeAllRanges();
+      for (const i of [0, 3]) {
+        const r = d.createRange();
+        r.selectNode(b.querySelectorAll("td")[i]);
+        s.addRange(r);
+      }
+      const r = await run(win, c.id, c.args);
+      await sleep(80);
+      const now = all(), n = steps(win);
+      // an insertion is made once, at the last cell
+      const changed = c.once ? [false, false, false, true] : [true, false, false, true];
+      t.ok(c.name + " cells: the selected ones change", r.ok && now.every((x, i) => (x !== was[i]) === changed[i]), [r, html(win)]);
+      t.ok(c.name + " cells: one step", r.steps === 1 && n === 1, [r, n]);
+      await undo(win);
+      t.ok(c.name + " cells: undo", html(win) === fixture, sdiff(fixture, html(win)));
+    });
+  }
+
+  // A reply to test/fixtures/reply.eml with own text above and below the quote.
+  async function replyWin(c) {
+    closeAll();
+    await sleep(300);
+    const win = await openFromHdr(Ci.nsIMsgCompType.Reply, await fixtureMessage("reply.eml"), "id2"), d = editorDoc(win);
+    await commandsReady(win);
+    ownText(d, "<p>alpha " + word(c, "beta") + " gamma</p>", "top");
+    clearUndo(win);
+    await sleep(80);
+    const guard = quoteGuard(d);
+    return { win, d, guard, parts: () => [guard.prefix.outerHTML, guard.quote.outerHTML, guard.signature.outerHTML].join("") };
+  }
+
+  async function quote(c) {
+    await step(c.name + " quote", async () => {
+      const { win, d, guard, parts } = await replyWin(c);
+      guard.quote.insertAdjacentHTML("afterend", "<p>delta " + word(c, "epsilon") + " zeta</p>");
+      clearUndo(win);
+      const own = () => [d.body.firstElementChild.outerHTML, guard.quote.nextElementSibling.outerHTML];
+      const q0 = parts(), h0 = html(win), o0 = own();
+      d.defaultView.getSelection().selectAllChildren(d.body);
+      const r = await run(win, c.id, c.args);
+      await sleep(80);
+      const n = c.once ? 1 : 2;
+      t.ok(c.name + " quote: own text changes, one step a part", r.ok && r.steps === n && r.notice === "fence" && steps(win) === n
+        && (c.once ? html(win) !== h0 : own().every((x, i) => x !== o0[i])), [r, steps(win), html(win).slice(0, 500)]);
+      t.ok(c.name + " quote: prefix, quote, signature byte-equal", parts() === q0, sdiff(q0, parts()));
+      while (editorOf(win).canUndo) await undo(win);
+      t.ok(c.name + " quote: undo", html(win) === h0, sdiff(h0, html(win)));
+    });
+  }
+
+  // M: send later; run.py lints the stored source.
+  async function sent(c) {
+    await step(c.name + " M", async () => {
+      closeAll();
+      await sleep(300);
+      const win = await openCompose({ to: "sam@example.org", subject: "command " + c.name }), d = editorDoc(win);
+      await commandsReady(win);
+      win.document.getElementById("messageEditor").focus();
+      typeText(win, "alpha beta gamma\nsecond line");
+      await sleep(80);
+      for (const [id, args] of c.prepare || []) {
+        selText(d, "beta", "beta");
+        await run(win, id, args);
+        await sleep(40);
+      }
+      selText(d, "beta", "beta");
+      const r = await run(win, c.id, c.args);
+      await sleep(80);
+      t.ok(c.name + " M command", r.ok && c.out.test(html(win)), [r, html(win)]);
+      eml.push(await sendLaterTo(win, "command-" + c.name.replace(/\W+/g, "-")));
+    });
+  }
+
+  // L: the same in a reply; the quote stays, also in undo and in the stored message.
+  async function reply(c) {
+    await step(c.name + " L", async () => {
+      const { win, d, parts } = await replyWin(c);
+      const q0 = parts(), h0 = html(win);
+      selText(d, "beta", "beta");
+      const r = await run(win, c.id, c.args);
+      await sleep(80);
+      t.ok(c.name + " L command", r.ok && c.out.test(html(win)), [r, html(win).slice(0, 400)]);
+      t.ok(c.name + " L prefix, quote, signature byte-equal", parts() === q0, sdiff(q0, parts()));
+      for (let i = 0; i < r.steps; i++) await undo(win);
+      t.ok(c.name + " L after undo byte-equal", parts() === q0 && html(win) === h0, sdiff(h0, html(win)));
+      for (let i = 0; i < r.steps; i++) await redo(win);
+      eml.push(await sendLaterTo(win, "reply-" + c.name.replace(/\W+/g, "-")));
+    });
+  }
+
+  // A fixture, a selection, a command, the whole body afterwards; then undo and redo.
+  async function exact(name, fixture, select, id, args, want, stepsWanted = 1) {
+    await step(name, async () => {
+      const win = await freshWin(), d = editorDoc(win), b = d.body;
+      win.document.getElementById("messageEditor").focus();
+      b.innerHTML = fixture;
+      clearUndo(win);
+      select(d);
+      const h0 = html(win);
+      const r = await run(win, id, args);
+      await sleep(80);
+      const h1 = html(win);
+      t.ok(name + ": output", r.ok && h1 === want, [r, sdiff(want, h1), h1]);
+      t.ok(name + ": steps " + stepsWanted, r.steps === stepsWanted && steps(win) === stepsWanted, [r, steps(win)]);
+      if (!stepsWanted) return;
+      await undo(win);
+      t.ok(name + ": undo", html(win) === h0, sdiff(h0, html(win)));
+      await redo(win);
+      t.ok(name + ": redo", html(win) === h1, sdiff(h1, html(win)));
+    });
+  }
+
+  return { run, state, html, steps, undo, redo, picked, step, typed, cells, quote, sent, reply, exact };
+}

@@ -30,7 +30,7 @@ The runner needs only the Python standard library. It prints one line per check 
 
 | Environment variable | Meaning |
 |---|---|
-| `CS_E2E_OUT` | folder for the results (`<suite>.json`) and the stored messages; `commands.js` needs it |
+| `CS_E2E_OUT` | folder for the results (`<suite>.json`) and the stored messages; `commands.js`, `text.js` and `para.js` need it |
 | `CS_E2E_TIMEOUT` | seconds a suite may take (default 1800) |
 
 Stored messages that a suite returns are checked with `node tools/lint-output.mjs`; each file counts
@@ -47,10 +47,8 @@ as one check.
 | `lists.js` | the door on lists and runs of paragraphs |
 | `edges.js` | every kind of island against every neighbour and parent |
 | `commands.js` | the commands: undo and redo, selection, stored message, reply, refusals, messages, state |
-
-After the undo of a level A command Gecko may write the `style` attribute in its own form
-(`font-size: 14pt;` with a semicolon). The formatting is the same: where such a text already has a
-style, compare it through `CS.cssText`, not byte by byte.
+| `text.js` | the character commands, also in cells, across a quote and at a caret |
+| `para.js` | the paragraph commands, the horizontal line and the format of the whole message |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not

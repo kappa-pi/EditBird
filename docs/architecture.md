@@ -36,9 +36,30 @@ that differs within the selection is `null`).
 
 | Level | How | Used by |
 |---|---|---|
-| A | one plain `execCommand` | `font.strike` |
-| B | the door on the content of one block | `font.size` inside one block; `font.size` and `font.strike` at a caret |
-| C | the door | `para.space`, `font.size` across blocks or in selected cells |
+| A | one plain `execCommand` | `font.bold`, `font.italic`, `font.underline`, `font.sub`, `font.sup` at a caret |
+| B | the door on the content of one block | the `font.*` commands inside one block, and the others at a caret; `insert.hr` |
+| C | the door | the `para.*` commands, `message.format`, `font.*` across blocks or in selected cells |
+
+| Command | Arguments | Writes |
+|---|---|---|
+| `font.bold`, `italic`, `underline`, `strike`, `sub`, `sup` | - | off when all the selected text has it, else on for all of it; `<b>`, `<i>`, `<u>`, `<sub>`, `<sup>`, and a style for strike. Not the editor's own commands: on text that has the format in part they fail half way, and undo with them |
+| `font.name` | `{name}` | `font-family` with the fallback chain of `CS.out.fontStack` |
+| `font.size` | `{pt}` | `font-size` in pt |
+| `font.grow`, `font.shrink` | - | the next step of 8, 9, 10, 10.5, 11, 12, 14 ... 72 pt, for each run of one size |
+| `font.color` | `{color}` | `#rrggbb`, or `auto` to take the colour away |
+| `font.highlight` | `{color}` | `background-color` as `#rrggbb`, or `none` |
+| `font.clear` | - | takes character formatting away; links, pictures and the block's own layout stay |
+| `font.case` | `{mode}` | `upper`, `lower`, `sentence`, `title`, `toggle`: changes the text only; at a caret the word there |
+| `para.space` | `{beforePt, afterPt}` | `margin-top`, `margin-bottom` |
+| `para.align` | `{value}` | `text-align`; the `align` attribute goes |
+| `para.lineSpacing` | `{multiple}` or `{exactPt}` | `line-height`; exact adds `mso-line-height-rule: exactly` |
+| `para.indent` | `{leftPt, rightPt, firstLinePt}` | side margins and `text-indent`, with both other margins |
+| `para.indentMore`, `para.indentLess` | - | 18 pt steps of the left margin |
+| `insert.hr` | - | a horizontal line behind the paragraph or list, in front of it from its start; the same in attributes and style |
+| `message.format` | `{fontName, sizePt, lineSpacing}` | every own paragraph and cell; code keeps its font, headings their size; one undo step for each stretch between quotes and signatures |
+
+No command writes `<font>`, a colour as `rgb()` or a size in px. The editor's own colour and font
+commands do, which is why those are level B.
 
 | `error` | Meaning; the message is unchanged unless `steps` says otherwise |
 |---|---|
@@ -54,14 +75,29 @@ that differs within the selection is `null`).
 
 - A selection that covers a quote, a forwarded message or a signature acts on every part of it that is
   own text, each part in its own undo step: `steps` counts them and `notice` is `fence`.
+- Of several text ranges (Ctrl and drag) each is changed, the last first, in its own undo step. Paragraph
+  commands take ranges that share a paragraph as one.
 - Gecko reports every command as enabled in a plain-text window too. The compose script asks the
   background page once, `{cs: "hello"}`; without an answer it looks at the style of the body
   (`white-space: pre-wrap`).
 - Level B replaces the content of the block that holds the selection, not the bare selection: over
   the bare selection Gecko turns the spaces beside it into non-breaking ones.
-- At a caret, `font.size` and `font.strike` insert an empty `<span>` with the style and put the caret in
-  it. The next door call on the same island drops such a span when nobody typed into it.
-- `para.space` makes paragraphs of the lines of loose text it touches (in the body, a cell, an indent,
+- At a caret, a character command inserts an empty `<span>` with the style and puts the caret in it. The
+  next door call on the same island drops such a span when nobody typed into it. The editor forgets
+  what it had switched on or off for typed text when the caret is set anew, so the span gets that too,
+  where it differs from the text at the caret; inside such a span the toggles are not left to the
+  editor either, which would type beside it.
+- A command that takes a format away at a caret splits the elements that have it and puts the caret
+  between the parts: a `<span>` without a style is never left. Where nothing has the format, nothing is
+  written (`steps: 0`). Where the whole block has it, nothing is written either, and `notice` is
+  `block-format`: select the text to change the block.
+- Taking a property away from part of an element hands it to the text around that part, unless that
+  text sets it itself.
+- The editor marks what it inserted with `_moz` attributes, which `innerHTML` does not show. A `<span>`
+  that has nothing else is bare.
+- The JavaScript engine of Thunderbird upper-cases Greek with the accent marks on, also with the locale
+  `el`: `CS.char` drops them itself.
+- A paragraph command makes paragraphs of the lines of loose text it touches (in the body, a cell, an indent,
   a definition), because only blocks take margins.
 
 ## The door
@@ -85,6 +121,11 @@ what the engine wrote: HTML from outside must have passed the sanitiser before.
 - An engine that changes nothing causes no insert and no undo step.
 
 `test/e2e/` holds the suites that check this in a running Thunderbird; see the `README.md` there.
+
+### Known limits
+
+- `para.indent` and the indent steps count from the margin of the paragraph itself. On text that the
+  editor's own Indent put into a `<blockquote>`, and in list items, that comes on top of the indent there.
 
 ## Loading model
 
@@ -116,8 +157,8 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.sanitize` | `engine/sanitize.js` | `vendor/purify.min.js`, `CS.cssText` | `clean(html, {window, keepUrls})` returns `{html, removed}` |
 | `CS.out` | `engine/output-rules.js` | `CS.cssText` | font stacks and `lintHtml(html, {window, skipFenced})` |
 | `CS.island` | `engine/island.js` | - | fences and the own parts of a selection, the island of a target, child-index paths |
-| `CS.char` | `engine/char.js` | `CS.cssText` | positions in text units, font size and the empty span at a caret, on a copy |
-| `CS.para` | `engine/para.js` | `CS.cssText`, `CS.island` | paragraphs and loose lines of a selection, their margins |
+| `CS.char` | `engine/char.js` | `CS.cssText` | positions in text units, character properties, clearing, letter case, the empty span at a caret, on a copy |
+| `CS.para` | `engine/para.js` | `CS.cssText`, `CS.island` | paragraphs and loose lines of a selection; alignment, spacing, indent, the line, the format of a whole message |
 | `CS.sel` | `compose/selection.js` | `CS.island` | read, put back and keep the selection and the clicked element |
 | `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel` | replaces an island in one undo step |
 | `CS.commands` | `compose/commands.js` | all above | the commands |

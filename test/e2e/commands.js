@@ -18,7 +18,7 @@ async function suite() {
   const lastCaret = (win) => { const d = editorDoc(win); const p = d.body.querySelector("p"); d.defaultView.getSelection().collapse(p, p.childNodes.length - (p.lastChild && p.lastChild.nodeName === "BR" ? 1 : 0)); };
 
   const COMMANDS = [
-    { id: "font.strike", args: {}, changed: (b) => /<span style="text-decoration: line-through;">beta<\/span>/.test(b), state: ["strike", true] },
+    { id: "font.strike", args: {}, changed: (b) => /<span style="text-decoration: line-through">beta<\/span>/.test(b), state: ["strike", true] },
     { id: "font.size", args: { pt: 14 }, changed: (b) => /<span style="font-size: 14pt">beta<\/span>/.test(b), state: ["sizePt", 14] },
     { id: "para.space", args: { beforePt: 6, afterPt: 12 }, changed: (b) => /<p style="margin-top: 6pt; margin-bottom: 12pt">/.test(b), state: ["spaceAfterPt", 12] },
   ];
@@ -137,8 +137,7 @@ async function suite() {
         t.ok(c.id + " fence: selection " + name + " leaves the quote", parts() === q0, sdiff(q0, parts()));
         await undo(win);
         t.ok(c.id + " fence: selection " + name + ", undo", html(win) === h0, sdiff(h0, html(win)));
-        // level A has no journal: there Gecko selects what it changed
-        if (c.id !== "font.strike") t.ok(c.id + " fence: selection " + name + ", the user's own is back", selStr(d) === picked0, [picked0, selStr(d)]);
+        t.ok(c.id + " fence: selection " + name + ", the user's own is back", selStr(d) === picked0, [picked0, selStr(d)]);
       }
       // own text above and below the quote: both, one step each
       guard.quote.insertAdjacentHTML("afterend", "<p>gamma delta</p>");
@@ -278,8 +277,8 @@ async function suite() {
     for (const [name, fixture, off, want] of [
       ["in plain text", "<p>abc</p>", 1, "<p>a" + L + "Qw</span>bc</p>"],
       ["at the end of the paragraph", "<p>abc</p>", 3, "<p>abc" + L + "Qw</span></p>"],
-      ["in struck text", "<p><s>abc</s></p>", 1, "<p><s>a</s><span>Qw</span><s>bc</s></p>"],
-      ["behind struck bold", "<p>" + L + "<b>abc</b></span></p>", 3, "<p>" + L + "<b>abc</b></span><b><span>Qw</span></b></p>"],
+      ["in struck text", "<p><s>abc</s></p>", 1, "<p><s>a</s>Qw" + L + "bc</span></p>"],
+      ["behind struck bold", "<p>" + L + "<b>abc</b></span></p>", 3, "<p>" + L + "<b>abc</b></span><b>Qw</b></p>"],
     ]) {
       b.innerHTML = fixture;
       clearUndo(win);
@@ -300,7 +299,7 @@ async function suite() {
     await run(win, "font.strike", {});
     typeText(win, "Qw");
     await sleep(80);
-    t.ok("font.strike caret twice is off again", !/line-through|strike|<s>/.test(html(win)) && /aQw|>Qw</.test(html(win)), html(win));
+    t.ok("font.strike caret twice is off again", html(win) === "<p>aQwbc</p>", html(win));
   });
 
   // a table cell selection (one range around each cell): only those cells change
@@ -410,7 +409,7 @@ async function suite() {
     b.innerHTML = "<p style=\"font-family: Arial, sans-serif; font-size: 16px; line-height: 1.5\"><i><u><font color=\"#00ff00\">x</font></u></i></p>";
     caretAt(d, "x", 1);
     const v = await state(win);
-    t.ok("state: declared values", v.fontName === "Arial" && v.sizePt === 12 && v.italic && v.underline && !v.strike && v.color === "#00ff00" && v.lineHeight === "1.5" && v.kind === "text", v);
+    t.ok("state: declared values", v.fontName === "Arial" && v.sizePt === 12 && v.italic && v.underline && !v.strike && v.color === "#00ff00" && v.lineHeight.multiple === 1.5 && v.kind === "text", v);
     const look = async (fixture, text, want) => {
       b.innerHTML = fixture;
       caretAt(d, text, 1);
