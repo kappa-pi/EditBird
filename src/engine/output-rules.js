@@ -53,7 +53,8 @@
   const MAX_BORDER_PX = 8;
 
   const MARGIN_BLOCKS = new Set([
-    "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "table", "div", "pre", "address", "blockquote",
+    "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol", "table", "div", "pre", "address",
+    "blockquote",
   ]);
   const INLINE_TAGS = new Set([
     "span", "a", "b", "i", "u", "s", "em", "strong", "font", "sub", "sup", "br", "img", "code",
@@ -248,7 +249,7 @@
     if (floated) return;
     if (!MARGIN_BLOCKS.has(tag)) {
       add("margin-blocks", INLINE_TAGS.has(tag) ? "error" : "warn",
-        `margin on <${tag}>: only text blocks, list items and tables keep it`);
+        `margin on <${tag}>: only text blocks, lists, list items and tables keep it`);
     }
     if (!props.has("margin") && !(props.has("margin-top") && props.has("margin-bottom"))) {
       add("margin-both", "error", "margin needs both a top and a bottom value");

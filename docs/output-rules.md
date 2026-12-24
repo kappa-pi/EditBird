@@ -16,7 +16,7 @@ data. They have not all been confirmed by eye in current mail programs.
 | `pt-spacing` | error | margin, padding and indent in pt; line height as a multiple or in pt | same |
 | `pt-borders` | error | border widths in pt | same |
 | `px-sizes` | error | width and height of tables, cells and pictures in px (or percent) | matches Office |
-| `margin-blocks` | error on inline elements, warning on other blocks | margin only on `p`, `h1` to `h6`, `div`, `pre`, `address`, `blockquote`, `li`, `table` (a floated picture is exempt, see below) | Word ignores margin on `span`; client defaults differ |
+| `margin-blocks` | error on inline elements, warning on other blocks | margin only on `p`, `h1` to `h6`, `div`, `pre`, `address`, `blockquote`, `ul`, `ol`, `li`, `table` (a floated picture is exempt, see below) | Word ignores margin on `span`; client defaults differ |
 | `margin-negative` | error | no negative margin | not reliable in Word |
 | `margin-both` | error | a margin always gives top and bottom | client defaults differ |
 | `box-on-cell` | error | padding, width, height and one-side borders only on `table`, `td`, `th` (width and height also on pictures and columns, one-side borders also on `hr`; a padding of zero is fine anywhere) | outside Word's subset for `p`, `div`, `span` |

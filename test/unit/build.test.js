@@ -85,6 +85,11 @@ test("the compose scripts run as classic scripts in the manifest order", async (
   assert.equal(window.eval("CS.sanitize.clean('<p onclick=\"a()\">x</p>', { window }).html"),
     "<p>x</p>");
   assert.equal(window.eval("CS.out.lintHtml('<p>x</p>', { window }).length"), 0);
+  // Every step of a paste has what it needs in this order.
+  window.clip = { html: await readFile(new URL("../clips/word.cfhtml", import.meta.url), "utf8") };
+  const pasted = window.eval("CS.paste.run(clip, { window, mode: 'keep' })");
+  assert.match(pasted.html, /<ul type="disc"/);
+  assert.deepEqual(pasted.warnings.filter((w) => /fallback|lists-typed/.test(w.id)).length, 0);
 });
 
 test("the package holds the source files byte for byte", async () => {
