@@ -4,3 +4,9 @@
 
 // Event page. It will only route menus and shortcuts to the compose window.
 "use strict";
+
+// {cs: "hello"} from a compose script: does its window write plain text?
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (message?.cs !== "hello" || !sender.tab) return undefined;
+  return browser.compose.getComposeDetails(sender.tab.id).then((details) => ({ plainText: !!details.isPlainText }));
+});

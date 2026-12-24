@@ -1,0 +1,77 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import "../../src/engine/css-text.js";
+import "../../src/engine/island.js";
+import "../../src/engine/para.js";
+
+const { CS } = globalThis;
+const body = (html) => new JSDOM(`<!DOCTYPE html><body>${html}</body>`).window.document.body;
+const range = (el, a, ao, b = a, bo = ao) => {
+  const r = el.ownerDocument.createRange();
+  r.setStart(a, ao);
+  r.setEnd(b, bo);
+  return r;
+};
+const styles = (el) => [...el.querySelectorAll("*")].map((n) => n.getAttribute("style"));
+
+test("both margins are written in pt, other properties stay", () => {
+  const el = body('<p style="color: #ff0000; margin-top: 1pt">a</p><p>b</p>');
+  assert.equal(CS.para.setSpace([...el.children], 6, 0), true);
+  assert.deepEqual(styles(el), ["color: #ff0000; margin-top: 6pt; margin-bottom: 0pt", "margin-top: 6pt; margin-bottom: 0pt"]);
+});
+
+test("a margin shorthand is split so that it cannot override", () => {
+  const el = body('<p style="margin: 0 1pt 8pt 18pt">a</p>');
+  CS.para.setSpace([el.firstChild], 12, 3);
+  const style = el.firstChild.style;
+  assert.equal(style.marginTop, "12pt");
+  assert.equal(style.marginBottom, "3pt");
+  assert.equal(style.marginLeft, "18pt");
+  assert.equal(style.marginRight, "1pt");
+  assert.doesNotMatch(el.firstChild.getAttribute("style"), /margin:/);
+});
+
+test("negative or missing values change nothing", () => {
+  const el = body("<p>a</p>");
+  assert.equal(CS.para.setSpace([el.firstChild], -1, 0), false);
+  assert.equal(CS.para.setSpace([el.firstChild], 1, undefined), false);
+  assert.equal(el.innerHTML, "<p>a</p>");
+});
+
+const found = (el, r) => CS.para.paragraphsIn(el, r).map((p) => (Array.isArray(p) ? p.map((n) => n.data || n.outerHTML).join("") : p.id));
+const all = (el) => range(el, el, 0, el, el.childNodes.length);
+
+test("paragraphsIn lists the blocks of a selection, not the wrapper <div>", () => {
+  const el = body('<div id="w"><p id="a">a</p><p id="b">b</p></div><ul><li id="c">c</li></ul><p id="d">d</p>');
+  const t = (id) => el.querySelector(`#${id}`).firstChild;
+  assert.deepEqual(found(el, range(el, t("a"), 0, t("c"), 1)), ["a", "b", "c"]);
+  assert.deepEqual(found(el, range(el, t("b"), 1)), ["b"]);
+  assert.deepEqual(found(el, range(el, t("a"), 0, t("b"), 0)), ["a"]); // ends in front of b
+  assert.deepEqual(found(el, range(el, t("a"), 1, t("b"), 1)), ["a", "b"]);
+});
+
+test("a list item stands back for the paragraphs in it", () => {
+  const el = body('<ul><li id="i"><p id="a">a</p><p id="b">b</p></li><li id="j">own<p id="c">c</p></li></ul>');
+  assert.deepEqual(found(el, all(el)), ["a", "b", "j", "c"]);
+});
+
+test("loose text comes line by line, an empty line only at the caret", () => {
+  const el = body('one <b>two</b><br><br>three<p id="a">a</p>four');
+  assert.deepEqual(found(el, all(el)), ["one <b>two</b>", "three", "a", "four"]);
+  assert.deepEqual(found(el, range(el, el.querySelector("b").firstChild, 1)), ["one <b>two</b>"]);
+  assert.deepEqual(found(el, range(el, el, 3)), ["<br>"]);
+  const cell = body("<table><tbody><tr><td>a<br>b</td><td></td></tr></tbody></table>");
+  assert.deepEqual(found(cell, all(cell)), ["a", "b"]);
+  assert.deepEqual(found(cell, range(cell, cell.querySelectorAll("td")[1], 0)), []);
+});
+
+test("wrapLine makes a paragraph and drops the <br> that ended the line", () => {
+  const el = body("one <b>two</b><br><br>three");
+  for (const line of [[...el.childNodes].slice(0, 2), [el.childNodes[3]], [el.childNodes[4]]]) CS.para.wrapLine(line);
+  assert.equal(el.innerHTML, "<p>one <b>two</b></p><p><br></p><p>three</p>");
+});

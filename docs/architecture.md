@@ -8,7 +8,7 @@ the message document; everything with fields lives in extension pages.
 
 | Folder | Runs in | Job |
 |---|---|---|
-| `src/engine/` | compose window, and Node.js for tests | pure functions: CSS text, sanitiser, output rules |
+| `src/engine/` | compose window, and Node.js for tests | pure functions: CSS text, sanitiser, output rules, islands, character and paragraph formatting |
 | `src/compose/` | compose window (compose scripts) | reads the selection, listens, applies results |
 | `src/background.js` | event page | routes menus and shortcuts; holds no state that matters |
 | `src/ui/` | extension pages | panel, dialogs, options |
@@ -27,7 +27,64 @@ outside (clipboard, templates, source view) passes the sanitiser first, because 
 trusted input. `setComposeDetails({body})` is never used on an open message: it replaces the
 document and clears the undo history.
 
-The door that does this does not exist yet. Nothing in the add-on touches the message today.
+## Command layer
+
+`CS.commands.run(id, args)` is the only way a menu, shortcut or panel changes the message. It
+answers `{ok, steps, notice, error}`. The background page sends `{cs: "run", id, args}` to the
+compose tab; `{cs: "state"}` answers `CS.state.read()`, the formatting at the selection (a value
+that differs within the selection is `null`).
+
+| Level | How | Used by |
+|---|---|---|
+| A | one plain `execCommand` | `font.strike` |
+| B | the door on the content of one block | `font.size` inside one block; `font.size` and `font.strike` at a caret |
+| C | the door | `para.space`, `font.size` across blocks or in selected cells |
+
+| `error` | Meaning; the message is unchanged unless `steps` says otherwise |
+|---|---|
+| `unknown-command`, `bad-argument` | the call is wrong |
+| `not-ready` | the kind of window is not known yet |
+| `plain-text` | the window writes plain text |
+| `no-selection` | nothing is selected, or the message changed since the selection was saved |
+| `fence` | the selection holds no own text, only a quote, a forwarded message or a signature |
+| `no-block` | nothing in the selection can take the paragraph format |
+| `command-failed`, `not-applied` | the editor did something else; it was undone |
+| `not-restored` | as above, and undo did not bring the message back |
+| `exception` | a fault in the add-on; an insert already made was undone |
+
+- A selection that covers a quote, a forwarded message or a signature acts on every part of it that is
+  own text, each part in its own undo step: `steps` counts them and `notice` is `fence`.
+- Gecko reports every command as enabled in a plain-text window too. The compose script asks the
+  background page once, `{cs: "hello"}`; without an answer it looks at the style of the body
+  (`white-space: pre-wrap`).
+- Level B replaces the content of the block that holds the selection, not the bare selection: over
+  the bare selection Gecko turns the spaces beside it into non-breaking ones.
+- At a caret, `font.size` and `font.strike` insert an empty `<span>` with the style and put the caret in
+  it. The next door call on the same island drops such a span when nobody typed into it.
+- `para.space` makes paragraphs of the lines of loose text it touches (in the body, a cell, an indent,
+  a definition), because only blocks take margins.
+
+## The door
+
+`CS.door.replace(target, engine, opts)` copies the island, lets the engine change the copy, selects
+the originals and inserts the copy with one `insertHTML`. It then compares what is in the message
+with what was meant. On a difference it undoes, tries the next way (the content of the block, the
+island, the island with a white-space node behind it) and in the end says so in the report. It inserts
+what the engine wrote: HTML from outside must have passed the sanitiser before.
+
+- `CS.island` picks the island: the run of blocks, the outermost list or table, the picture. It is
+  enlarged over white space and a neighbouring `<br>`, and out of inline, `<li>` and `<p>` parents.
+  It is refused when the target is in a fence, and when the enlarged island would hold one (a quote
+  inside a list or an inline element): quoted text is never written again.
+- An empty cell in the result gets a `<br>`; Gecko does not keep `<td></td>`.
+- After undo Gecko leaves the whole island selected. The door keeps a journal and puts the selection
+  back on `historyUndo` and `historyRedo`.
+- An insert that was undone stays in Gecko's redo list, and nothing empties that list without leaving
+  a step or a change. The door cancels the `beforeinput` of a redo that would bring it back, until a new
+  edit drops it. The menu item stays enabled and does nothing.
+- An engine that changes nothing causes no insert and no undo step.
+
+`test/e2e/` holds the suites that check this in a running Thunderbird; see the `README.md` there.
 
 ## Loading model
 
@@ -58,6 +115,13 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.cssText` | `engine/css-text.js` | - | parse and write declarations and style blocks, lengths, colours |
 | `CS.sanitize` | `engine/sanitize.js` | `vendor/purify.min.js`, `CS.cssText` | `clean(html, {window, keepUrls})` returns `{html, removed}` |
 | `CS.out` | `engine/output-rules.js` | `CS.cssText` | font stacks and `lintHtml(html, {window, skipFenced})` |
+| `CS.island` | `engine/island.js` | - | fences and the own parts of a selection, the island of a target, child-index paths |
+| `CS.char` | `engine/char.js` | `CS.cssText` | positions in text units, font size and the empty span at a caret, on a copy |
+| `CS.para` | `engine/para.js` | `CS.cssText`, `CS.island` | paragraphs and loose lines of a selection, their margins |
+| `CS.sel` | `compose/selection.js` | `CS.island` | read, put back and keep the selection and the clicked element |
+| `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel` | replaces an island in one undo step |
+| `CS.commands` | `compose/commands.js` | all above | the commands |
+| `CS.state` | `compose/state.js` | `CS.cssText`, `CS.island`, `CS.para`, `CS.sel`, `CS.commands` | formatting at the selection |
 
 `style` attributes are read and written as text through `CS.cssText`, never through
 `element.style`, which drops `mso-line-height-rule` and similar properties. Reading drops what a
@@ -103,3 +167,5 @@ id to a translated string.
 
 `.gitattributes` gives every checkout LF line endings, whatever `core.autocrlf` says. The hashes in
 `VENDOR.md` and of the packages are taken over the bytes and would differ otherwise.
+
+The paste engine is described in `docs/paste.md`, the table engine in `docs/tables.md`.

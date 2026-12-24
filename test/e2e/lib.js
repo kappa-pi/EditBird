@@ -1,0 +1,515 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// Helpers of the end-to-end suites. run.py puts this file in front of a suite; the whole text
+// runs in the chrome context of a test mail program. ENV = {addonDir, addonId, fixtures, outDir}.
+/* eslint-disable no-undef, no-unused-vars */
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, what = "condition", ms = 30000, step = 200) {
+  const t0 = Date.now();
+  for (;;) {
+    let v;
+    try { v = await fn(); } catch { v = null; }
+    if (v) return v;
+    if (Date.now() - t0 > ms) throw new Error("timeout waiting for " + what);
+    await sleep(step);
+  }
+}
+
+// ---- add-on ----
+// Installs (or re-installs) src/ as a temporary add-on. It is gone at the next start.
+async function installAddon() {
+  const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+  const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+  f.initWithPath(ENV.addonDir);
+  for (const w of composeWindows()) closeNoSave(w);
+  Services.obs.notifyObservers(null, "startupcache-invalidate");
+  const a = await AddonManager.installTemporaryAddon(f);
+  if (a.id !== ENV.addonId || !a.isActive) throw new Error("add-on not active: " + a.id);
+  await sleep(500);
+}
+
+// ---- compose windows ----
+function composeWindows() { return [...Services.wm.getEnumerator("msgcompose")]; }
+function mainWindow() { return Services.wm.getMostRecentWindow("mail:3pane"); }
+function editorOf(win) { return win.GetCurrentEditor(); }
+function editorDoc(win) { return win.GetCurrentEditor().document; }
+function bodyHTML(win) { return editorDoc(win).body.innerHTML; }
+
+async function waitComposeReady(before = new Set()) {
+  const win = await waitFor(() => composeWindows().find((w) => !before.has(w)), "compose window");
+  await waitFor(() => win.gMsgCompose && win.gLoadingComplete !== false && win.GetCurrentEditor && win.GetCurrentEditor(), "editor ready");
+  await waitFor(() => win.document.documentElement.getAttribute("windowtype") === "msgcompose" && win.gContentChanged !== undefined, "compose init");
+  await sleep(1500);
+  return win;
+}
+
+// A new compose window; opts {subject, to, plain, identity}.
+async function openCompose(opts = {}) {
+  const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+  const before = new Set(composeWindows());
+  const params = Cc["@mozilla.org/messengercompose/composeparams;1"].createInstance(Ci.nsIMsgComposeParams);
+  const fields = Cc["@mozilla.org/messengercompose/composefields;1"].createInstance(Ci.nsIMsgCompFields);
+  fields.to = opts.to || "someone@example.test";
+  fields.subject = opts.subject || "test";
+  params.type = Ci.nsIMsgCompType.New;
+  params.format = opts.plain ? Ci.nsIMsgCompFormat.PlainText : Ci.nsIMsgCompFormat.HTML;
+  params.composeFields = fields;
+  params.identity = MailServices.accounts.getIdentity(opts.identity || "id1");
+  MailServices.compose.OpenComposeWindowWithParams(null, params);
+  return waitComposeReady(before);
+}
+
+// Reply / forward / draft of a stored message.
+async function openFromHdr(type, hdr, identityKey) {
+  const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+  const before = new Set(composeWindows());
+  const id = identityKey ? MailServices.accounts.getIdentity(identityKey) : null;
+  MailServices.compose.OpenComposeWindow(null, hdr, hdr.folder.getUriForMsg(hdr), type, Ci.nsIMsgCompFormat.HTML, id, null, null);
+  return waitComposeReady(before);
+}
+
+function closeNoSave(win) {
+  win.gContentChanged = false;
+  if (win.gMsgCompose) win.gMsgCompose.bodyModified = false;
+  win.close();
+}
+function closeAll() { for (const w of composeWindows()) closeNoSave(w); }
+
+// ---- code in the compose script ----
+// The sandbox of the add-on's compose scripts inside the editor document.
+function contentScriptContext(win) {
+  const { ExtensionContent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionContent.sys.mjs");
+  return ExtensionContent.getContextByExtensionId(ENV.addonId, editorDoc(win).defaultView);
+}
+// Runs `body` (an async function body, `arg` in scope) in that sandbox; the value comes back as JSON.
+async function csEval(win, body, arg = null) {
+  const ctx = await waitFor(() => contentScriptContext(win), "compose script context", 15000, 100);
+  const sb = ctx.cloneScope;
+  const key = "__t" + Math.random().toString(36).slice(2);
+  Cu.evalInSandbox("globalThis." + key + "={};(async()=>{const arg=" + JSON.stringify(arg) + ";" + body
+    + "\n})().then(v=>{globalThis." + key + ".r=JSON.stringify({ok:true,v:v===undefined?null:v});},e=>{globalThis."
+    + key + ".r=JSON.stringify({ok:false,e:String(e),s:e&&e.stack});});", sb);
+  const r = await waitFor(() => Cu.evalInSandbox("globalThis." + key + ".r", sb), "compose script result", 60000, 20);
+  const o = JSON.parse(r);
+  if (!o.ok) throw new Error("in compose script: " + o.e + "\n" + o.s);
+  return o.v;
+}
+
+// Waits until the compose script knows the kind of window: commands answer "not-ready" before.
+const commandsReady = (win) => waitFor(() => csEval(win, "return CS.commands.isPlainText() !== null"), "the commands", 15000, 50);
+
+// Closes all compose windows and opens one; opts {reply: true} answers the stored source message.
+async function freshWin(opts = {}) {
+  closeAll();
+  await sleep(300);
+  const win = opts.reply
+    ? await openFromHdr(Ci.nsIMsgCompType.Reply, await sourceMessage(), "id2")
+    : await openCompose(opts);
+  await commandsReady(win);
+  return win;
+}
+
+// ---- stored messages ----
+function localFolder(name) {
+  const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+  const root = MailServices.accounts.localFoldersServer.rootFolder;
+  if (!root.containsChildNamed(name)) root.createSubfolder(name, null);
+  return root.getChildNamed(name);
+}
+async function addMessage(folderName, raw) {
+  const f = localFolder(folderName);
+  f.QueryInterface(Ci.nsIMsgLocalMailFolder);
+  f.addMessage(raw.replace(/\r?\n/g, "\r\n"));
+  await sleep(800);
+}
+async function storedMessage(folderName, subject, raw) {
+  const find = () => [...localFolder(folderName).messages].find((m) => m.mime2DecodedSubject === subject);
+  if (!find()) await addMessage(folderName, raw);
+  return find();
+}
+// The message the reply cases answer: a style block, a table and a cid: picture.
+async function sourceMessage() {
+  const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==";
+  return storedMessage("TestSource", "test quoted source", `From: Some One <someone@example.test>
+To: other@example.test
+Subject: test quoted source
+Date: Wed, 23 Dec 2026 10:00:00 +0200
+Message-ID: <source-1@example.test>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="BB"
+
+--BB
+Content-Type: text/html; charset=UTF-8
+
+<html><head><style>p.x{color:#1f4e79;font-size:13pt}</style></head><body><p class="x">Source para <b>bold</b></p>
+<table border="1" style="border-collapse:collapse"><tr><td style="background:#ddebf7">Q1</td><td>Q2</td></tr></table><p>Image: <img src="cid:im1@x" width="20" height="20"></p></body></html>
+--BB
+Content-Type: image/png; name="im1.png"
+Content-ID: <im1@x>
+Content-Disposition: inline; filename="im1.png"
+Content-Transfer-Encoding: base64
+
+${PNG}
+--BB--
+`);
+}
+// A message from test/fixtures, stored once.
+async function fixtureMessage(file) {
+  const raw = await IOUtils.readUTF8(PathUtils.join(ENV.fixtures, file));
+  return storedMessage("TestFixtures", /^Subject: (?:Re: )?(.*?)\r?$/m.exec(raw)[1], raw);
+}
+
+function readBinary(path) {
+  const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+  f.initWithPath(path);
+  const fis = Cc["@mozilla.org/network/file-input-stream;1"].createInstance(Ci.nsIFileInputStream);
+  fis.init(f, 1, 0, 0);
+  const bis = Cc["@mozilla.org/binaryinputstream;1"].createInstance(Ci.nsIBinaryInputStream);
+  bis.setInputStream(fis);
+  const data = bis.readBytes(bis.available());
+  bis.close();
+  return data;
+}
+
+// Send Later: the message is written as it would be sent and lands in Unsent Messages.
+// The stored source goes to ENV.outDir/<name>.eml; returns the path.
+async function sendLaterTo(win, name) {
+  if (!ENV.outDir) throw new Error("set CS_E2E_OUT: the message must be written to a file");
+  const folder = () => localFolder("Unsent Messages");
+  const count = () => folder().getTotalMessages(false);
+  const n = count();
+  win.goDoCommand("cmd_sendLater");
+  await waitFor(() => win.closed, "compose window to close after Send Later", 60000);
+  await waitFor(() => count() > n, "stored message", 30000);
+  await sleep(500);
+  const mbox = readBinary(folder().filePath.path);
+  const i = mbox.lastIndexOf("\nFrom - ");
+  const msg = mbox.slice(i < 0 ? 0 : i + 1).replace(/^From - .*\r?\n/, "");
+  const path = PathUtils.join(ENV.outDir, name + ".eml");
+  await IOUtils.write(path, Uint8Array.from(msg, (c) => c.charCodeAt(0)));
+  return path;
+}
+
+// ---- synthesised input into the editor ----
+function tipFor(win) {
+  const w = editorDoc(win).defaultView;
+  const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+  if (!tip.beginInputTransactionForTests(w)) throw new Error("no input transaction");
+  return [w, tip];
+}
+function typeText(win, text) {
+  const [w, tip] = tipFor(win);
+  for (const ch of text) {
+    const e = new w.KeyboardEvent("", { key: ch === "\n" ? "Enter" : ch });
+    tip.keydown(e);
+    tip.keyup(e);
+  }
+}
+function pressKey(win, key, mods = {}) {
+  const [w, tip] = tipFor(win);
+  const held = [];
+  for (const k of ["Control", "Shift", "Alt"]) {
+    if (mods[k]) {
+      const e = new w.KeyboardEvent("", { key: k });
+      tip.keydown(e);
+      held.push(e);
+    }
+  }
+  const e = new w.KeyboardEvent("", { key, keyCode: key.length === 1 ? key.toUpperCase().charCodeAt(0) : 0 });
+  tip.keydown(e);
+  tip.keyup(e);
+  for (const x of held.reverse()) tip.keyup(x);
+}
+function mouse(d, type, el, button, count, modifiers) {
+  const W = d.defaultView, r = el.getBoundingClientRect(), x = r.left + Math.min(r.width / 2, 40), y = r.top + r.height / 2;
+  if (W.windowUtils.sendMouseEvent) W.windowUtils.sendMouseEvent(type, x, y, button, count, modifiers);
+  else W.synthesizeMouseEvent(type, x, y, { button, clickCount: count, modifiers }, {});
+}
+// Ctrl+click on a cell: Gecko's own cell selection.
+function ctrlClick(d, el) {
+  for (const t of ["mousemove", "mousedown", "mouseup"]) mouse(d, t, el, 0, t === "mousemove" ? 0 : 1, 2);
+}
+function rightClick(d, el) {
+  mouse(d, "mousemove", el, 0, 0, 0);
+  mouse(d, "mousedown", el, 2, 1, 0);
+  mouse(d, "mouseup", el, 2, 1, 0);
+  mouse(d, "contextmenu", el, 2, 1, 0);
+}
+
+// ---- selection and undo ----
+// Drops the undo history (after a fixture was written straight into the document).
+function clearUndo(win) {
+  const e = editorOf(win);
+  if (e.clearUndoRedo) e.clearUndoRedo();
+  else { e.enableUndo(false); e.enableUndo(true); }
+}
+const cmd = (win, c) => win.goDoCommand(c);
+// Undo until nothing is left; number of steps and the body after each of the first three; then redo.
+function countUndo(win) {
+  const ed = editorOf(win), b = editorDoc(win).body, first = [];
+  let n = 0;
+  while (ed.canUndo && n < 50) {
+    ed.undo(1);
+    n++;
+    if (first.length < 3) first.push(b.innerHTML);
+  }
+  for (let i = 0; i < n; i++) ed.redo(1);
+  return { n, first };
+}
+// (text node, offset) of a text; `off` counts from the start of the found text.
+function at(d, text, off = 1) {
+  const w = d.createTreeWalker(d.body, 4);
+  let n;
+  while ((n = w.nextNode())) {
+    const i = n.data.indexOf(text);
+    if (i >= 0) return [n, i + off];
+  }
+  throw new Error("text not found: " + text);
+}
+function caretAt(d, text, off = 1) { d.defaultView.getSelection().collapse(...at(d, text, off)); }
+function selText(d, from, to) {
+  d.defaultView.getSelection().setBaseAndExtent(...at(d, from, 0), ...at(d, to, to.length));
+}
+// Selection as a comparable string: child-index paths from the body.
+function selStr(d) {
+  const s = d.defaultView.getSelection();
+  const p = (n) => {
+    const o = [];
+    for (; n && n !== d.body; n = n.parentNode) o.unshift([...n.parentNode.childNodes].indexOf(n));
+    return o.join(".");
+  };
+  const o = [];
+  for (let i = 0; i < s.rangeCount; i++) {
+    const r = s.getRangeAt(i);
+    o.push(p(r.startContainer) + ":" + r.startOffset + (r.collapsed ? "" : "-" + p(r.endContainer) + ":" + r.endOffset));
+  }
+  return o.join(" | ") || "none";
+}
+
+// ---- text helpers ----
+const kill = (s, n = 160) => s.replace(/base64,[A-Za-z0-9+/=]{40,}/g, "base64,<b64>").slice(0, n);
+// First difference of two strings with some context, or null.
+function sdiff(a, b) {
+  if (a === b) return null;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return { at: i, want: kill(a.slice(Math.max(0, i - 60), i + 120), 220), got: kill(b.slice(Math.max(0, i - 60), i + 120), 220), lenWant: a.length, lenGot: b.length };
+}
+
+// ---- replies ----
+const quoteGuard = (d) => ({ prefix: d.querySelector(".moz-cite-prefix"), quote: d.querySelector("blockquote[type=cite]"), signature: d.querySelector(".moz-signature") });
+// Puts own HTML into a reply: "top" (instead of the empty first line), "between" (prefix and
+// quote) or "end" (above the signature).
+function ownText(d, html, where) {
+  const h = d.createElement("div");
+  h.innerHTML = html;
+  const g = quoteGuard(d);
+  const ref = where === "top" ? g.prefix : where === "between" ? g.quote : g.signature;
+  if (where !== "between") {
+    while (ref.previousSibling && ref.previousSibling !== (where === "end" ? g.quote : null)) ref.previousSibling.remove();
+  }
+  ref.before(...h.childNodes);
+}
+
+// ---- result lines ----
+function checker() {
+  const lines = [];
+  let passed = 0, failed = 0;
+  return {
+    lines,
+    ok(name, cond, detail) {
+      if (cond) passed++;
+      else failed++;
+      lines.push((cond ? "PASS " : "FAIL ") + name + (cond ? "" : " " + kill(JSON.stringify(detail === undefined ? null : detail), 400)));
+      return !!cond;
+    },
+    note(text) { lines.push("NOTE " + text); },
+    result(extra = {}) { return { lines, passed, failed, ...extra }; },
+  };
+}
+
+// ---- one door case ----
+/* c = { name,
+     html      fixture, written into the body before the undo history is cleared (omit: window as it is)
+     setup(d)  more DOM work on the fixture
+     prior(d)  puts the caret where a letter is typed first (an own undo step)
+     sel(d)    the selection of the user
+     island(d) element or [first, last]
+     engine(view, map)   for CS.door.replace
+     css       styleWithCSS during the insert
+     guard(d)  {name: element}: parts that must stay byte-equal
+     type: false = no typing checks } */
+async function runCase(win, c) {
+  const r = { name: c.name, fail: [] }, d = editorDoc(win), ed = editorOf(win), b = d.body, W = d.defaultView;
+  const bad = (k, v) => { r.fail.push(k); r[k] = v; };
+  if (c.html !== undefined) b.innerHTML = c.html;
+  if (c.setup) c.setup(d);
+  clearUndo(win);
+  await sleep(60);
+  if (c.html !== undefined && !c.setup && sdiff(c.html, b.innerHTML)) r.fixtureChanged = sdiff(c.html, b.innerHTML);
+  if (c.prior) {
+    c.prior(d);
+    typeText(win, "w");
+    await sleep(50);
+  }
+  c.sel(d);
+  if (c.scrollTo !== undefined) { W.scrollTo(0, c.scrollTo); await sleep(100); }
+  const u0 = countUndo(win).n;
+  c.sel(d);
+  if (c.scrollTo !== undefined) { W.scrollTo(0, c.scrollTo); await sleep(50); }
+  if (c.css !== undefined) d.execCommand("styleWithCSS", false, c.css);
+  const css0 = d.queryCommandState("styleWithCSS");
+  const B0 = b.innerHTML, S0 = selStr(d), Y0 = W.scrollY;
+  const guards = c.guard ? Object.fromEntries(Object.entries(c.guard(d)).map(([k, e]) => [k, e.outerHTML])) : {};
+  const guardCheck = (when) => {
+    if (!c.guard) return;
+    const g = c.guard(d);
+    for (const k in guards) if (!g[k] || g[k].outerHTML !== guards[k]) bad("guard " + k + " " + when, sdiff(guards[k], g[k] ? g[k].outerHTML : ""));
+  };
+  // Expected: the same engine on a clone of the whole body, plus what the door says it normalised.
+  const isl = c.island(d), orig = Array.isArray(isl) ? isl : [isl, isl];
+  const P = (n) => { const p = []; for (; n !== b; n = n.parentNode) p.unshift([...n.parentNode.childNodes].indexOf(n)); return p; };
+  const paths = orig.map(P);
+  const walk = (p, root) => p.reduce((x, i) => x.childNodes[i], root);
+  const cb = b.cloneNode(true), cf = walk(paths[0], cb), cl = walk(paths[1], cb);
+  const expected = (rep) => {
+    const lim = [cf.previousSibling, cl.nextSibling, cf.parentNode];
+    const inIsland = (x) => {
+      if (rep.edge && rep.edge.climb) return true;
+      for (let n = lim[0] ? lim[0].nextSibling : lim[2].firstChild; n && n !== lim[1]; n = n.nextSibling) if (n.contains(x)) return true;
+      return false;
+    };
+    let end = null;
+    if (rep.edge && rep.edge.addNl) {
+      const p = rep.island.path;
+      end = walk(p.slice(0, -1), cb);
+      end = [end, end.childNodes[p.at(-1) + rep.island.count] || null];
+    }
+    const h = d.createElement("div");
+    cf.before(h);
+    for (let n = cf; n;) {
+      const nx = n === cl ? null : n.nextSibling;
+      h.appendChild(n);
+      n = nx;
+    }
+    c.engine(h, () => null);
+    if (rep.filledCells) {
+      for (const cell of h.querySelectorAll("td,th")) if (!cell.querySelector("br,img,hr,table,ul,ol") && !/[^ \t\r\n]/.test(cell.textContent)) cell.append(d.createElement("br"));
+    }
+    h.replaceWith(...h.childNodes);
+    if (end) end[0].insertBefore(d.createTextNode("\n"), end[1]);
+    if (rep.normalised) {
+      for (const l of cb.querySelectorAll("ul,ol")) if (inIsland(l)) for (const k of [...l.childNodes]) if (k.nodeType === 3 && !k.data.trim()) k.remove();
+      for (const t of cb.querySelectorAll("table")) {
+        if ([...t.children].some((x) => x.nodeName === "TR")) {
+          const y = d.createElement("tbody");
+          y.append(...t.children);
+          t.append(y);
+        }
+      }
+      for (const p of cb.querySelectorAll("p,h1,h2,h3")) {
+        if (p.querySelector("table,p,div,ul,ol,blockquote")) {
+          const y = d.createElement("div");
+          for (const k of p.attributes) y.setAttribute(k.name, k.value);
+          y.append(...p.childNodes);
+          p.replaceWith(y);
+        }
+      }
+    }
+    return cb.innerHTML;
+  };
+  // hand the island to the door by path
+  r.door = await csEval(win, "const a=CS.island.resolve(arg.p[0],document.body),z=CS.island.resolve(arg.p[1],document.body);const t=performance.now(),r=CS.door.replace([a,z],(" + c.engine.toString() + "));return {...r,ms:Math.round(performance.now()-t)};", { p: paths });
+  if (c.settle) await sleep(c.settle);
+  else if (c.scrollTo !== undefined) await sleep(150);
+  const E = expected(r.door), A = b.innerHTML, S1 = selStr(d);
+  r.sel = [S0, S1];
+  const ek = Object.entries(r.door.edge || {}).filter((x) => x[1]).map((x) => x.join("=")).join(" ");
+  if (ek) r.note = "edge " + ek;
+  if (!r.door.ok) bad("doorDiff", r.door.diff || "not ok");
+  if (A !== E) bad("structure", sdiff(E, A));
+  if (E === B0) bad("engineNoOp", true);
+  if (d.queryCommandState("styleWithCSS") !== css0) bad("styleWithCSS changed", css0);
+  if (r.door.ok && r.door.inputEvents !== 1) bad("input events", r.door.inputEvents);
+  if (Math.abs(W.scrollY - Y0) > 0) bad("scroll", [Y0, W.scrollY]);
+  guardCheck("after");
+  if (!r.door.ok && c.stopOnFail !== false) { // was the message put back?
+    r.backAfterFail = b.innerHTML === B0;
+    r.pass = false;
+    r.note = (r.note || "") + " message put back: " + r.backAfterFail + ", undo calls " + r.door.undone;
+    return r;
+  }
+  const u = countUndo(win);
+  r.undoSteps = u.n - u0;
+  if (r.undoSteps !== 1) bad("steps", r.undoSteps);
+  if (u.first[0] !== B0) bad("undo(editor)", sdiff(B0, u.first[0] || ""));
+  if (b.innerHTML !== A) bad("redo(editor)", sdiff(A, b.innerHTML));
+  cmd(win, "cmd_undo");
+  await sleep(30);
+  if (b.innerHTML !== B0) bad("cmd_undo", sdiff(B0, b.innerHTML));
+  guardCheck("after undo");
+  if (c.settle) await sleep(c.settle);
+  else if (c.scrollTo !== undefined) await sleep(150);
+  r.selAfterUndo = selStr(d);
+  if (c.checkSel !== false && r.selAfterUndo !== S0) bad("selection after undo", [S0, r.selAfterUndo]);
+  r.scrollAfterUndo = W.scrollY - Y0;
+  if (r.scrollAfterUndo && c.undoScroll !== false) bad("scroll after undo", r.scrollAfterUndo);
+  cmd(win, "cmd_redo");
+  await sleep(30);
+  if (b.innerHTML !== A) bad("cmd_redo", sdiff(A, b.innerHTML));
+  r.selAfterRedo = selStr(d);
+  if (c.checkSel !== false && r.selAfterRedo !== S1) bad("selection after redo", [S1, r.selAfterRedo]);
+  pressKey(win, "z", { Control: true });
+  await sleep(30);
+  if (b.innerHTML !== B0) bad("Ctrl+Z", sdiff(B0, b.innerHTML));
+  pressKey(win, "y", { Control: true });
+  await sleep(30);
+  if (b.innerHTML !== A) bad("Ctrl+Y", sdiff(A, b.innerHTML));
+  if (c.type !== false) {
+    // typing after redo, with the selection as the program left it (collapsed first, as a click would)
+    const TYPED = "z~q";
+    const typeCheck = async (k, state) => {
+      if (c.typeAt) c.typeAt(d);
+      else {
+        const s = W.getSelection();
+        if (!s.isCollapsed) s.collapseToStart();
+      }
+      typeText(win, TYPED);
+      await sleep(50);
+      const h = b.innerHTML;
+      if (h.split(TYPED).length !== 2 || h.replace(TYPED, "") !== state) bad(k, sdiff(state, h.replace(TYPED, "")) || "typed text count " + (h.split(TYPED).length - 1));
+      cmd(win, "cmd_undo");
+      await sleep(30);
+      if (b.innerHTML !== state) bad(k + " undo", sdiff(state, b.innerHTML));
+    };
+    await typeCheck("typeAfterRedo", A);
+    cmd(win, "cmd_undo");
+    await sleep(30);
+    if (b.innerHTML !== B0) bad("undo after typing", sdiff(B0, b.innerHTML));
+    await typeCheck("typeAfterUndo", B0);
+  }
+  r.pass = !r.fail.length;
+  return r;
+}
+const lineOf = (r) => (r.pass ? "PASS " : "FAIL ") + r.name + " | undo steps " + (r.undoSteps ?? "-") + " | door " + (r.door ? r.door.ms + " ms" : "-")
+  + (r.fail.length ? " | " + r.fail.map((k) => k + ": " + kill(JSON.stringify(r[k]) || "", (arg && arg.wide) || 230)).join(" ;; ") : "") + (r.note ? " | " + r.note : "");
+async function runAll(cases, winOpts) {
+  const out = [];
+  for (const c of cases) {
+    if (arg && arg.only && !arg.only.some((x) => c.name.startsWith(x))) continue;
+    let r;
+    try {
+      const win = await freshWin(c.win || winOpts);
+      r = await runCase(win, c);
+    } catch (e) {
+      r = { name: c.name, pass: false, fail: ["error"], error: String(e) + " " + (e.stack || "").slice(0, 400) };
+    }
+    out.push(r);
+  }
+  closeAll();
+  const passed = out.filter((r) => r.pass).length;
+  return { lines: out.map(lineOf).concat([passed + " of " + out.length + " pass"]), passed, failed: out.length - passed, results: out };
+}

@@ -17,7 +17,8 @@
     "build": "node tools/build.mjs",
     "lint:output": "node tools/lint-output.mjs test/fixtures/pass.eml test/fixtures/reply.eml",
     "check:vendor": "node tools/check-vendor.mjs",
-    "check:scrub": "node tools/scrub-check.mjs"
+    "check:scrub": "node tools/scrub-check.mjs",
+    "make:expected": "node tools/make-expected.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -28,17 +28,42 @@
         "engine/css-text.js",
         "engine/sanitize.js",
         "engine/output-rules.js",
+        "engine/paste/detect.js",
+        "engine/paste/office-css.js",
+        "engine/paste/word.js",
+        "engine/paste/excel.js",
+        "engine/paste/pictures.js",
+        "engine/paste/clean.js",
+        "engine/paste/index.js",
+        "engine/island.js",
+        "engine/char.js",
+        "engine/para.js",
+        "engine/table-model.js",
+        "engine/table.js",
+        "compose/selection.js",
+        "compose/replace.js",
+        "compose/commands.js",
+        "compose/state.js",
         "compose/main.js"
       ]
     }
   ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "background.js"
+    ]
   },
   "options_ui": {
     "page": "ui/options/options.html"
   },
   "commands": {},
-  "permissions": ["compose", "menus", "storage", "scripting"],
-  "optional_permissions": ["clipboardRead"]
+  "permissions": [
+    "compose",
+    "menus",
+    "storage",
+    "scripting"
+  ],
+  "optional_permissions": [
+    "clipboardRead"
+  ]
 }

@@ -104,7 +104,13 @@ test("a margin beside a floated picture is accepted", () => {
   assert.deepEqual(lint(html.replace("margin: 0pt 6pt", "margin-right: 6pt")), []);
 });
 
-test("margin on a list or a division is a warning, not an error", () => {
+test("every text block may have a margin", () => {
+  for (const tag of ["div", "pre", "address", "blockquote"]) {
+    assert.deepEqual(lint(`<${tag} style="margin-top: 6pt; margin-bottom: 0pt">x</${tag}>`), [], tag);
+  }
+});
+
+test("margin on a list is a warning, not an error", () => {
   const found = lint("<ul style=\"margin: 0pt\"><li>x</li></ul>");
   assert.deepEqual(found.map((f) => [f.rule, f.severity]), [["margin-blocks", "warn"]]);
 });

@@ -1,0 +1,409 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// CS.door: replaces one part of the message ("island") with what an engine function makes of a
+// copy of it. The message changes only through one document.execCommand("insertHTML"), so one undo
+// step takes it back. Needs engine/{island,char}.js and compose/selection.js.
+//
+//   CS.door.replace(target, engine, opts) -> report
+//     target  an element, or [first, last] = a run of sibling nodes
+//     engine  function(view, map): edits the copy in place. view is a detached <div> that holds the
+//             copy of the target; map(node) is the copy of an original node (null outside the island).
+//             It may return an element of the copy: the caret goes into it. false: nothing to do.
+//     opts    content: true    the target is one block; try with its content alone first
+//             units: true      the engine splits and wraps text: keep the ends of the selection by
+//                              counting characters, not by node
+//   report: ok, unchanged (nothing to do, nothing inserted), error ("fence", "changed", "not-applied",
+//           "not-restored", "exception"), diff, edge, island, normalised, filledCells, inputEvents,
+//           undone, messageRestored
+(function (CS) {
+  "use strict";
+  const indexOf = (n) => Array.prototype.indexOf.call(n.parentNode.childNodes, n);
+  const maxOffset = (n) => (n.nodeType === 1 ? n.childNodes.length : n.data.length);
+  const describe = (n) => (!n ? "(nothing)" : n.nodeType === 3 ? `#text ${JSON.stringify(n.data.slice(0, 60))}`
+    : n.nodeType === 1 ? n.cloneNode(false).outerHTML.slice(0, 200) : n.nodeName);
+
+  // Same node, children not looked at. The editor marks what it inserted with _moz attributes,
+  // which are never written out.
+  const attrs = (n) => [...n.attributes].filter((x) => !x.name.startsWith("_moz"));
+  function sameShallow(a, b) {
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) return false;
+    if (a.nodeType !== 1) return a.data === b.data;
+    const x = attrs(a);
+    return x.length === attrs(b).length && x.every((k) => b.getAttribute(k.name) === k.value);
+  }
+  // First difference between two node lists, or null.
+  function firstDiff(want, got, where = "") {
+    const n = Math.max(want.length, got.length);
+    for (let i = 0; i < n; i++) {
+      const a = want[i], b = got[i], at = `${where}/${i}`;
+      if (!a || !b || !sameShallow(a, b)) return { at, want: describe(a), got: describe(b) };
+      const d = a.nodeType === 1 ? firstDiff(a.childNodes, b.childNodes, at) : null;
+      if (d) return d;
+    }
+    return null;
+  }
+
+  // The <br> at the very end of the island, or null. Tables are not concerned. Alone in its block
+  // (<p><br></p>) it is padding; behind a block or an empty span the editor doubles or drops it, so the island then
+  // needs a white-space node behind it.
+  function lastBr(holder) {
+    let n = holder.lastChild;
+    while (n && n.nodeType === 1 && n.nodeName !== "TABLE" && n.lastChild) n = n.lastChild;
+    if (!CS.island.isBr(n) || n.parentNode === holder) return null;
+    if (!n.previousSibling || CS.island.isBr(n.previousSibling)) return { br: n, padding: true };
+    return CS.island.isBlock(n.previousSibling) || !CS.char.units(n.previousSibling) ? { br: n, padding: false } : null;
+  }
+
+  // The editor or its HTML parser would do these anyway: rows get a <tbody>, a <p> or heading that
+  // holds a block becomes a <div>, white space directly inside a list goes. Done here first, so
+  // that the intended structure is the one that comes out.
+  function normalise(root) {
+    const doc = root.ownerDocument;
+    let n = 0;
+    for (const l of root.querySelectorAll("ul,ol,dl")) {
+      for (const c of [...l.childNodes]) if (CS.island.isWs(c)) { c.remove(); n++; }
+    }
+    for (const t of root.querySelectorAll("table")) {
+      let body = null;
+      for (const c of [...t.childNodes]) {
+        if (c.nodeName === "TR") {
+          if (!body) { body = doc.createElement("tbody"); c.before(body); }
+          body.appendChild(c);
+          n++;
+        } else if (c.nodeType === 1) body = null;
+      }
+    }
+    for (const p of root.querySelectorAll("p,h1,h2,h3,h4,h5,h6")) {
+      if (!p.querySelector("table,p,div,ul,ol,blockquote,hr,pre")) continue;
+      const d = doc.createElement("div");
+      for (const a of p.attributes) d.setAttribute(a.name, a.value);
+      d.append(...p.childNodes);
+      p.replaceWith(d);
+      n++;
+    }
+    return n;
+  }
+
+  // A cell with nothing to stand on (<td></td>) does not survive an insert: give it a <br>.
+  function fillCells(root) {
+    let n = 0;
+    for (const cell of root.querySelectorAll("td,th")) {
+      if (cell.querySelector("br,img,hr,table,ul,ol,input,video")) continue;
+      if (/[^ \t\r\n]/.test(cell.textContent)) continue;
+      let at = cell;
+      while (at.lastElementChild) at = at.lastElementChild;
+      at.appendChild(root.ownerDocument.createElement("br"));
+      n++;
+    }
+    return n;
+  }
+
+  // Two text nodes in a row come out of an insert as one: join them, and drop empty ones, before it.
+  function joinText(root, marks) {
+    const walker = root.ownerDocument.createTreeWalker(root, 4), texts = []; // text nodes
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) texts.push(n);
+    for (const n of texts) {
+      const p = n.previousSibling;
+      if (n.data && !(p && p.nodeType === 3)) continue;
+      for (const m of marks) {
+        if (m.m === n && p && p.nodeType === 3) Object.assign(m, { m: p, off: p.data.length + m.off });
+        else if (m.m === n) Object.assign(m, { m: n.parentNode, off: indexOf(n), next: n.nextSibling, prev: p });
+        if (m.prev === n) m.prev = p;
+        if (m.next === n) m.next = p ? null : n.nextSibling;
+      }
+      if (p && p.nodeType === 3) p.data += n.data;
+      n.remove();
+    }
+  }
+
+  // The editor scrolls to the selection in a later frame: put the position back now, in the next two
+  // frames, and once more when a picture without a size has loaded.
+  function keepScroll(sx, sy, imgs = []) {
+    scrollTo(sx, sy);
+    let n = 0, y = scrollY;
+    const put = () => { if (scrollX !== sx || scrollY !== sy) scrollTo(sx, sy); y = scrollY; };
+    const frame = () => { put(); if (++n < 2) requestAnimationFrame(frame); };
+    requestAnimationFrame(frame);
+    for (const i of imgs) {
+      if (!i.complete || !i.naturalWidth) i.addEventListener("load", () => { if (Math.abs(scrollY - y) < 2) put(); }, { once: true });
+    }
+  }
+  function caretVisible() {
+    let n = getSelection().focusNode;
+    if (!n) return false;
+    if (n.nodeType !== 1) n = n.parentNode;
+    const q = n.getBoundingClientRect();
+    return q.bottom > 0 && q.top < innerHeight;
+  }
+
+  // Undo leaves the whole island selected (the next key would delete it), redo puts the caret behind
+  // it. Both bring back the same node objects, so the journal keeps nodes and puts the right
+  // selection back. Only the selection is changed here.
+  let revision = 0;
+  const journal = [];
+  const isDone = (j) => (j.inserted ? j.inserted.isConnected && !j.original?.isConnected : !j.original.isConnected);
+
+  // An insert that was taken back stays in the redo list, and no command empties that list without
+  // leaving a step or a change. So its redo is refused, until a new edit drops it. above: the steps
+  // the user has undone since then; those can be redone.
+  let rejected = false, above = 0;
+
+  function onInput(event) {
+    revision++;
+    const undo = event.inputType === "historyUndo";
+    if (!undo && event.inputType !== "historyRedo") {
+      rejected = false;
+      return;
+    }
+    above += undo ? 1 : -1;
+    for (const j of journal) {
+      const done = isDone(j);
+      if (done === j.done) continue;
+      j.done = done;
+      if (done === undo) continue; // a node of this entry came or went with another step
+      const sx = scrollX, sy = scrollY; // the scroll of undo itself comes later
+      const want = done ? j.after : j.before;
+      if (CS.sel.set(want.ranges, want.back) && caretVisible()) keepScroll(sx, sy);
+    }
+  }
+  function onBeforeInput(event) {
+    if (event.inputType === "historyRedo" && rejected && above <= 0) event.preventDefault();
+  }
+  if (typeof document !== "undefined") {
+    document.addEventListener("input", onInput, true);
+    document.addEventListener("beforeinput", onBeforeInput, true);
+  }
+
+  // original: a node the insert removed, inserted: one it added (either may be null).
+  function remember(original, inserted, before, after) {
+    for (const j of journal) j.done = isDone(j);
+    if (!original && !inserted) return;
+    journal.push({ original, inserted, done: true, before, after });
+    if (journal.length > 200) journal.shift();
+  }
+
+  // Calls undo until isBack() says the message is as it was; `least` steps at the least. An undo with
+  // nothing left to undo sends no event. Returns what the report says about it.
+  function takeBack(isBack, least) {
+    let undone = 0, back = !least && isBack();
+    while (!back && undone < 6) {
+      const seen = revision;
+      document.execCommand("undo");
+      if (revision === seen) break;
+      undone++;
+      back = isBack();
+    }
+    if (!back) for (let i = 1; i < undone; i++) document.execCommand("redo"); // keep earlier steps
+    if (undone) {
+      rejected = true;
+      above = 0;
+    }
+    return { undone, messageRestored: back };
+  }
+
+  // The ways to insert, tried in this order; a failed one is undone before the next. "newline" puts a
+  // white-space node behind the island, for the ends that the editor would change.
+  function replace(target, engine, opts = {}) {
+    const [first, last] = Array.isArray(target) ? target : [target, target];
+    if (!CS.island.run(first, last) || !first.parentNode) throw new Error("the target is not a run of siblings");
+    if (CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
+    const ways = first === document.body ? ["content"] : opts.content ? ["content", "island", "newline"] : ["island", "newline"];
+    let rep = null, before = null;
+    for (const way of ways) {
+      rep = attempt([first, last], engine, opts, way);
+      if (rep.error === "changed") rep = attempt([first, last], engine, opts, way); // the message changed under the engine
+      if (rep.skip) continue;
+      if (rep.error !== "not-applied") return rep;
+      if (before) rep.undone += before;
+      before = rep.undone;
+      if (rep.edge.addNl) break;
+    }
+    return rep;
+  }
+
+  function attempt([t1, t2], engine, opts, way) {
+    const rep = { ok: false, error: null };
+    const content = way === "content";
+    const { pathOf, resolve } = CS.island;
+    const { first, last, edge } = content ? { first: t1, last: t1, edge: { content: true } } : CS.island.expand(t1, t2);
+    if (CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
+    if (way === "newline") edge.addNl = true;
+    rep.edge = edge;
+
+    // `parent` holds the nodes that are replaced, from `start` on; in the copy `box` holds them
+    const parent = content ? t1 : first.parentNode;
+    const originals = content ? [...t1.childNodes] : CS.island.run(first, last);
+    const start = content ? 0 : indexOf(first), countBefore = parent.childNodes.length;
+    const prev = content ? null : first.previousSibling, next = content ? null : last.nextSibling;
+    const copied = content ? [t1] : originals;
+    const shell = content ? [t1.cloneNode(false), t1.parentNode, t1.previousSibling, t1.nextSibling] : null;
+
+    // the copy; the ends of the selection in it
+    const seen = revision;
+    const holder = document.createElement("div");
+    for (const n of copied) holder.appendChild(n.cloneNode(true));
+    const box = content ? holder.firstChild : holder;
+    const beforeHtml = box.innerHTML;
+    rep.island = { path: pathOf(first, document.body), count: originals.length };
+    const copies = new Map();
+    const pair = (a, b) => {
+      copies.set(a, b);
+      for (let x = a.firstChild, y = b.firstChild; x; x = x.nextSibling, y = y.nextSibling) pair(x, y);
+    };
+    copied.forEach((n, i) => pair(n, holder.childNodes[i]));
+    const map = (node) => copies.get(node) || null;
+    rep.filledCells = fillCells(holder);
+    const sel = CS.sel.read();
+    const byUnits = opts.units && sel.ranges.length === 1;
+    // An end inside the island: {u} characters from its start, or {m, off} a node of the copy, with the
+    // nodes on both sides of the point. One outside: {n, off} or {fromEnd}.
+    const mark = (c, off, atEnd) => {
+      let m = map(c), at = off;
+      if (!m) {
+        if (c !== parent || off < start) return { n: c, off };
+        if (off >= start + originals.length) return { n: c, fromEnd: countBefore - off };
+        m = holder;
+        at = off - start;
+      }
+      if (byUnits) return { u: CS.char.offsetOf(holder, m, at), atEnd };
+      return m.nodeType === 1 ? { m, off: at, next: m.childNodes[at] || null, prev: m.childNodes[at - 1] || null, atEnd } : { m, off: at };
+    };
+    const marks = sel.ranges.map(([a, b, c, d]) => (a === c && b === d ? [mark(a, b, false)] : [mark(a, b, false), mark(c, d, true)]));
+
+    // the engine works on the copy and sees only the target, whatever the island is
+    const c1 = map(t1), c2 = map(t2), view = document.createElement("div");
+    c1.before(view);
+    for (let n = c1; n;) {
+      const following = n === c2 ? null : n.nextSibling;
+      view.appendChild(n);
+      n = following;
+    }
+    const leftovers = [...view.querySelectorAll("span")].filter(CS.char.isLeftover);
+    const same = view.innerHTML;
+    const caret = engine(view, map);
+    if (caret === false || view.innerHTML === same) return { ok: true, unchanged: true, error: null };
+    if (revision !== seen) return { ...rep, error: "changed" };
+    view.replaceWith(...view.childNodes);
+    for (const el of leftovers) {
+      if (el !== caret && holder.contains(el) && CS.char.isLeftover(el) && !marks.flat().some((m) => m.m === el)) el.remove();
+    }
+    rep.filledCells += fillCells(holder);
+    joinText(box, marks.flat());
+    if (content) {
+      // the editor adds a <br> to a content that ends in one, unless text stands before it
+      let tail = box;
+      while (tail.lastChild) tail = tail.lastChild;
+      if (tail === box || (tail.nodeType !== 3 && !(CS.island.isBr(tail) && tail.previousSibling && CS.char.units(tail.previousSibling) && !CS.island.isBr(tail.previousSibling)))) return { ...rep, skip: true, error: "not-applied" };
+    }
+    let end = content || edge.addNl ? null : lastBr(holder);
+    if (!content && !box.hasChildNodes() && countBefore === originals.length) { // the parent gets empty
+      box.append(document.createElement("br"));
+      if (!edge.addNl) end = { br: box.firstChild, padding: true };
+    }
+    if (end && !end.padding) edge.addNl = true;
+    if (edge.addNl) box.append("\n");
+    if (!content) rep.normalised = normalise(holder);
+    const intended = [...box.childNodes];
+    // Paths are taken now, from the copied nodes: they stay right when rows or items were added.
+    const toPath = (e) => {
+      let { m, off } = e;
+      if (e.u !== undefined) [m, off] = CS.char.pointAt(holder, e.u, e.atEnd);
+      else if (!m) return e;
+      else if (m.nodeType === 1) {
+        const near = (e.atEnd ? [e.prev, e.next] : [e.next, e.prev]).find((n) => n && box.contains(n));
+        if (near) [m, off] = [near.parentNode, indexOf(near) + (near === e.prev ? 1 : 0)];
+      }
+      return { path: pathOf(m, box), off };
+    };
+    const paths = caret ? [[{ path: pathOf(caret, box), off: 0 }]] : marks.map((ends) => ends.map(toPath));
+    // The editor adds a <br> to a last block that would be empty without one: leave out the one
+    // that is there already.
+    const pad = end && end.padding ? end.br : null;
+    const padParent = pad && pad.parentNode;
+    if (pad) { pad.remove(); edge.endBr = true; }
+    const html = box.innerHTML;
+    if (pad) padParent.append(pad);
+
+    // select the originals (this also clears a cell selection), one insertHTML
+    const sx = scrollX, sy = scrollY, s = getSelection(), r = document.createRange();
+    r.setStart(parent, start);
+    r.setEnd(parent, start + originals.length);
+    // Selected from outside to outside, a list is only emptied and the new items land in the old
+    // list element; with the end inside the list it is replaced. A table is the other way round.
+    if (!content && CS.island.isList(last)) r.setEnd(last, last.childNodes.length);
+    s.removeAllRanges();
+    s.addRange(r);
+    const inserting = revision;
+    const isBack = () => {
+      const now = [...parent.childNodes];
+      if (!parent.isConnected || now.length !== countBefore) return false;
+      const old = document.createElement("div");
+      for (const n of now.slice(start, start + originals.length)) old.appendChild(n.cloneNode(true));
+      return old.innerHTML === beforeHtml;
+    };
+    const giveUp = (error) => {
+      Object.assign(rep, takeBack(isBack, revision !== inserting ? 1 : 0));
+      rep.error = rep.messageRestored ? error : "not-restored";
+      CS.sel.set(sel.ranges, sel.back);
+      keepScroll(sx, sy);
+      return rep;
+    };
+    try {
+      document.execCommand("insertHTML", false, html);
+      rep.inputEvents = revision - inserting;
+
+      // compare before the selection is touched
+      const kids = [...parent.childNodes], got = kids.slice(start, start + intended.length);
+      const count = countBefore - originals.length + intended.length;
+      let d = null;
+      if (!parent.isConnected) d = { at: "parent", want: "same parent", got: "parent was removed" };
+      if (!d && shell && !(sameShallow(shell[0], t1) && shell[1] === t1.parentNode && shell[2] === t1.previousSibling && shell[3] === t1.nextSibling)) d = { at: "block", want: describe(shell[0]), got: describe(t1) };
+      if (!d) d = firstDiff(intended, got);
+      if (!d && kids.length !== count) d = { at: "count", want: String(count), got: String(kids.length), extra: describe(kids[start + intended.length]) };
+      if (!d && start > 0 && kids[start - 1] !== prev) d = { at: "previous sibling", want: describe(prev), got: describe(kids[start - 1]) };
+      if (!d && (kids[start + intended.length] || null) !== next) d = { at: "next sibling", want: describe(next), got: describe(kids[start + intended.length]) };
+      if (d) {
+        rep.diff = d;
+        return giveUp("not-applied");
+      }
+
+      // the selection
+      const at = (e) => {
+        if (e.path !== undefined) {
+          if (!e.path) return null;
+          const n = e.path.length ? resolve([start + e.path[0], ...e.path.slice(1)], parent) : parent;
+          return n ? [n, Math.min(n === parent ? start + e.off : e.off, maxOffset(n))] : null;
+        }
+        if (e.fromEnd !== undefined) return [parent, parent.childNodes.length - e.fromEnd];
+        return e.n.isConnected ? [e.n, Math.min(e.off, maxOffset(e.n))] : null;
+      };
+      let points = paths.map((ends) => ends.map(at));
+      if (!points.length || !points.flat().every(Boolean)) points = [[endOf(parent, start, intended.length)]];
+      const ranges = points.map(([a, b = a]) => [...a, ...b]);
+      CS.sel.set(ranges, sel.back && points[0].length > 1);
+      remember(originals[0] || null, parent.childNodes[start] && intended.length ? parent.childNodes[start] : null, sel, CS.sel.read());
+      keepScroll(sx, sy, kids.slice(start, start + intended.length).flatMap((n) => (n.nodeType === 1 ? [...n.querySelectorAll("img")] : [])));
+      rep.ok = true;
+      return rep;
+    } catch (e) {
+      console.error(e);
+      return giveUp("exception");
+    }
+  }
+
+  // Where the caret goes when its place is gone: the end of what was inserted. When nothing was, the
+  // place itself.
+  function endOf(parent, start, count) {
+    if (!count) return [parent, start];
+    let n = parent.childNodes[start + count - 1];
+    while (n.lastChild && n.lastChild.nodeType !== 8) n = n.lastChild;
+    return n.nodeType === 1 && /^(BR|IMG|HR)$/.test(n.nodeName) ? [n.parentNode, indexOf(n)] : [n, maxOffset(n)];
+  }
+
+  CS.door = {
+    replace, normalise, fillCells, firstDiff,
+    get revision() { return revision; },
+  };
+})((globalThis.CS = globalThis.CS || {}));

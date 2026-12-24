@@ -7,3 +7,11 @@
 - Sanitiser for foreign HTML, based on DOMPurify.
 - Output rules for HTML that other mail programs show correctly, and a checker for stored messages.
 - Reproducible build of two packages.
+- Command layer: replaces a table, list or run of paragraphs in one undo step, and leaves quotes and
+  signatures alone.
+- A selection over a quote or signature changes the own text on every side of it. A change that the
+  editor does not take is undone and cannot come back by redo.
+- First commands: strikethrough, font size in points, space before and after paragraphs.
+- End-to-end suites that run in Thunderbird.
+- Engine for pasting from Word, Excel and PowerPoint: mail-safe HTML in the modes keep, merge and text.
+- Table engine: grid model with spans, structure operations, borders, shading, widths, presets.

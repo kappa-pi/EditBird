@@ -1,0 +1,57 @@
+# End-to-end suites
+
+These run inside a real Thunderbird or Betterbird, through its Marionette port. They load the add-on
+from `src/` as a temporary add-on, open compose windows, type, run commands and read the message.
+Nothing is sent: keep the test profile without a working SMTP server.
+
+## A throw-away test profile
+
+Make a folder for the profile once and reuse it. Put a `user.js` in it that sets
+`marionette.port`, keeps the mail program from asking questions, and defines:
+
+- a Local Folders account,
+- two identities: `id1`, and `id2` with "compose in HTML" and an HTML signature,
+- `offline.send.unsent_messages` = 2, so that "Send later" only stores the message.
+
+Start it with a separate instance, never your everyday profile:
+
+```
+thunderbird -marionette -remote-allow-system-access -no-remote -profile <folder>
+```
+
+## Running a suite
+
+```
+python test/e2e/run.py <marionette port> test/e2e/<suite>.js
+```
+
+The runner needs only the Python standard library. It prints one line per check and
+`<suite>: PASS n / FAIL m`, and ends with code 0 when nothing failed.
+
+| Environment variable | Meaning |
+|---|---|
+| `CS_E2E_OUT` | folder for the results (`<suite>.json`) and the stored messages; `commands.js` needs it |
+| `CS_E2E_TIMEOUT` | seconds a suite may take (default 1800) |
+
+Stored messages that a suite returns are checked with `node tools/lint-output.mjs`; each file counts
+as one check.
+
+| Suite | What it checks |
+|---|---|
+| `smoke.js` | the add-on loads and typed text arrives |
+| `door.js` | the door when an insert fails, when the engine leaves nothing or has nothing to do |
+| `tables.js` | the door on tables: nesting, spans, neighbours, cell selections |
+| `big.js` | 1,000 cells, a picture of several MB, the scroll position |
+| `reply.js` | the door in a reply, next to the quote |
+| `chain.js` | several changes in a row, then undo and redo of all of them |
+| `lists.js` | the door on lists and runs of paragraphs |
+| `edges.js` | every kind of island against every neighbour and parent |
+| `commands.js` | the commands: undo and redo, selection, stored message, reply, refusals, messages, state |
+
+After the undo of a level A command Gecko may write the `style` attribute in its own form
+(`font-size: 14pt;` with a semicolon). The formatting is the same: where such a text already has a
+style, compare it through `CS.cssText`, not byte by byte.
+
+The door selects its island in one fixed way. Other ways (from before to after the island, its
+contents, from the first to the last text) were tried and break tables or lists; that evidence is not
+part of this repository.
