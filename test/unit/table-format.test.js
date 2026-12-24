@@ -1,0 +1,363 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import "../../src/vendor/purify.min.js";
+import "../../src/engine/css-text.js";
+import "../../src/engine/sanitize.js";
+import "../../src/engine/output-rules.js";
+import "../../src/engine/table-model.js";
+import "../../src/engine/table.js";
+
+const { CS } = globalThis;
+const { window } = new JSDOM("");
+const M = CS.tableModel;
+const T = CS.table;
+const FONT = { family: "Aptos", sizePt: 11 };
+
+function tableOf(html) {
+  const doc = window.document.implementation.createHTMLDocument("");
+  doc.body.innerHTML = html;
+  return doc.body.querySelector("table");
+}
+
+const make = (options) => tableOf(T.create(window.document,
+  { rows: 3, cols: 3, widthPx: 300, font: FONT, ...options }));
+const sel = (top, left, bottom = top, right = left) => ({ top, left, bottom, right });
+const cell = (table, row, col) => M.read(table).grid[row][col].el;
+const css = (table, row, col, name) => M.getStyle(cell(table, row, col), name);
+const side = (table, row, col, name) => M.formatBorder(M.sidesOf(cell(table, row, col))[name]);
+
+function assertClean(table) {
+  const html = table.outerHTML;
+  const errors = CS.out.lintHtml(html, { window }).filter((f) => f.severity === "error");
+  assert.deepEqual(errors, []);
+  assert.equal(CS.sanitize.clean(html, { window }).html, html);
+  assert.deepEqual(M.validate(M.read(table)), []);
+}
+
+// Both sides of every inner line say the same.
+function assertLines(table) {
+  const { grid, rowCount, colCount } = M.read(table);
+  const of = (c, name) => M.formatBorder(M.sidesOf(c.el)[name]);
+  for (let r = 0; r < rowCount; r += 1) {
+    for (let c = 0; c < colCount; c += 1) {
+      const here = grid[r][c];
+      const next = grid[r][c + 1];
+      const under = grid[r + 1]?.[c];
+      if (next && next !== here) assert.equal(of(here, "right"), of(next, "left"), `v ${r},${c}`);
+      if (under && under !== here) {
+        assert.equal(of(here, "bottom"), of(under, "top"), `h ${r},${c}`);
+      }
+    }
+  }
+}
+
+test("a new table follows the output rules and has a paragraph after it", () => {
+  const html = T.create(window.document, { rows: 2, cols: 3, widthPx: 500, font: FONT });
+  assert.ok(html.endsWith("</table><p><br></p>"));
+  const table = tableOf(html);
+  assert.equal(table.getAttribute("cellspacing"), "0");
+  assert.equal(table.getAttribute("cellpadding"), "4");
+  assert.equal(table.getAttribute("width"), "500");
+  assert.deepEqual(Array.from(table.querySelectorAll("tr:first-child td"),
+    (c) => c.getAttribute("width")), ["167", "166", "167"]);
+  for (const td of table.querySelectorAll("td")) {
+    assert.equal(td.innerHTML, "<br>");
+    assert.match(td.getAttribute("style"), /font-family: Aptos, .*font-size: 11pt/);
+    assert.ok(!td.hasAttribute("class"));
+  }
+  assertClean(table);
+  assert.throws(() => T.create(window.document, { rows: 0, cols: 1 }), TypeError);
+  assert.throws(() => T.create(window.document, { rows: 1, cols: 1, preset: "x" }), TypeError);
+});
+
+test("six presets on a new and on an existing table", () => {
+  assert.deepEqual(T.presets(), ["grid", "plain", "header", "banded", "price", "none"]);
+  for (const name of T.presets()) {
+    const fresh = make({ preset: name });
+    assertClean(fresh);
+    assertLines(fresh);
+    const table = make({ preset: "header" });
+    T.merge(table, sel(1, 0, 2, 1));
+    assert.equal(T.preset(table, name).ok, true);
+    assertClean(table);
+    assertLines(table);
+  }
+  const grid = make({ preset: "grid" });
+  assert.equal(css(grid, 1, 1, "border"), "0.5pt solid #000000");
+  assert.equal(css(make({ preset: "plain" }), 1, 1, "border"), "none");
+  const header = make({ preset: "header" });
+  assert.equal(cell(header, 0, 0).localName, "th");
+  assert.equal(css(header, 0, 0, "font-weight"), "bold");
+  assert.equal(cell(header, 0, 0).getAttribute("bgcolor"), "#d9d9d9");
+  const banded = make({ preset: "banded" });
+  assert.deepEqual([0, 1, 2].map((r) => cell(banded, r, 0).getAttribute("bgcolor")),
+    ["#f2f2f2", null, "#f2f2f2"]);
+  const price = make({ preset: "price" });
+  assert.equal(css(price, 0, 2, "text-align"), "right");
+  assert.equal(css(price, 0, 0, "text-align"), null);
+  assert.equal(css(price, 2, 0, "font-weight"), "bold");
+  assert.equal(side(price, 2, 0, "top"), "1pt solid #000000");
+  assert.equal(side(price, 1, 0, "bottom"), "1pt solid #000000");
+  T.preset(price, "none");
+  assert.doesNotMatch(price.innerHTML, /border|bgcolor|background/);
+  assert.equal(css(price, 0, 2, "text-align"), "right");
+  assert.equal(css(price, 2, 0, "font-weight"), "bold");
+  assert.equal(T.preset(price, "x").ok, false);
+});
+
+test("shading sets and removes colour and bgcolor", () => {
+  const table = make();
+  assert.equal(T.shading(table, sel(0, 0, 0, 1), "red").ok, true);
+  assert.equal(cell(table, 0, 1).getAttribute("bgcolor"), "#ff0000");
+  assert.equal(css(table, 0, 1, "background-color"), "#ff0000");
+  assert.equal(cell(table, 0, 2).getAttribute("bgcolor"), null);
+  assertClean(table);
+  T.shading(table, null, "none");
+  assert.doesNotMatch(table.outerHTML, /bgcolor|background/);
+  assert.equal(T.shading(table, null, "no colour").ok, false);
+});
+
+test("shading of a row or the table moves to the cells", () => {
+  const table = tableOf("<table bgcolor=\"#111111\"><tbody><tr bgcolor=\"#222222\"><td>a</td>"
+    + "<td>b</td></tr><tr><td>c</td><td>d</td></tr></tbody></table>");
+  T.shading(table, sel(0, 0), "none");
+  assert.equal(table.getAttribute("bgcolor"), null);
+  assert.deepEqual(Array.from(table.querySelectorAll("td"), (c) => c.getAttribute("bgcolor")),
+    [null, "#222222", "#111111", "#111111"]);
+});
+
+test("borders: every preset keeps the neighbours in step", () => {
+  for (const preset of ["grid", "outside", "inside", "none", "top", "bottom", "left", "right"]) {
+    const table = make({ preset: "plain" });
+    T.merge(table, sel(0, 0, 1, 0));
+    T.merge(table, sel(2, 1, 2, 2));
+    assert.equal(T.borders(table, sel(1, 1), { preset, width: 1.5, style: "dashed",
+      color: "#ff0000" }).ok, true, preset);
+    assertLines(table);
+    assertClean(table);
+  }
+});
+
+test("borders: presets draw the lines they name", () => {
+  const RED = "1pt double #ff0000";
+  const spec = { width: 1, style: "double", color: "red" };
+  const drawn = (preset) => {
+    const table = make({ preset: "plain" });
+    T.borders(table, sel(1, 1), { preset, ...spec });
+    return ["top", "right", "bottom", "left"].filter((s) => side(table, 1, 1, s) === RED);
+  };
+  assert.deepEqual(drawn("outside"), ["top", "right", "bottom", "left"]);
+  assert.deepEqual(drawn("inside"), []);
+  for (const name of ["top", "right", "bottom", "left"]) assert.deepEqual(drawn(name), [name]);
+  const table = make({ preset: "plain" });
+  T.borders(table, null, { preset: "inside", ...spec });
+  assert.equal(side(table, 1, 1, "top"), RED);
+  assert.equal(side(table, 0, 0, "top"), "none");
+  assert.equal(side(table, 0, 0, "right"), RED);
+  T.borders(table, sel(0, 0), { sides: ["right"], style: "none" });
+  assert.equal(side(table, 0, 1, "left"), "none");
+});
+
+test("borders: a spanning neighbour is one line along its whole side", () => {
+  const table = make({ preset: "grid" });
+  T.merge(table, sel(0, 0, 2, 0));
+  T.borders(table, sel(1, 1), { preset: "left", width: 2.25 });
+  assert.equal(side(table, 0, 0, "right"), "2.25pt solid #000000");
+  assert.equal(side(table, 2, 1, "left"), "2.25pt solid #000000");
+  assertLines(table);
+});
+
+test("borders: the width is capped and bad values are refused", () => {
+  const table = make();
+  T.borders(table, null, { preset: "grid", width: 20 });
+  assert.equal(css(table, 0, 0, "border"), "6pt solid #000000");
+  for (const spec of [{}, { preset: "x" }, { sides: ["middle"] }, { preset: "grid", width: 0 },
+    { preset: "grid", style: "wavy" }, { preset: "grid", color: "x" }]) {
+    assert.deepEqual(T.borders(table, null, spec),
+      { ok: false, caret: null, selection: null, reason: "value" });
+  }
+});
+
+test("a border=\"1\" table keeps its look when one side changes", () => {
+  const table = tableOf("<table border=\"1\"><tbody><tr><td>a</td><td>b</td></tr></tbody></table>");
+  T.borders(table, sel(0, 0), { preset: "top", width: 3 });
+  assert.equal(table.getAttribute("border"), null);
+  assert.equal(side(table, 0, 0, "top"), "3pt solid #000000");
+  assert.equal(side(table, 0, 1, "top"), "0.75pt solid #808080");
+});
+
+const widths = (table, row = 0) => Array.from(table.querySelectorAll("tr")[row].children,
+  (c) => c.getAttribute("width"));
+
+test("column width in px moves the table width; in % the others give way", () => {
+  const table = make();
+  T.columnWidth(table, sel(0, 0), 150);
+  assert.deepEqual(widths(table, 2), ["150", "100", "100"]);
+  assert.equal(table.getAttribute("width"), "350");
+  T.columnWidth(table, sel(0, 0), 50, "%");
+  assert.deepEqual(widths(table), ["50%", "25%", "25%"]);
+  assert.equal(css(table, 0, 0, "width"), "50%");
+  assertClean(table);
+  assert.equal(T.columnWidth(table, null, 50, "%").ok, false);
+  assert.equal(T.columnWidth(table, sel(0, 0), 100, "%").ok, false);
+  assert.equal(T.columnWidth(table, sel(0, 0), 0).ok, false);
+});
+
+test("table width scales the columns, distribute evens them", () => {
+  const table = make();
+  T.columnWidth(table, sel(0, 0), 200);
+  T.tableWidth(table, 600);
+  assert.deepEqual(widths(table), ["300", "150", "150"]);
+  assert.equal(css(table, 0, 0, "width"), "300px");
+  T.distributeColumns(table, sel(0, 0, 0, 1));
+  assert.deepEqual(widths(table), ["225", "225", "150"]);
+  T.distributeColumns(table, null);
+  assert.deepEqual(widths(table), ["200", "200", "200"]);
+  T.tableWidth(table, 100, "%");
+  assert.equal(table.getAttribute("width"), "100%");
+  assert.deepEqual(widths(table), ["33.33%", "33.34%", "33.33%"]);
+  assertClean(table);
+});
+
+test("row height goes on the cells of the row, not on spanning ones", () => {
+  const table = make();
+  T.merge(table, sel(0, 0, 1, 0));
+  T.rowHeight(table, sel(0, 1), 40);
+  assert.equal(cell(table, 0, 1).getAttribute("height"), "40");
+  assert.equal(css(table, 0, 2, "height"), "40px");
+  assert.equal(cell(table, 0, 0).getAttribute("height"), null);
+  assertClean(table);
+  T.rowHeight(table, sel(0, 1), null);
+  assert.doesNotMatch(table.outerHTML, /height/);
+  assert.equal(T.rowHeight(table, null, -1).ok, false);
+});
+
+test("header row and header cell toggle and keep the attributes", () => {
+  const table = make();
+  cell(table, 0, 0).setAttribute("data-cs-style", "k");
+  T.headerRow(table, null);
+  assert.equal(table.querySelectorAll("th").length, 3);
+  assert.equal(cell(table, 0, 0).getAttribute("data-cs-style"), "k");
+  assert.equal(css(table, 0, 0, "text-align"), "center");
+  assertClean(table);
+  T.headerRow(table, null);
+  assert.equal(table.querySelectorAll("th").length, 0);
+  assert.doesNotMatch(table.outerHTML, /bold|center/);
+  T.headerCell(table, sel(1, 1));
+  assert.equal(cell(table, 1, 1).localName, "th");
+  assert.equal(table.querySelectorAll("th").length, 1);
+  T.headerCell(table, sel(1, 1), true);
+  assert.equal(cell(table, 1, 1).localName, "th");
+});
+
+test("table position, padding and alignment", () => {
+  const table = make();
+  for (const [where, left, right] of [["center", "auto", "auto"], ["right", "auto", "0pt"],
+    ["left", "0pt", "auto"]]) {
+    T.position(table, where);
+    assert.equal(table.getAttribute("align"), where === "center" ? "center" : null);
+    assert.equal(M.getStyle(table, "margin-left"), left);
+    assert.equal(M.getStyle(table, "margin-right"), right);
+    assertClean(table);
+  }
+  T.cellPadding(table, sel(0, 0), 3);
+  assert.equal(css(table, 0, 0, "padding"), "3pt");
+  assert.equal(css(table, 0, 1, "padding"), "3pt");
+  T.cellPadding(table, null, { top: 1, right: 6, bottom: 1, left: 6 });
+  assert.equal(css(table, 2, 2, "padding"), "1pt 6pt");
+  assert.equal(table.getAttribute("cellpadding"), "8");
+  T.align(table, sel(0, 0), "right");
+  T.valign(table, sel(0, 0), "middle");
+  assert.equal(cell(table, 0, 0).getAttribute("align"), "right");
+  assert.equal(css(table, 0, 0, "text-align"), "right");
+  assert.equal(cell(table, 0, 0).getAttribute("valign"), "middle");
+  assert.equal(css(table, 0, 0, "vertical-align"), "middle");
+  assertClean(table);
+  T.align(table, sel(0, 0), null);
+  T.valign(table, sel(0, 0), null);
+  assert.equal(cell(table, 0, 0).getAttribute("align"), null);
+  assert.equal(css(table, 0, 0, "vertical-align"), null);
+  assert.equal(T.align(table, null, "middle").ok, false);
+  assert.equal(T.valign(table, null, "center").ok, false);
+  assert.equal(T.cellPadding(table, null, -1).ok, false);
+  assert.equal(T.position(table, "top").ok, false);
+});
+
+test("formatting works on row spans, column spans, a nested table, ragged rows and thead", () => {
+  const source = "<table><thead><tr><th colspan=\"2\">h</th><th>i</th></tr></thead><tbody>"
+    + "<tr><td rowspan=\"2\">a</td><td><table><tbody><tr><td>x</td></tr></tbody></table></td>"
+    + "<td>c</td></tr><tr><td>d</td></tr></tbody></table>";
+  const inner = tableOf(source).querySelector("table").outerHTML;
+  for (const [op, ...args] of [["shading", "#eeeeee"], ["borders", { preset: "grid" }],
+    ["rowHeight", 30], ["align", "center"], ["valign", "top"], ["cellPadding", 2]]) {
+    const table = tableOf(source);
+    assert.equal(T[op](table, null, ...args).ok, true, op);
+    assert.deepEqual(M.validate(M.read(table)), [], op);
+    assert.equal(table.querySelector("table").outerHTML, inner, op);
+  }
+});
+
+test("price list: a cell that reaches into the last row belongs to the total row", () => {
+  const table = make({ preset: "grid" });
+  T.merge(table, sel(1, 0, 2, 0));
+  T.preset(table, "price");
+  assert.equal(css(table, 1, 0, "font-weight"), "bold");
+  assert.equal(css(table, 1, 1, "font-weight"), null);
+  assert.equal(side(table, 1, 0, "top"), "1pt solid #000000");
+  assert.equal(side(table, 2, 1, "top"), "1pt solid #000000");
+  assert.equal(side(table, 1, 1, "top"), "none");
+  assertLines(table);
+});
+
+test("formatting calls give back the selection that came in", () => {
+  const table = make();
+  const box = sel(1, 1, 2, 2);
+  assert.deepEqual(T.shading(table, box, "red"),
+    { ok: true, caret: { row: 1, col: 1 }, selection: box, reason: null });
+  assert.deepEqual(T.headerRow(table, box).selection, box);
+  assert.equal(T.headerRow(table, null).selection, null);
+  assert.equal(T.position(table, "center").selection, null);
+});
+
+test("header off takes away only what header on writes", () => {
+  const table = make();
+  T.align(table, sel(0, 1), "right");
+  M.setStyle(cell(table, 0, 2), { "font-weight": "700" });
+  T.headerRow(table, null, true);
+  T.headerRow(table, null, false);
+  assert.equal(table.querySelectorAll("th").length, 0);
+  assert.equal(css(table, 0, 0, "font-weight"), null);
+  assert.equal(css(table, 0, 0, "text-align"), null);
+  assert.equal(cell(table, 0, 0).getAttribute("align"), null);
+  assert.equal(css(table, 0, 1, "text-align"), "right");
+  assert.equal(css(table, 0, 2, "font-weight"), "700");
+  assert.equal(css(table, 0, 2, "text-align"), "center");
+});
+
+test("a preset leaves the writer's own header cells, bold and alignment", () => {
+  for (const name of T.presets()) {
+    const table = make({ preset: "header" });
+    T.headerCell(table, sel(1, 0), true);
+    T.align(table, sel(1, 1), "center");
+    T.valign(table, sel(1, 1), "middle");
+    M.setStyle(cell(table, 1, 1), { "font-weight": "bold" });
+    T.shading(table, sel(1, 1), "red");
+    T.preset(table, name);
+    assert.equal(cell(table, 1, 0).localName, "th", name);
+    assert.equal(css(table, 1, 1, "font-weight"), "bold", name);
+    assert.equal(css(table, 1, 1, "text-align"), "center", name);
+    assert.equal(css(table, 1, 1, "vertical-align"), "middle", name);
+    assert.equal(cell(table, 1, 1).getAttribute("bgcolor"), null, name);
+    // The header row of the preset before goes; "none" takes only its shading.
+    const isHeader = name === "header" || name === "none";
+    assert.equal(cell(table, 0, 0).localName, isHeader ? "th" : "td", name);
+    assert.equal(css(table, 0, 0, "font-weight"), isHeader ? "bold" : null, name);
+    assertClean(table);
+    assertLines(table);
+  }
+});
