@@ -409,5 +409,8 @@
   },
   "libraryWinFileEmpty": {
     "message": "Δεν υπάρχουν γρήγορα τμήματα στο αρχείο."
+  },
+  "libraryWinServes": {
+    "message": "Μήνυμα: $1"
   }
 }

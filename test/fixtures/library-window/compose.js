@@ -67,6 +67,7 @@ export function fakeMail(more = {}) {
       getAll: async () => mail.windows,
       get: async (id) => mail.windows.find((w) => w.id === id),
       update: async () => null,
+      getCurrent: async () => ({ id: 99 }),
       onFocusChanged: event(),
       onRemoved: event(),
     },
@@ -80,7 +81,7 @@ export function fakeMail(more = {}) {
         .replace(/\$(\d)/g, (all, n) => String([subs].flat()[n - 1] ?? "")),
       getUILanguage: () => "en",
     },
-    runtime: { getURL: (path) => path },
+    runtime: { getURL: (path) => path, onMessage: event() },
   };
   return mail;
 }

@@ -9,8 +9,8 @@
 //   {cs: "block.context"}    the persons and the subject of the message, and a token for them
 //   {cs: "block.insert", html, text, token}  inserts a filled block, in one undo step
 // and registers the commands blocks.window, blocks.saveSelection and blocks.expand. F3 expands the
-// short name before the caret; without one the key keeps its meaning. Needs engine/{island,fields,
-// blocks}.js and compose/{selection,replace,commands}.js.
+// short name before the caret; without one the key keeps its meaning. Needs vendor/purify.min.js,
+// engine/{css-text,sanitize,island,fields,blocks}.js and compose/{selection,replace,commands}.js.
 (function (CS) {
   "use strict";
   if (CS.libraryWindow) return; // put in twice: one set of listeners serves
@@ -302,9 +302,11 @@
     return found.ok ? found.target : null;
   }
 
-  // The nodes of the block, as nodes of the message document. Parsed where nothing is loaded.
+  // The nodes of the block, as nodes of the message document. Sanitised here, whoever sent the HTML
+  // (what is clean already stays as it is), and parsed where nothing is loaded.
   function nodesOf(html) {
-    const parsed = new DOMParser().parseFromString(`<!DOCTYPE html><body>${html}`, "text/html");
+    const clean = CS.sanitize.clean(html, { window, own: true }).html;
+    const parsed = new DOMParser().parseFromString(`<!DOCTYPE html><body>${clean}`, "text/html");
     return [...parsed.body.childNodes].map((node) => document.importNode(node, true));
   }
   const isBlockNode = (n) => n.nodeType === 1 && (BLOCK.test(n.nodeName) || !!n.querySelector(BLOCKS));
@@ -490,7 +492,7 @@
     const made = await browser.runtime.sendMessage({ cs: "block.expand", id: found.id }).catch(() => null);
     if (!made?.ok) {
       // a field the message cannot fill is asked for in the window
-      if (made?.error === "needs-window") await browser.runtime.sendMessage({ cs: "library.open" });
+      if (made?.error === "needs-window") await browser.runtime.sendMessage({ cs: "library.open", block: found.id });
       return result(false, made?.error ?? "not-ready");
     }
     const [a, ao, b, bo] = found.points;

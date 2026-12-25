@@ -140,6 +140,9 @@
   "sourceWinPartOwn": {
     "message": "Another part of your text"
   },
+  "sourceWinPartOther": {
+    "message": "Another part of your text: $1. To edit it, put the caret in it in the message and press Read again."
+  },
   "sourceWinPartHolds": {
     "message": "Block that holds a part you did not write"
   },
@@ -233,6 +236,9 @@
   "sourceWinWhatComment": {
     "message": "comment"
   },
+  "sourceWinWhatMark": {
+    "message": "mark of a quote or signature ($1); the element stays"
+  },
   "sourceWinWhatHidden": {
     "message": "hidden element <$1>"
   },
@@ -268,6 +274,9 @@
   },
   "sourceWinWhyComment": {
     "message": "comments are not sent"
+  },
+  "sourceWinWhyMark": {
+    "message": "it would turn your own text into a part you did not write"
   },
   "sourceWinWhyHidden": {
     "message": "hidden content is removed with its element"
@@ -389,6 +398,9 @@
   "sourceWinRuleNotChecked": {
     "message": "Only the first 1,000 elements were checked."
   },
+  "sourceWinRuleClosedTag": {
+    "message": "The tag <$1> is left open (line $2, column $3). It is closed at the end of its block."
+  },
   "sourceWinRuleOther": {
     "message": "Rule $1."
   },
@@ -397,6 +409,12 @@
   },
   "sourceWinAskFence": {
     "message": "You changed a part you did not write ($1)."
+  },
+  "sourceWinAskAnew": {
+    "message": "The mail program writes each changed paragraph, list or table anew and may fill its empty cells; everything else in that part stays as it is."
+  },
+  "sourceWinAskSteps": {
+    "message": "Undoing it in the message takes at least $1 steps."
   },
   "sourceWinAskRemoved": {
     "message": "The following will be removed from what you changed, also what stood there before."
@@ -497,6 +515,15 @@
   "sourceWinErrorNotApplied": {
     "message": "The changes could not be applied. The message is as it was."
   },
+  "sourceWinErrorNotAppliedAt": {
+    "message": "The mail program did not take the change at this place: $1, “$2”. The message is as it was."
+  },
+  "sourceWinErrorPartTooLarge": {
+    "message": "The change is too large for one go: the tables, lists or paragraphs it writes anew have $1 elements, and $2 is the most. The message is as it was. Change fewer places at a time, or text inside single cells."
+  },
+  "sourceWinErrorTooManyPlaces": {
+    "message": "The change has $1 separate places, and $2 is the most in one go. The message is as it was. Change fewer places at a time."
+  },
   "sourceWinErrorNotRestored": {
     "message": "The changes could not be applied, and the message could not be put back. Check it and use Ctrl+Z there."
   },
@@ -508,5 +535,8 @@
   },
   "sourceWinErrorFailed": {
     "message": "Something went wrong."
+  },
+  "sourceWinHeld": {
+    "message": "The message was not sent: this window has changes that are not in it. Apply them, or press Cancel to drop them, and send again."
   }
 }

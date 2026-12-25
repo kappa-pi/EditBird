@@ -16,11 +16,11 @@
 //   close   closes the window
 //   wait    how long an answer may take, in ms
 
-import { errorName, readAnswer, tooLarge } from "./model.js";
+import { errorName, partName, readAnswer, tooLarge } from "./model.js";
 
 export const BIG = 20000; // characters from which work is announced before it starts
 export const SLOW_MS = 300;
-export const WAIT_MS = 30000;
+export const WAIT_MS = 120000;
 const KEPT_IDS = 1000001; // folds of a text that was kept get numbers from here on
 
 const NOTHING = { problems: [], removed: [], lint: [] };
@@ -104,6 +104,14 @@ export function createFlow({ CS, window, editor, send, ask, ui, close, wait = WA
     if (answer.error === "bad-answer") {
       if (data) data.token = null;
       ui.ready(false);
+    }
+    if (answer.where?.excerpt && ["not-applied", "refused"].includes(answer.error)) {
+      ui.say([["sourceWinErrorNotAppliedAt", { key: partName(answer.where) }, answer.where.excerpt]]);
+      return;
+    }
+    if (answer.size !== undefined) {
+      ui.say([[errorName(answer.error), answer.size, answer.limit]]);
+      return;
     }
     const large = answer.problems?.map((p) => tooLarge(p.message)).find(Boolean) ?? "sourceWinTooLimits";
     ui.say([answer.error === "too-large"
@@ -210,11 +218,11 @@ export function createFlow({ CS, window, editor, send, ask, ui, close, wait = WA
     const errors = idle ? [] : result.lint.filter((f) => f.severity === "error" && f.added);
     const agreed = { removed: result.removed.length > 0, fence: fence.length > 0 };
     if (agreed.removed || agreed.fence || errors.length) {
-      const choice = await question(text, { kind: "apply", removed: result.removed, fence, lint: errors });
+      const choice = await question(text, { kind: "apply", removed: result.removed, fence, lint: errors, steps: change.length });
       if (choice !== "apply") return choice?.goto ? choice : "back";
     }
     if (gone) return "gone";
-    if (!idle) return post(text, agreed);
+    if (!idle) return post(text, agreed, result.lint.filter((f) => f.rule === "closed-tag"));
     // what was agreed to be removed is all that was new: the text goes back to the message's
     if (agreed.removed) {
       editor.setText(data.baseline);
@@ -224,7 +232,8 @@ export function createFlow({ CS, window, editor, send, ask, ui, close, wait = WA
     return "nothing";
   }
 
-  async function post(text, agreed) {
+  // closed: tags that the text left open. What was done about them is said after Apply as well.
+  async function post(text, agreed, closed) {
     const answer = await call({ cs: "source.apply", scope: data.scope, token: data.token, text, folds: folds(), agreed });
     if (answer.ok) {
       const caret = editor.position();
@@ -234,6 +243,7 @@ export function createFlow({ CS, window, editor, send, ask, ui, close, wait = WA
       if (data.token === null) ui.say([["sourceWinGone"]]);
       else if (!steps) ui.say([["sourceWinNothing"]]);
       else ui.say([steps > 1 ? ["sourceWinAppliedSteps", steps] : ["sourceWinApplied"]]);
+      if (closed.length) ui.report({ ...NOTHING, lint: closed.map((f) => ({ ...f, done: true })) });
       return steps ? "applied" : "nothing";
     }
     if (answer === GONE) return "gone";
@@ -247,7 +257,7 @@ export function createFlow({ CS, window, editor, send, ask, ui, close, wait = WA
       });
       if (choice !== "apply") return choice?.goto ? choice : "back";
       if (gone) return "gone";
-      return post(text, { ...agreed, [what]: true });
+      return post(text, { ...agreed, [what]: true }, closed);
     }
     if (answer.error === "problems") {
       ui.report({ ...NOTHING, problems: answer.problems ?? [] });

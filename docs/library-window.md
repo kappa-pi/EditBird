@@ -15,15 +15,23 @@ The window never changes a message itself. It asks the compose tab.
 
 ## Opening
 
-One window in all: `ui/library/library.html?window=<id of the compose window it was opened from>`,
-as a popup of 760 x 560 pixels. It is usable from 480 x 360. The background page keeps it single, as it
-does with the pinned panel: it asks `runtime.sendMessage({ "cs": "library?" })`; an open window answers
-`{ windowId }` and is brought to the front with `windows.update(windowId, { focused: true })`; without an
-answer it is created. Two requests to open it run one after the other.
+One window for each compose window: `ui/library/library.html?window=<id of the compose window>`, as a
+popup of 760 x 560 pixels. It is usable from 480 x 360. It serves that compose window and no other: a
+selection is saved from it and a block is only ever written into it. Its first line names the message
+("Message: <subject>", "(no subject)" without one). It closes when its compose window closes, also
+with a form open.
 
-Without a compose window `?window=` stays empty. The window then says that no message is being
-written; the library can be used, only saving a selection and inserting are refused (`not-ready`).
-It serves the compose window that had the focus last, from the moment one has it.
+The compose side asks for it with `runtime.sendMessage({ "cs": "library.open" })`, which the background
+page answers: `save: true` opens it on the form of a new block from the selection (`?save=1`), and
+`block: <id>` opens it with that block chosen (`?block=<id>`), for F3 on a block with fields that the
+message cannot fill. The background page keeps one for each compose window: it asks
+`{ "cs": "library?", "compose": <compose window id> }`; the open window of that compose window answers
+`{ windowId }` and is brought to the front with `windows.update(windowId, { focused: true })`, then told
+`{ "cs": "library.show", "compose", "block" }` or `{ "cs": "library.save", "compose" }` (an open form
+stays as it is). Without an answer it is created. Two requests to open it run one after the other.
+
+A page without `?window=` serves no message. It says that no message is being written; the library can
+be used, only saving a selection and inserting are refused (`not-ready`).
 
 ## What it does
 
@@ -105,8 +113,10 @@ Errors: `not-ready`, `failed` (the message is there but cannot be read).
 
 ### `{ "cs": "block.insert", "html": ..., "text": ..., "token": ... }`
 
-Inserts a filled block at the caret, in one undo step; a selection is replaced. `html` is sanitised
-already. In a plain text message `text` is inserted instead, its line ends as line breaks; that is no
+Inserts a filled block at the caret, in one undo step; a selection is replaced. The compose side
+sanitises `html` itself (`CS.sanitize.clean`) before it goes through the door, whoever sent it; HTML
+that is clean already is not changed by that, except that it loses the marks of a quote, a reply line, a
+forwarded message and a signature (`own: true`): what is inserted is the writer's own text. In a plain text message `text` is inserted instead, its line ends as line breaks; that is no
 error. `token` is the one of the `block.context` the fields were filled from.
 
 The pictures of the block stand in `html` as `data:` addresses. `html` may have 500,000 characters of
@@ -120,9 +130,6 @@ present one; the window then asks: insert with the new values, read again, or ca
 caret is in a quote, a forwarded message or a signature), `not-ready`, `not-applied`, `not-restored`
 (it failed and the message could not be put back), `too-large` (the editor cannot take it),
 `bad-argument` (`html`, `text` or `token` is no text), `failed`.
-
-The window also answers `changed` by itself when another message has the focus than the one the
-fields were filled from.
 
 ### `{ "cs": "focus" }`
 
@@ -138,35 +145,35 @@ The message exists already: after "Insert and close" it gives the keyboard back 
 | `quickPartsUnread` | copies (at most 3) of a stored library that could not be read whole, taken before it was written over |
 | `settings` | read only: `language` |
 
-Every change reads the store again before writing, and `storage.onChanged` reloads what changed. An
+Every change reads the store again before writing, under a lock that all windows of the library share
+(`navigator.locks`), and `storage.onChanged` reloads what changed. An
 insert reads and writes `quickPartsUsed` and `quickPartsValues` only. `quickPartsUnread` is read only
 when a copy is added to it; nothing in the window shows the copies. A library whose `version` is
 higher than 1 was written by a later version of the add-on: it is shown empty, every change is refused
 with one sentence, and nothing is written.
 
-A full library has 25 MiB. Whether `storage.local` takes that without the permission
-`unlimitedStorage` has to be tried in the mail program. A write that fails is "That did not work", and
-the library stays as it was.
+A full library has 25 MiB; the add-on has the permission `unlimitedStorage`. A write that fails is
+"That did not work", and the library stays as it was.
 
-## What the add-on still has to connect
+## In the compose window
 
-- The three `block.*` messages in the compose scripts.
-- A way to open the window: a menu entry and, if wanted, a command. Saving a selection starts with
-  the button in the window.
-- The texts: the keys start with `libraryWin` and have to be added to `src/_locales/en` and `el`.
-  Until then they are in `test/fixtures/library-window/locale_en.json` and `locale_el.json`, which
-  the tests use. The test of the interface that compares the languages has to know the files of this
-  window.
-- The short name in the message (F3 by the plan): when a known short name stands before the caret
-  (`CS.blocks.byShortName`), replace it with `CS.blocks.toInsert()` in one undo step; otherwise the
-  key keeps its usual meaning. This needs `engine/fields.js` and `engine/blocks.js` in the compose
-  scripts. A block with fields that the message cannot fill has to go through this window; it cannot
-  yet be opened on a chosen block.
-- The shortcut of a block (`key`) is only stored. Nothing binds it to a command, so its field in the
-  properties is `hidden` in `library.html` (the label and its hint); a block keeps the one it has.
-- Whether the manifest gets `unlimitedStorage` (see above).
-- Saving the export file uses a link to a `blob:` address. Whether the mail program saves it that way
-  has to be tried there; the other way is `downloads.download`, which needs a permission.
+`src/compose/library-window.js` answers the three `block.*` messages and `src/ui/library/background.js`
+opens the window. They also do what needs no window:
+
+- **Commands** `blocks.window`, `blocks.saveSelection` and `blocks.expand`: the panel, the menu of the
+  message and F3.
+- **Short name.** F3 is taken only when a known short name stands before the caret
+  (`CS.blocks.byShortName`); otherwise the key keeps its usual meaning. The compose script keeps a copy
+  of the library for that. It asks the background page `{ "cs": "block.expand", id }`, answered
+  `{ ok: true, html, text, lost }` or `{ ok: false, error }`, and puts the block in place of the short
+  name, in one undo step. With `needs-window` the window opens with that block chosen; the short name
+  stays in the message.
+- **`{ "cs": "block.details" }`**, from the compose script: `{ ok, to, cc, bcc, from, subject }`, for
+  the answer to `block.context`.
+
+Not connected: the shortcut of a block (`key`) is only stored. Nothing binds it to a command, so its
+field in the properties is `hidden` in `library.html` (the label and its hint); a block keeps the one
+it has.
 
 ## Tests
 

@@ -50,6 +50,9 @@
     return n;
   }
 
+  // Whether the editor can replace a run of children of this element without touching the element.
+  const solid = (parent) => CONTAINER.test(parent.nodeName) && !ITEM.test(parent.nodeName);
+
   // From the target (a run of siblings) to the run the editor can replace without touching
   // anything else. edge says what was done.
   function expand(firstNode, lastNode) {
@@ -249,6 +252,6 @@
   }
 
   CS.island = {
-    FENCE, fenceOf, isFence, isBlock, isBr, isWs, isList, pathOf, resolve, nodeAt, run, expand, touchesFence, own, of,
+    FENCE, fenceOf, isFence, isBlock, isBr, isWs, isList, pathOf, resolve, nodeAt, run, solid, expand, touchesFence, own, of,
   };
 })((globalThis.CS = globalThis.CS || {}));

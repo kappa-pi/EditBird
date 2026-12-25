@@ -151,6 +151,11 @@
     return ["hidden", "collapse"].includes(effective(decls, "visibility"));
   }
 
+  // What the mail program marks a quote, a reply line, a forwarded message and a signature with. In
+  // the writer's own text such a mark would make it a part of others, which no command changes.
+  const FENCE_CLASSES = new Set(["moz-signature", "moz-cite-prefix", "moz-forward-container"]);
+  const unmarked = (value) => value.split(/\s+/).filter((c) => c && !FENCE_CLASSES.has(c.toLowerCase())).join(" ");
+
   const instances = new WeakMap();
 
   function instanceFor(window) {
@@ -174,13 +179,22 @@
       else remove.call(node);
     });
     purify.addHook("uponSanitizeAttribute", (node, data) => {
-      const { report, keep, handled } = entry.call;
+      const { report, keep, handled, ours } = entry.call;
       const name = data.attrName;
       const own = () => {
         if (!handled.has(node)) handled.set(node, new Set());
         handled.get(node).add(name);
       };
-      if (name === "style") {
+      if (ours && ((name === "class" && unmarked(data.attrValue) !== data.attrValue.split(/\s+/).filter(Boolean).join(" "))
+          || (name === "type" && node.nodeName.toLowerCase() === "blockquote" && data.attrValue.toLowerCase() === "cite"))) {
+        report("mark", name);
+        const rest = name === "class" ? unmarked(data.attrValue) : "";
+        if (rest) data.attrValue = rest;
+        else {
+          own();
+          data.keepAttr = false;
+        }
+      } else if (name === "style") {
         const filtered = filterStyle(data.attrValue, report);
         if (filtered === null) {
           data.forceKeepAttr = true;
@@ -216,8 +230,10 @@
     return entry;
   }
 
+  // options: window; keepUrls: addresses that may stay; own: the HTML becomes the writer's own text, so
+  // the marks of a quote, a reply line, a forwarded message and a signature go (their elements stay).
   function clean(html, options) {
-    const { window, keepUrls } = options || {};
+    const { window, keepUrls, own } = options || {};
     if (!window) throw new TypeError("clean() needs a window");
     const entry = instanceFor(window);
     const counts = new Map();
@@ -227,7 +243,7 @@
       counts.get(key).count += 1;
     };
     const handled = new Map();
-    entry.call = { report, keep: new Set(keepUrls || []), handled };
+    entry.call = { report, keep: new Set(keepUrls || []), handled, ours: own === true };
     const input = String(html ?? "");
     let result;
     try {

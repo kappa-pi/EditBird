@@ -42,6 +42,7 @@ export const ACTIONS = Object.freeze({
   "blocks-save": ["blocks.saveSelection"],
   "blocks-window": ["blocks.window"],
   "blocks-expand": ["blocks.expand"],
+  "source-window": ["source.window"],
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -77,4 +78,5 @@ export const TITLES = Object.freeze({
   "paste-next-keep": "pasteNextKeep", "paste-next-merge": "pasteNextMerge", "paste-next-text": "pasteNextText",
   "paste-again-keep": "pasteAgainKeep", "paste-again-merge": "pasteAgainMerge", "paste-again-text": "pasteAgainText",
   "blocks-save": "blocksSaveSelection", "blocks-window": "blocksOpen", "blocks-expand": "blocksExpand",
+  "source-window": "sourceOpen",
 });

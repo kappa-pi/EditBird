@@ -75,6 +75,7 @@ The user changes them in the Add-ons Manager (gear menu, Manage Extension Shortc
 | Alt+Shift+N | remove the highlight |
 | Alt+Shift+S | strikethrough |
 | Alt+Shift+X | clear formatting |
+| Alt+Shift+U | edit the HTML source |
 | Alt+Shift+L, M, R, J | align left, center, right, justify |
 
 Bold, italic, underline, indent and font size already have keys of the mail program. Its keys, toolbar
@@ -112,6 +113,8 @@ Checked against the compose window of the 153 series:
 | `settings` | `{language: "auto" \| "en" \| "el", open: "popup" \| "window", pasteWord, pasteExcel, pasteOther}`; the last three `"keep" \| "merge" \| "text"` |
 | `toolBounds` | `{left, top, width, height}` of the pinned window |
 | `recentColors` | up to eight `#rrggbb`, the last used first |
+| `sourceView` | `{fontSize, wrap}` of the HTML source window |
+| `sourceBounds` | `{left, top, width, height}` of the HTML source window |
 
 Every value is checked when it is read; a wrong one is replaced by the default.
 
@@ -159,3 +162,11 @@ The window of saved blocks is described in `docs/library-window.md`. It is reach
 
 In a plain-text message the window and the short name work and give the text of a block; saving a
 selection does not.
+
+Each compose window has a window of saved blocks of its own; F3 on a block with a field to ask for opens it
+with that block chosen.
+
+## HTML source window
+
+Described in [source-window.md](source-window.md). It is reached by the button **Edit HTML source** of the
+panel's **Insert** tab and by Alt+Shift+U, in a message written as HTML.

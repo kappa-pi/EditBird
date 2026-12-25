@@ -244,6 +244,7 @@ const WHY = {
   "forms do not work in mail": "sourceWinWhyForm",
   "this element is not allowed; its text may stay": "sourceWinWhyElement",
   "comments are not sent": "sourceWinWhyComment",
+  "it would turn your own text into a part of others": "sourceWinWhyMark",
   "hidden content is removed with its element": "sourceWinWhyHidden",
   "this style property or its value is not allowed": "sourceWinWhyStyle",
   "this attribute is not allowed": "sourceWinWhyAttribute",
@@ -262,6 +263,7 @@ export function removedTexts(r) {
     style: ["sourceWinWhatStyle", r.name],
     address: ["sourceWinWhatAddress", r.name, r.value ?? ""],
     comment: ["sourceWinWhatComment"],
+    mark: ["sourceWinWhatMark", r.name],
     hidden: ["sourceWinWhatHidden", r.name],
     more: ["sourceWinWhatMore", r.count],
   };
@@ -294,6 +296,9 @@ export const ruleNames = () => Object.keys(RULES);
 
 // A finding of the output check as {severity, rule, where}; where: null for the whole message.
 export function lintText(finding) {
+  if (finding.rule === "closed-tag") {
+    return { severity: null, rule: ["sourceWinRuleClosedTag", finding.tag, finding.line, finding.column], where: null };
+  }
   return {
     severity: finding.severity === "error" ? "sourceWinLintError" : "sourceWinLintWarning",
     rule: Object.hasOwn(RULES, finding.rule) ? [RULES[finding.rule]] : ["sourceWinRuleOther", finding.rule],
@@ -311,6 +316,7 @@ const ERRORS = {
   "too-large": "sourceWinTooLargeRead", "no-own": "sourceWinErrorNoOwn", "plain-text": "sourceWinErrorPlainText",
   "not-ready": "sourceWinErrorNotReady", "not-applied": "sourceWinErrorNotApplied",
   "not-restored": "sourceWinErrorNotRestored", "bad-argument": "sourceWinErrorBadArgument",
+  "part-too-large": "sourceWinErrorPartTooLarge", "too-many-places": "sourceWinErrorTooManyPlaces",
   "refused": "sourceWinErrorRefused", "command-failed": "sourceWinErrorFailed", "bad-answer": "sourceWinErrorBadAnswer",
   "late": "sourceWinErrorLate", "stopped": "sourceWinErrorStopped",
 };
@@ -475,7 +481,7 @@ const isBoolean = (v) => typeof v === "boolean";
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 const maybe = (is) => (v) => v === undefined || is(v);
 const FOLD = { id: isCount, standIn: isText, value: isText };
-const PART = { kind: isText, readOnly: isBoolean, edited: isBoolean, holds: maybe(isBoolean), blocks: maybe(isCount), excerpt: maybe(isText) };
+const PART = { kind: isText, readOnly: isBoolean, edited: isBoolean, holds: maybe(isBoolean), blocks: maybe(isCount), excerpt: maybe(isText), empty: maybe(isBoolean) };
 const PROBLEM = { line: isCount, column: isCount, message: isText };
 const REMOVED = {
   kind: isText, name: isText, where: isText, why: isText, count: maybe(isCount), value: (v) => v === undefined || v === null || isText(v),
@@ -484,8 +490,10 @@ const shaped = (shape) => (v) => !!v && typeof v === "object" && Object.entries(
 const listOf = (is) => (v) => Array.isArray(v) && v.length < 1e6 && Array.from(v).every(is);
 const copy = (shape, v) => Object.fromEntries(Object.keys(shape).filter((name) => v[name] !== undefined).map((name) => [name, v[name]]));
 const copies = (shape, list) => list.map((v) => copy(shape, v));
+const WHERE = { kind: isText, excerpt: isText };
 const REFUSAL = {
   error: isText, steps: maybe(isCount), problems: maybe(listOf(shaped(PROBLEM))), removed: maybe(listOf(shaped(REMOVED))), fence: maybe(listOf(isText)),
+  where: maybe(shaped(WHERE)), size: maybe(isCount), limit: maybe(isCount),
 };
 const STATE = {
   text: isText, folds: listOf(shaped(FOLD)), parts: listOf(shaped(PART)), addresses: listOf(isText),
@@ -500,6 +508,7 @@ export function readAnswer(answer, { cs, scope }) {
       const out = { ok: false, ...copy(REFUSAL, answer) };
       if (out.problems) out.problems = copies(PROBLEM, out.problems);
       if (out.removed) out.removed = copies(REMOVED, out.removed);
+      if (out.where) out.where = copy(WHERE, out.where);
       return out;
     }
     if (answer.ok !== true || !shaped(STATE)(answer) || (answer.scope !== undefined && answer.scope !== scope)) return bad;

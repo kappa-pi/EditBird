@@ -81,3 +81,10 @@
 - Bold, italic, underline, strikethrough, subscript and superscript inside quotes and signatures are left to the mail program.
 - The mark on the button appears only when something failed or is missing.
 - Quick Parts window: saved blocks with categories, search and preview, inserting with fields, export and import.
+- HTML source window: edit the message's HTML with line numbers, find and replace and go to line. Only what you edit is cleaned, with what is removed listed first; the rest of the message, quotes included, stays as it was. The window does not close over edits that are not applied.
+- HTML source window: a change in a quote, header or signature writes anew only the smallest part that you changed; that
+  part gets the form of the mail program, and the question before Apply says so. Large tables and long quotes are applied
+  without the mail program's warning about a script; what is too large for that is refused before it starts, with its size.
+- HTML source window: an inline tag left open ends with its block and is listed. The window names the message it is about.
+- Text typed or inserted as your own cannot pose as a quote, reply line, forwarded message or signature: the mark is taken
+  away, the text stays.

@@ -19,6 +19,9 @@ export function composeSide({ CS, window, body, caret = () => null }) {
     return n.localName === "style" ? "" : copy.textContent;
   }).join(" ").replace(/\s+/g, " ").trim().slice(0, 80);
   const run = (first, last) => (first ? CS.island.run(first, last) : []);
+  const isToken = (token) => !!token && typeof token === "object" && Number.isSafeInteger(token.id);
+  const isEmpty = (nodes) => !excerpt(nodes) && !nodes.some((n) => n.nodeType === 1
+    && (n.matches("img, hr, table") || n.querySelector("img, hr, table")));
   const all = () => ({ first: body.firstChild, last: body.lastChild });
 
   function tokenFor(scope, found) {
@@ -44,7 +47,7 @@ export function composeSide({ CS, window, body, caret = () => null }) {
       return {
         kind: p.kind, readOnly: p.readOnly, ...(p.holds ? { holds: true } : {}),
         blocks: nodes.filter((n) => n.nodeType === 1).length, excerpt: excerpt(nodes),
-        edited: scope === "own" && !!found.first && nodes.includes(found.first),
+        edited: scope === "own" && !!found.first && nodes.includes(found.first), ...(isEmpty(nodes) ? { empty: true } : {}),
       };
     });
     const folded = new Set(made.folds.map((f) => f.value));
@@ -55,7 +58,7 @@ export function composeSide({ CS, window, body, caret = () => null }) {
   }
 
   function read({ scope, token }) {
-    if (scope !== "own" && scope !== "whole") return { ok: false, error: "bad-argument" };
+    if ((scope !== "own" && scope !== "whole") || (token !== undefined && !isToken(token))) return { ok: false, error: "bad-argument" };
     const record = recordOf(token);
     if (record && record.scope !== scope) return { ok: false, error: "bad-argument" };
     const part = (which) => (token === undefined ? {} : { part: which });
@@ -69,7 +72,7 @@ export function composeSide({ CS, window, body, caret = () => null }) {
   }
 
   function apply({ scope, token, text, folds, agreed }) {
-    if (typeof text !== "string" || !Array.isArray(folds) || (scope !== "own" && scope !== "whole")) return { ok: false, error: "bad-argument" };
+    if (typeof text !== "string" || !Array.isArray(folds) || (scope !== "own" && scope !== "whole") || !isToken(token)) return { ok: false, error: "bad-argument" };
     const record = recordOf(token);
     if (!record) return { ok: false, steps: 0, error: "changed" };
     if (record.scope !== scope) return { ok: false, error: "bad-argument" };

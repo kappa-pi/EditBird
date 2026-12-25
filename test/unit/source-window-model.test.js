@@ -10,7 +10,7 @@ import test from "node:test";
 
 import { JSDOM } from "jsdom";
 
-import { CS, window } from "../fixtures/source/messages.js";
+import { CS, window, body } from "../fixtures/source/messages.js";
 import { createEditor } from "../../src/ui/source/editor.js";
 import {
   BOUNDS, counts, errorName, find, fontStep, heights, indent, isMatch, lineStarts, locate, offsetAt, oneRow, outdent, partName, positionAt,
@@ -163,8 +163,12 @@ test("what the engine says has a text of the window", () => {
   const nasty = '<p onclick="1" data-x="2" style="position: fixed">a<script>1</script><!--c--><a href="javascript:1">b</a>'
     + '<a href="file:///tmp/a">c</a><a href="rel.html">d</a><a href="ftp2:x">e</a><img src="data:text/html,x"></p>'
     + "<style>p{}</style><iframe></iframe><object></object><form></form><o:p></o:p><p hidden>h</p>";
-  const { removed } = CS.source.prepare(nasty, [], { window });
-  assert.ok(removed.length > 12);
+  const marks = '<blockquote type="cite" class="moz-signature">q</blockquote>';
+  const root = body("<p>own</p>"), run = { first: root.firstChild, last: root.lastChild };
+  const removed = [CS.source.prepare(nasty, [], { window }), CS.source.prepare(marks, [], { window, root, run })].flatMap((r) => r.removed);
+  assert.ok(removed.length > 14);
+  assert.deepEqual(removed.slice(-2).map((r) => [removedTexts(r).what, removedTexts(r).why[0]]).sort(), [
+    [["sourceWinWhatMark", "class"], "sourceWinWhyMark"], [["sourceWinWhatMark", "type"], "sourceWinWhyMark"]]);
   for (const r of removed) {
     const { what, where, why } = removedTexts(r);
     assert.ok(en[what[0]] && en[where[0]] && en[why[0]], JSON.stringify(r));
@@ -175,6 +179,8 @@ test("what the engine says has a text of the window", () => {
     const made = lintText({ rule, severity: "error", where: "message" });
     assert.ok(en[made.rule[0]] && en[made.severity], rule);
   }
+  const { lint } = CS.source.prepare("<p>a</p>\n<p>b <i>c</p>", [], { window });
+  assert.deepEqual(lint.map(lintText), [{ severity: null, rule: ["sourceWinRuleClosedTag", "i", 2, 6], where: null }]);
 });
 
 test("go to: the place of each removed entry in the text", () => {
@@ -257,7 +263,12 @@ test("an answer is checked whole; what is wrong in it is not used", () => {
   for (const steps of [undefined, -1, 1.5, "1"]) assert.equal(readAnswer({ ...good, steps }, applying).error, "bad-answer");
   for (const none of [null, undefined, "x", 5]) assert.equal(readAnswer(none, reading).error, "not-ready");
   assert.deepEqual(readAnswer({ ok: false, error: "removed", removed: [{ kind: "tag", name: "p", where: "", why: "", value: null }] }, applying).removed.length, 1);
-  for (const w of [{ error: 1 }, { error: "problems", problems: 1 }, { error: "problems", problems: [{ line: 1 }] }, { error: "removed", removed: [1] }, { error: "fence", fence: [null] }]) {
+  assert.deepEqual(readAnswer({ ok: false, error: "not-applied", steps: 0, where: { kind: "quote", excerpt: "x", more: 1 } }, applying),
+    { ok: false, error: "not-applied", steps: 0, where: { kind: "quote", excerpt: "x" } });
+  assert.deepEqual(readAnswer({ ok: false, error: "part-too-large", size: 5, limit: 4 }, applying), { ok: false, error: "part-too-large", size: 5, limit: 4 });
+  assert.equal(readAnswer({ ...good, parts: [{ ...good.parts[0], empty: true }] }, reading).parts[0].empty, true);
+  for (const w of [{ error: 1 }, { error: "problems", problems: 1 }, { error: "problems", problems: [{ line: 1 }] }, { error: "removed", removed: [1] }, { error: "fence", fence: [null] },
+    { error: "not-applied", where: "p" }, { error: "not-applied", where: { kind: "quote" } }, { error: "part-too-large", size: "1" }]) {
     assert.equal(readAnswer({ ok: false, ...w }, applying).error, "bad-answer", JSON.stringify(w));
   }
 });

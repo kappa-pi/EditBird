@@ -14,6 +14,7 @@ the message document; everything with fields lives in extension pages.
 | `src/background.js` | event page (module) | context menu, shortcuts, the pinned window; holds no state that matters |
 | `src/ui/` | extension pages | panel, pinned window, options (`docs/ui.md`), Quick Parts window (`docs/library-window.md`) |
 | `src/vendor/` | compose window | unmodified third-party files, see `VENDOR.md` |
+| `src/ui/source/` | extension page | the HTML source window: a page that reads and applies through `source.read` / `source.apply`; the background page asks it (`source?`) for unapplied edits before sending (`docs/source-window.md`) |
 
 ## The message changes only through `execCommand`
 

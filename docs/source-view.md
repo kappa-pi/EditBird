@@ -12,7 +12,7 @@ loaded first.
 | Call | Returns |
 |---|---|
 | `toText(nodes, opts)` | `{text, folds, problems}`; `text` is null when the message is over a limit |
-| `fromText(text, folds, doc)` | `{nodes, problems}`; `nodes` is null when there is a problem |
+| `fromText(text, folds, doc)` | `{nodes, problems, closed?}`; `nodes` is null when there is a problem; `closed` lists the tags that were left open: `{tag, line, column}` |
 | `same(a, b)` | whether two lists of siblings are the same (see below) |
 | `parts(root)` | `[{kind, first, last, readOnly, holds}]`, every top-level node in exactly one |
 | `ownRun(root, block)` | the own part around `block`; without a block, the first one that shows something; null for a block in a fenced part |
@@ -25,6 +25,8 @@ loaded first.
 | `heldRun(rootNow, held)` | the run that part is now, or null when that is not certain (see "The same part") |
 | `known(root)` | the set of all addresses in the message |
 | `prepare(text, folds, ctx)` | `{nodes, removed, lint, problems, change}`; `change` as above, with cleaned nodes |
+| `prepareSteps(text, folds, ctx)` | the same work as a generator: it yields between pieces of work, so that the caller can pause; the value at the end is that of `prepare` |
+| `countOf(nodes)` | how many elements are in the nodes, themselves counted |
 | `limits()` | a copy of the limits (see below) |
 
 `kind` is `own`, `quote`, `prefix`, `forward` or `signature`. A fenced part is what `CS.island.FENCE`
@@ -115,6 +117,11 @@ for one place that differs; blocks that are the same are in no entry.
   and put it in again. The text is refused and the message says to move the own text instead. A copy of a
   fenced part is new text.
 - In `prepare` a refusal is in `problems`, and `change` is null.
+- With `ctx.door` the entries `own` and `fence` also have `spots`: `[{first, last, nodes}]`, the smallest runs
+  that give the same result. A run lies in an element that the editor lets hold it (a cell, a quote, a
+  `div`; not a row, a list or a paragraph). In a part of others two places are two spots when what stands
+  between them would not come out of the editor as it is, else one; in the own text they are one, unless
+  that is over the limit.
 
 ## Cleaning
 
@@ -126,6 +133,7 @@ for one place that differs; blocks that are the same are in no entry.
 | `root`, `run` | the message and the run the text came from; only the edited stretches are cleaned, and `change` is filled in. Without them the whole text is cleaned |
 | `known` | addresses that may stay as they are; default `known(root)` |
 | `limits` | replaces single limits |
+| `door` | `{solid, survives, limit}` for `spots`: whether an element may hold a run, whether nodes come out of the editor as they went in, how many elements one run may have |
 
 Only what was edited is cleaned, at the deepest level that can be told: in an entry of `change` the edited
 blocks are laid beside the ones of the message, level by level. An element, a text or a piece of a text that
@@ -135,6 +143,14 @@ which only the attributes were edited is cleaned without its content. What canno
 cleaned whole: an element that was edited in most of its parts, a style sheet, a `style` value as one
 attribute, and stretches that are too large to compare (3,000,000 steps). Whatever comes out has to say
 what the edited text says, less what is in `removed`; if it did not, the whole entry would be cleaned.
+
+In own text the cleaning also takes away the marks of parts of others (`own: true` of `CS.sanitize.clean`,
+kind `mark` in `removed`): `type="cite"` of a quote and the classes `moz-signature`, `moz-cite-prefix` and
+`moz-forward-container`. Marks that the message has already stay.
+
+An inline tag that is still open where the block around it ends is closed there (`<p>one <b>two</p>`), before
+the text is read. HTML would keep it open for all blocks that follow. Each is in `lint` with the rule
+`closed-tag`. Tags of blocks that are left open are read as HTML reads them.
 
 Cleaning is `CS.sanitize.clean`, once for all edited stretches. Where nothing is removed, the nodes hold
 the same text as the edited text, with a line break at the start of a `pre` and with a line break inside an

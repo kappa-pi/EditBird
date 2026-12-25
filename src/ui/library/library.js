@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// The Quick Parts window (library.html?window=N): connects its controls to model.js, preview.js
-// and the compose tab (link.js). It never changes a message itself. Contract and storage are in
+// The Quick Parts window (library.html?window=N, one for each compose window): connects its controls
+// to model.js, preview.js and the compose tab (link.js). It never changes a message itself. Contract and storage are in
 // docs/library-window.md.
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
@@ -100,11 +100,13 @@ async function loadUse() {
 }
 
 let writing = Promise.resolve();
+// Each compose window has its own window here: only one of them at a time reads and writes the store.
+const alone = (run) => (window.navigator.locks ? window.navigator.locks.request(KEYS.store, run) : run());
 // Makes a change on the store as it is now, another window may have written meanwhile, and
 // writes it. change(store) answers { ok, store, ... } or { store, ... }. A library of a newer version
 // is not changed.
 function mutate(change) {
-  const done = writing.then(async () => {
+  const done = writing.then(() => alone(async () => {
     const now = await readStore();
     if (now.newer) return { ok: false, store: now.store, block: null, errors: [{ field: "", reason: "newer-store" }] };
     const answer = change(now.store);
@@ -118,7 +120,7 @@ function mutate(change) {
     await messenger.storage.local.set(values);
     state.store = answer.store;
     return answer;
-  });
+  }));
   writing = done.catch(() => null);
   return done;
 }
@@ -490,7 +492,7 @@ async function send(block, context, plan, typed, close) {
   if (!made.ok) return say(model.refusal(made.errors[0]));
   if (made.unknown.length && await ask(["libraryWinAskUnknown", made.unknown.map((n) => `{{${n}}}`).join(", ")],
     [["go", "libraryWinInsertAnyway"], ["back", "libraryWinBack"]]) !== "go") return;
-  const answer = await waitFor(link.insert({ html: made.html, text: made.text, token: context.token, tabId: context.tabId }));
+  const answer = await waitFor(link.insert({ html: made.html, text: made.text, token: context.token }));
   if (!answer.ok && answer.error === "changed") return changed(block, typed, close);
   if (!answer.ok) return say(answerError(answer));
 
@@ -824,7 +826,16 @@ async function serve() {
   const own = served;
   const subject = await link.subject().catch(() => null);
   if (own !== served) return;
-  $("serves").textContent = subject === null ? msg("libraryWinNoMessage") : subject || msg("libraryWinNoSubject");
+  $("serves").textContent = subject === null ? msg("libraryWinNoMessage")
+    : msg("libraryWinServes", subject || msg("libraryWinNoSubject"));
+}
+
+// Chooses a block asked for from the message, when there is one of this id.
+function showBlock(id) {
+  const block = state.store.blocks.find((b) => b.id === id);
+  if (!block) return;
+  reveal(block);
+  render();
 }
 
 async function start() {
@@ -835,29 +846,35 @@ async function start() {
   locale = settings.language === "auto" ? undefined : settings.language;
   document.title = msg("libraryWinTitle");
   connect();
-  link = await composeLink(messenger, Number(new URLSearchParams(window.location.search).get("window")));
-  link.onChange(serve);
-  window.addEventListener("focus", serve);
+  const asked = new URLSearchParams(window.location.search);
+  const compose = Number(asked.get("window"));
+  link = await composeLink(messenger, compose, () => window.close());
+  window.addEventListener("focus", serve); // the subject may be another one by now
   messenger.storage.onChanged?.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes[KEYS.store]) writing.then(load);
     else if (changes[KEYS.used] || changes[KEYS.values]) writing.then(loadUse);
   });
-  // The background page asks whether the window is there already.
+  // The background page asks whether the window of a compose window is there already.
   const own = await messenger.windows.getCurrent?.().catch(() => null);
-  messenger.runtime.onMessage?.addListener((message) => (message?.cs === "library?" && own ? Promise.resolve({ windowId: own.id }) : undefined));
-  // "Save selection to Quick Parts" of the message's menu, for a window that is open already. An
-  // open form stays as it is.
+  const mine = (message, name) => message?.cs === name && message.compose === compose;
+  messenger.runtime.onMessage?.addListener((message) => (mine(message, "library?") && own ? Promise.resolve({ windowId: own.id }) : undefined));
+  // "Save selection to Quick Parts" of the message's menu, and a block that F3 could not fill by
+  // itself, for a window that is open already. An open form stays as it is.
   messenger.runtime.onMessage?.addListener((message) => {
-    if (message?.cs !== "library.save") return undefined;
-    if (!cancelView) act(saveSelection);
+    if (mine(message, "library.save")) {
+      if (!cancelView) act(saveSelection);
+    } else if (mine(message, "library.show")) {
+      if (!cancelView) showBlock(message.block);
+    } else return undefined;
     return Promise.resolve(true);
   });
   await serve();
   await load();
+  if (asked.has("block")) showBlock(asked.get("block"));
   $("list").focus();
   // the same for a window that was opened for it
-  if (new URLSearchParams(window.location.search).has("save")) await act(saveSelection);
+  if (asked.has("save")) await act(saveSelection);
 }
 
 export const ready = start();

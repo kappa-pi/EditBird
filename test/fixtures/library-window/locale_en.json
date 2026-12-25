@@ -409,5 +409,8 @@
   },
   "libraryWinFileEmpty": {
     "message": "There are no Quick Parts in the file."
+  },
+  "libraryWinServes": {
+    "message": "Message: $1"
   }
 }

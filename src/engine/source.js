@@ -369,6 +369,13 @@
   // The HTML of the nodes with all values in it and nothing added.
   const toHtml = (nodes, opts) => writeList(nodes, rootInfo([]), 0, { layout: false, fold: null, ...opts });
 
+  // Long work is a generator: it gives control back between its parts, so that a caller may pause there.
+  function toEnd(steps) {
+    let step = steps.next();
+    while (!step.done) step = steps.next();
+    return step.value;
+  }
+
   // --- Limits ------------------------------------------------------------------------------------
 
   const limitsOf = (given) => Object.fromEntries(Object.entries(LIMITS)
@@ -919,17 +926,73 @@
     return problems;
   }
 
+  const INLINE = new Set([...FORMATTING, ...("abbr bdi bdo cite del dfn ins kbd label mark q s samp span sub sup var").split(" ")]);
+
+  // Inline elements that the text opens and never closes, as {at, tag, close}: the parser would let them
+  // reach into the blocks behind. They end at `close`, before the next start or end of a block. A tag
+  // counts as closed when its end tag comes before the end tag of an element around it.
+  function unclosed(source) {
+    const out = [], open = []; // open: {tag, inline, at, close}
+    const name = /<(?:!--|(\/?)([a-z][^\s/>]*))/gi, rest = /(?:[^>"']|"[^"]*"|'[^']*')*>/y;
+    const ends = (list) => {
+      for (const e of list) if (e.inline) out.push({ at: e.at, tag: e.tag, close: e.close ?? source.length });
+    };
+    for (let m = name.exec(source); m; m = name.exec(source)) {
+      if (!m[2]) {
+        const end = source.indexOf("-->", m.index + 2);
+        if (end < 0) break;
+        name.lastIndex = end + 3;
+        continue;
+      }
+      const tag = m[2].toLowerCase(), inline = INLINE.has(tag);
+      rest.lastIndex = name.lastIndex;
+      if (!rest.test(source)) break; // the text ends inside a tag
+      name.lastIndex = rest.lastIndex;
+      if (BLOCKS.has(tag)) {
+        for (let i = open.length - 1; i >= 0 && open[i].close === undefined; i -= 1) if (open[i].inline) open[i].close = m.index;
+      }
+      if (m[1]) {
+        let i = open.length - 1;
+        while (i >= 0 && open[i].tag !== tag) i -= 1;
+        if (i < 0) continue;
+        if (inline) open.splice(i, 1);
+        else ends(open.splice(i));
+        continue;
+      }
+      if (TEXT_ONLY.has(tag)) {
+        const close = new RegExp(`</${tag}[\\s/>]`, "gi");
+        close.lastIndex = name.lastIndex;
+        const found = close.exec(source);
+        if (!found) break;
+        name.lastIndex = found.index + tag.length + 2;
+        continue;
+      }
+      if (!VOID.has(tag)) open.push({ tag, inline, at: m.index });
+    }
+    ends(open);
+    return out.sort((a, b) => a.close - b.close || b.at - a.at);
+  }
+
   // Parses the text with a mark at each stand-in and puts the folded values back. The mark holds a
   // character that the text does not have, so no value is ever taken for a stand-in by its looks.
   // Returns the fragment, and the stand-ins that the parser put in another place or dropped.
-  function parseMarked(source, places, mark, doc) {
+  // closing: from unclosed(), the end tags to put in.
+  function parseMarked(source, places, mark, doc, closing) {
     const folds = [...new Set(places.map((p) => p.fold))];
     const numbers = new Map(folds.map((f, i) => [f, i]));
-    let out = "", done = 0;
+    let out = "", done = 0, next = 0;
+    const upTo = (end) => {
+      for (; next < closing.length && closing[next].close <= end; next += 1) {
+        out += `${source.slice(done, closing[next].close)}</${closing[next].tag}>`;
+        done = closing[next].close;
+      }
+    };
     for (const p of places) {
+      upTo(p.at);
       out += `${source.slice(done, p.at)}${mark}${numbers.get(p.fold)}${mark}`;
       done = p.end;
     }
+    upTo(source.length);
     const fragment = parse(out + source.slice(done), doc);
     if (!places.length) return { fragment, problems: [] };
     const whole = new RegExp(`^${mark}(\\d+)${mark}$`);
@@ -959,8 +1022,9 @@
   const validFolds = (folds) => (Array.isArray(folds) ? folds : []).filter((f) => f && typeof f.value === "string"
     && typeof f.standIn === "string" && f.standIn.includes("…[fold "));
 
-  // fromText with its limits. checkSpace: the limit on white space counts too.
-  function read(text, folds, doc, limits, checkSpace) {
+  // fromText with its limits. checkSpace: the limit on white space counts too. closed: the inline
+  // elements that were left open, with their places.
+  function* readSteps(text, folds, doc, limits, checkSpace) {
     const source = String(text ?? "").replace(/\r\n?/g, "\n");
     const refused = (message) => ({ nodes: null, problems: [refusal(message)] });
     const large = (what) => refused(`the text is too large to apply: ${what}`);
@@ -984,7 +1048,9 @@
     if (folded > limits.folded) return large(TOO.folded(limits.folded));
     if (chars > limits.chars) return large(`${TOO.chars(limits.chars)} with the values its stand-ins stand for`);
     const spans = [];
+    yield;
     const tooMuch = textTooLarge(source, limits, found.length ? spans : null);
+    yield;
     if (tooMuch) return large(tooMuch);
     const wrong = misplaced(found, spans);
     if (wrong.length) return { nodes: null, problems: placed(source, wrong) };
@@ -992,14 +1058,19 @@
     const [mark] = good.length ? freeMarks([source], 1) || [] : [""];
     if (mark === undefined) return refused("the text uses every character for private use, so its stand-ins cannot be marked");
 
-    const made = parseMarked(source, good, mark, doc);
+    const closing = unclosed(source);
+    const made = parseMarked(source, good, mark, doc, closing);
+    yield;
     if (made.problems.length) return { nodes: null, problems: placed(source, made.problems) };
     const nodes = [...made.fragment.childNodes];
     const size = nodesTooLarge(nodes, { ...limits, chars: Infinity, folded: Infinity });
     if (size) return large(size);
     tidy(made.fragment, { preserve: false, block: true, structural: false, root: true, prev: null, next: null });
-    return { nodes: [...made.fragment.childNodes], problems: [] };
+    const closed = !closing.length ? [] : placed(source, closing.map(({ at, tag }) => ({ at, message: tag })))
+      .slice(0, MAX_PROBLEMS).map(({ line, column, message }) => ({ line, column, tag: message }));
+    return { nodes: [...made.fragment.childNodes], problems: [], ...(closed.length ? { closed } : {}) };
   }
+  const read = (...args) => toEnd(readSteps(...args));
 
   const fromText = (text, folds, doc) => read(text, folds, doc, LIMITS, false);
 
@@ -1199,9 +1270,11 @@
   const REREAD = { ...UNLIMITED, tags: LIMITS.tags * 3, depth: LIMITS.depth * 2, work: LIMITS.work * 2 };
 
   // What the text of these nodes comes back as: the items and the text, or null.
-  function reread(nodes, doc, before) {
+  function* reread(nodes, doc, before) {
     const made = write(nodes, { before });
-    const back = read(made.text, made.folds, doc, REREAD, false);
+    yield;
+    const back = yield* readSteps(made.text, made.folds, doc, REREAD, false);
+    yield;
     return back.nodes && { nodes: back.nodes, text: made.text };
   }
 
@@ -1212,7 +1285,7 @@
   // Mostly one item that comes back as it is. A DOM that HTML cannot write (a paragraph inside a
   // paragraph) comes back in another shape, sometimes together with its neighbours.
   // Null when nothing was edited, a string when the message cannot be read again.
-  function unitsOf(originals, orig, edit, info, doc) {
+  function* unitsOf(originals, orig, edit, info, doc) {
     const plain = () => orig.map((x) => ({ items: [x], want: [x] }));
     let from = 0, to = orig.length, b = edit.length;
     while (from < to && from < b && equalItem(orig[from], edit[from])) from += 1;
@@ -1224,23 +1297,25 @@
     if (from === to) return plain();
     // only what differs has to be read again, when it comes back as it is
     const rest = CS.island.run(orig[from].nodes[0], orig[to - 1].nodes.at(-1));
-    const alone = reread(rest, doc);
+    const alone = yield* reread(rest, doc);
     if (alone && equalItems(canon(alone.nodes, rootInfo(rest)), orig.slice(from, to))) return plain();
 
-    const all = reread(originals, doc);
+    yield;
+    const all = yield* reread(originals, doc);
     if (!all) return "the message holds a structure that HTML cannot write";
     const back = canon(all.nodes, info);
     if (equalItems(back, edit)) return null;
-    return marked(originals, orig, back, all.text, info, doc) || trimmed(orig, back);
+    yield;
+    return (yield* marked(originals, orig, back, all.text, info, doc)) || trimmed(orig, back);
   }
 
   // The units, found with a comment before each top-level node: what stands between two of them
   // in the result comes from what stood between them in the message.
-  function marked(originals, orig, back, text, info, doc) {
+  function* marked(originals, orig, back, text, info, doc) {
     const [mark] = freeMarks([text], 1) || [];
     if (!mark) return null;
     const numbers = new Map(segments(originals).map((seg, i) => [seg.nodes[0], i]));
-    const made = reread(originals, doc, (seg) => `<!--${mark}${numbers.get(seg.nodes[0])}${mark}-->`);
+    const made = yield* reread(originals, doc, (seg) => `<!--${mark}${numbers.get(seg.nodes[0])}${mark}-->`);
     if (!made) return null;
     const starts = [], groupOf = new Map();
     const all = new RegExp(`^${mark}(\\d+)${mark}$`);
@@ -1385,7 +1460,7 @@
   // {entries, plain} in the order of the message. parts of an entry: {keep: nodes of the message} or
   // {edit: nodes, block: number of the first of them among the edited blocks}. plain: the message comes
   // back from its text as it is.
-  function compare(root, run, editedNodes, limits) {
+  function* compare(root, run, editedNodes, limits) {
     const editList = [...(editedNodes || [])];
     const from0 = run ? run.first : null;
     if (!root || (!from0 && root.firstChild)) return { refused: "the part of the message to change is missing" };
@@ -1401,9 +1476,12 @@
     if (largeEdit) return { refused: `the text is too large to apply: ${largeEdit}` };
 
     const info = rootInfo(originals);
+    yield;
     const orig = canon(originals, info);
+    yield;
     const edit = canon(editList, info);
-    const units = unitsOf(originals, orig, edit, info, root.ownerDocument);
+    yield;
+    const units = yield* unitsOf(originals, orig, edit, info, root.ownerDocument);
     if (units === null) return null;
     if (typeof units === "string") return { refused: units };
 
@@ -1492,7 +1570,7 @@
   }
 
   function change(root, run, editedNodes) {
-    const found = compare(root, run, editedNodes, LIMITS);
+    const found = toEnd(compare(root, run, editedNodes, LIMITS));
     if (!found) return null;
     if (found.refused) return [{ kind: "refused", message: found.refused, nodes: [] }];
     return found.entries.map((entry) => entryOf(entry));
@@ -1640,6 +1718,7 @@
     if (kind === "comment") return "comments are not sent";
     if (kind === "hidden") return "hidden content is removed with its element";
     if (kind === "style") return "this style property or its value is not allowed";
+    if (kind === "mark") return "it would turn your own text into a part of others";
     if (kind === "attribute") {
       return name.startsWith("on") ? "scripts are not allowed in a message" : "this attribute is not allowed";
     }
@@ -1711,14 +1790,15 @@
       removed.push({ kind, name, where, value, why: why(kind, name, value), count: n });
     };
     const probes = new Map();
-    const probe = (el) => {
+    const probe = (el, ours) => {
       const [before, after] = WRAPPERS[el.localName] || ["", ""];
       const html = before + writeNode(el.cloneNode(false), false, 0, { layout: false, fold: null, value: shortPicture }) + after;
-      let found = probes.get(html);
+      const key = `${ours} ${html}`;
+      let found = probes.get(key);
       if (!found && probes.size < MAX_PROBES) {
         const own = URL_ATTRIBUTES.map((name) => el.getAttribute(name)).filter((v) => v !== null && options.known.has(v));
-        found = CS.sanitize.clean(html, { window: options.window, keepUrls: own }).removed;
-        probes.set(html, found);
+        found = CS.sanitize.clean(html, { window: options.window, keepUrls: own, own: ours }).removed;
+        probes.set(key, found);
       }
       return found || [];
     };
@@ -1726,7 +1806,7 @@
       const tag = el.localName;
       if (open.get(`tag ${tag}`) || open.get(`hidden ${tag}`)) return true;
       for (const { name, value } of el.attributes) {
-        if (open.get(`attribute ${name}`)) return true;
+        if (open.get(`attribute ${name}`) || open.get(`mark ${name}`)) return true;
         if (open.get(`address ${name}`) && (name === "srcset" || !PLAIN_ADDRESS.test(value))) return true;
         if (name === "style" && anyStyle) {
           if (unreadable) return true;
@@ -1736,7 +1816,7 @@
       }
       return false;
     };
-    for (const { edit, block, path: above, fixed, shown } of stretches) {
+    for (const { edit, block, path: above, fixed, shown, own } of stretches) {
       let number = block;
       for (const top of edit) {
         const stack = [[top, above || ""]];
@@ -1753,7 +1833,7 @@
           if (suspect(node)) {
             const text = RAW.has(node.localName) ? "" : shownText(shown || node);
             const where = `block ${number}: ${here}${text ? ` “${text}”` : ""}`;
-            for (const r of probe(node)) {
+            for (const r of probe(node, !!own)) {
               if (r.kind === "comment") continue;
               const value = r.kind === "address" ? node.getAttribute(r.name) : null;
               add(r.kind, r.name, where, value === null ? null : excerpt(value), r.count);
@@ -1808,13 +1888,13 @@
       + [...tagsOf(s)].reverse().map((t) => `</${t}>`).join(""));
     // without the elements that stand around a part of a table
     const bare = (nodes, s) => tagsOf(s).reduce((list, t) => [...(list.find((n) => n.localName === t)?.childNodes || [])], [...nodes]);
-    const clean = (text) => CS.sanitize.clean(text, { window, keepUrls: options.known });
+    const clean = (text, own) => CS.sanitize.clean(text, { window, keepUrls: options.known, own: !!own });
     const read1 = (text) => parse(text, window.document);
 
     // each stretch in a table cell: nothing left open in one reaches the next
     let lists = null, removed = [];
-    if (html.length > 1) {
-      const all = clean(`<table><tbody>${html.map((h) => `<tr><td>${h}</td></tr>`).join("")}</tbody></table>`);
+    if (html.length > 1 && stretches.every((s) => !s.own === !stretches[0].own)) {
+      const all = clean(`<table><tbody>${html.map((h) => `<tr><td>${h}</td></tr>`).join("")}</tbody></table>`, stretches[0].own);
       const rows = [...(read1(all.html).firstChild?.firstChild?.childNodes || [])];
       if (rows.length === html.length && rows.every((r) => r.localName === "tr" && r.childNodes.length === 1
           && r.firstChild.localName === "td")) {
@@ -1825,7 +1905,7 @@
     if (!lists) {
       const totals = new Map();
       lists = html.map((h, i) => {
-        const one = clean(h);
+        const one = clean(h, stretches[i].own);
         for (const r of one.removed) {
           const key = `${r.kind} ${r.name}`;
           totals.set(key, { ...r, count: (totals.get(key)?.count || 0) + r.count });
@@ -2037,13 +2117,14 @@
     for (const a of [...probe.attributes]) if (!changed.some((c) => c.name === a.name)) probe.removeAttributeNode(a);
     const [before, after] = WRAPPERS[probe.localName] || ["", ""];
     const html = before + writeNode(probe, false, 0, { layout: false, fold: null, value: shortPicture }) + after;
-    let found = ctx.shells.get(html);
+    const key = `${!!ctx.own} ${html}`;
+    let found = ctx.shells.get(key);
     if (!found) {
       if (ctx.shells.size >= MAX_SHELLS || changed.some((a) => a.value.includes("\r"))) return null;
-      const result = CS.sanitize.clean(html, { window: ctx.window, keepUrls: ctx.known });
+      const result = CS.sanitize.clean(html, { window: ctx.window, keepUrls: ctx.known, own: !!ctx.own });
       const element = parse(result.html, ctx.window.document).querySelector(probe.localName.replace(/[^a-z0-9-]/gi, "\\$&"));
       found = { element, removed: result.removed };
-      ctx.shells.set(html, found);
+      ctx.shells.set(key, found);
     }
     if (!found.element) return null;
     const element = found.element.cloneNode(false);
@@ -2055,7 +2136,7 @@
   }
 
   // The pieces for an element and its edited form, or null when it is taken as a whole.
-  function refineElement(was, now, before, after, at, ctx) {
+  function* refineElement(was, now, before, after, at, ctx) {
     if (RAW.has(was.localName) || was.localName === "template" || ctx.work.items <= 0) return null;
     const old = new Map(attributesOf(was).map((a) => [a.name, attributeValue(a.name, a.value)]));
     const changed = [];
@@ -2069,7 +2150,7 @@
       preserve: preserves(el, inherited), block: isBlock(el), structural: STRUCTURAL.has(el.localName), root: false, prev: null, next: null,
     });
     const path = at.path ? `${at.path} > ${was.localName}` : was.localName;
-    const inner = refineList([...was.childNodes], [...now.childNodes], info(was, before.preserve), info(now, after.preserve),
+    const inner = yield* refineList([...was.childNodes], [...now.childNodes], info(was, before.preserve), info(now, after.preserve),
       { block: at.block, path, wrap: WRAP[was.localName] || [] }, ctx);
     return inner && {
       shell: was, source: now, changed, gone: [...old.keys()], clean: made?.element, probe: made?.probe, removed: made?.removed,
@@ -2079,12 +2160,13 @@
 
   // The pieces for a list of siblings and its edited form, or null. before, after: how white space
   // counts in the one and in the other. at: {block, path, wrap}, without a path for the message itself.
-  function refineList(oldNodes, newNodes, before, after, at, ctx) {
+  function* refineList(oldNodes, newNodes, before, after, at, ctx) {
     const orig = canon(oldNodes, before), items = canon(newNodes, after);
     for (const x of orig) ctx.work.items -= x.tokens.length;
     for (const x of items) ctx.work.items -= x.tokens.length;
+    yield;
     const units = ctx.plain || before.structural ? orig.map((x) => ({ items: [x], want: [x] }))
-      : unitsOf(oldNodes, orig, items, before, ctx.window.document);
+      : yield* unitsOf(oldNodes, orig, items, before, ctx.window.document);
     if (units === null) return [{ keep: oldNodes, block: at.block }];
     if (typeof units === "string") return null;
     const oldPlace = new Map(oldNodes.map((n, i) => [n, i])), newPlace = new Map(newNodes.map((n, i) => [n, i]));
@@ -2119,7 +2201,7 @@
           open = true;
           continue;
         }
-        const piece = refineElement(a.nodes[0], b.nodes[0], before, after, here, ctx);
+        const piece = yield* refineElement(a.nodes[0], b.nodes[0], before, after, here, ctx);
         if (piece) {
           out.push(piece);
           open = true;
@@ -2168,20 +2250,104 @@
   }
 
   // The pieces of an entry, or null when its edited nodes are taken as a whole.
-  function refine(entry, ctx) {
+  function* refine(entry, ctx) {
     if (entry.kind === "insert" || entry.parts.length !== 1 || !entry.parts[0].edit) return null;
     const [{ edit, block }] = entry.parts;
     const nodes = CS.island.run(entry.first, entry.last);
     const info = rootInfo(nodes);
-    const pieces = refineList(nodes, edit, info, info, { block, path: undefined, wrap: [] }, ctx);
+    const pieces = yield* refineList(nodes, edit, info, info, { block, path: undefined, wrap: [] }, ctx);
     if (!pieces) return null;
     // It must say what the text says. A message that HTML cannot write is compared as it is written.
+    yield;
     const made = assemble(pieces, ctx.inert, null);
     const wanted = canon(edit, info);
     if (equalItems(canon(made, info), wanted)) return pieces;
     if (ctx.plain) return null;
-    const back = reread(made, ctx.window.document);
+    const back = yield* reread(made, ctx.window.document);
     return back && equalItems(canon(back.nodes, info), wanted) ? pieces : null;
+  }
+
+  // The elements in a list of nodes.
+  const countOf = (nodes) => nodes.reduce((n, node) => n + (isElement(node) ? 1 + node.getElementsByTagName("*").length : 0), 0);
+  const unchanged = (p) => p.shell && !p.changed.length && !p.gone.length;
+  // The pieces without the kept ones at both ends: [from, to).
+  function trimKept(list) {
+    let from = 0, to = list.length;
+    while (from < to && list[from].keep) from += 1;
+    while (to > from && list[to - 1].keep) to -= 1;
+    return [from, to];
+  }
+
+  // The smallest runs of the message that hold all that an entry changes, in order, each as
+  // {first, last, nodes}: only they are replaced. door: {solid(parent): whether a run of its children can be
+  // replaced, survives(nodes): whether they come out of that as they are, limit: elements that one run
+  // should not pass}. One run, as it is one undo step. But in a part of others nothing may change
+  // that the writer did not change, and a run may be too large: then each place is a run of its own.
+  function spotsOf(entry, pieces, cleaned, door, doc) {
+    const nodes = entry.first ? CS.island.run(entry.first, entry.last) : [];
+    // the clean nodes stand in the entry's own nodes already
+    const copies = { get: (p) => clones(cleaned.get(p)) };
+    const made = (list) => assemble(list, doc, copies);
+
+    // Runs among the children `old` of `parent`; null when only the parent as a whole can be replaced.
+    const runs = (parent, old, list, apart) => {
+      const place = new Map(old.map((n, i) => [n, i]));
+      const start = (p) => place.get(p.keep ? p.keep[0] : p.shell);
+      const end = (p) => (p.keep ? place.get(p.keep.at(-1)) : place.get(p.shell)) + 1;
+      const down = (p) => (unchanged(p) ? runs(p.shell, [...p.shell.childNodes], p.inner, apart) : null);
+      const [from, to] = trimKept(list);
+      const low = from ? end(list[from - 1]) : 0, high = to < list.length ? start(list[to]) : old.length;
+      const middle = list.slice(from, to);
+      if (!middle.length && low >= high) return [];
+      const run = (a, b, some) => {
+        if (!door.solid(parent)) return null;
+        if (a < b) return { first: old[a], last: old[b - 1], nodes: made(some) };
+        if (!old.length) return null;
+        // only something new: a neighbour goes with it
+        const left = a > 0 && (b === old.length || door.survives([old[a - 1]]) || !door.survives([old[b]]));
+        const beside = old[left ? a - 1 : b], copy = doc.importNode(beside, true);
+        return { first: beside, last: beside, nodes: left ? [copy, ...made(some)] : [...made(some), copy] };
+      };
+      if (!apart) {
+        const inner = middle.length === 1 && high - low === 1 && down(middle[0]);
+        if (inner) return inner;
+        const one = run(low, high, middle);
+        return one && [one];
+      }
+      const out = [];
+      let done = low, loose = [];
+      const close = (at) => {
+        const one = loose.length || at > done ? run(done, at, loose) : undefined;
+        if (one) out.push(one);
+        loose = [];
+        return one !== null;
+      };
+      for (const p of middle) {
+        const inner = p.keep ? [] : down(p);
+        if (!inner) loose.push(p);
+        else {
+          if (!close(start(p))) return null;
+          out.push(...inner);
+          done = end(p);
+        }
+      }
+      return close(high) ? out : null;
+    };
+    // Whether what stands between the changed places would survive one run over them all.
+    const survives = (list) => {
+      const middle = list.slice(...trimKept(list));
+      if (middle.length === 1 && unchanged(middle[0])) return survives(middle[0].inner);
+      const all = (some) => some.every((p) => (p.keep ? door.survives(p.keep) : !p.shell || all(p.inner)));
+      return all(middle);
+    };
+
+    const whole = [{ first: entry.first, last: entry.last, nodes: made(pieces) }];
+    if (!nodes.length || !pieces.length) return whole;
+    const together = runs(entry.first.parentNode, nodes, pieces, false) || whole;
+    const size = together.reduce((n, s) => n + countOf(CS.island.run(s.first, s.last)) + countOf(s.nodes), 0);
+    if (size <= door.limit && (entry.kind !== "fence" || survives(pieces))) return together;
+    const apart = runs(entry.first.parentNode, nodes, pieces, true);
+    return apart?.length ? apart : together;
   }
 
   // The edited stretches and the changed elements in the pieces, in their order.
@@ -2235,8 +2401,9 @@
   // What the rules say about the result. tops: its nodes, blockOf: the number of the block each stands
   // for, where it is certain; origin: result element -> the piece it was made from; was: the nodes of the
   // message it replaces. added: the edit brought it in, it was not there before.
-  function lintOf(tops, window, blockOf, origin, was) {
+  function* lintOf(tops, window, blockOf, origin, was) {
     const now = check(tops, window);
+    yield;
     let old = null;
     const before = (element) => {
       if (!old) {
@@ -2283,34 +2450,41 @@
 
   // ctx: window (needed); root and run (the message and the run the text came from), without them
   // the whole text is cleaned; known (addresses that may stay; default: those of root); limits.
-  function prepare(editedText, folds, ctx) {
+  function* preparing(editedText, folds, ctx) {
     const { window, root, run } = ctx || {};
     const refused = (problems) => ({ nodes: null, removed: [], lint: [], problems, change: null });
     if (!window) return refused([refusal("the text could not be applied: no window was given")]);
     const limits = limitsOf(ctx.limits);
-    const raw = read(editedText, folds, window.document, limits, true);
+    const raw = yield* readSteps(editedText, folds, window.document, limits, true);
     if (raw.problems.length) return refused(raw.problems);
 
+    // The list of the output check says it too: the text did not close them.
+    const left = (raw.closed || []).map((c) => ({ ...c, rule: "closed-tag", severity: "warn", where: "", added: true, message: `<${c.tag}> is not closed` }));
     const allowed = new Set(ctx.known || (root ? known(root) : []));
     const inert = window.document.implementation.createHTMLDocument("");
     let entries = null;
     let stretches = [{ edit: raw.nodes, block: 1 }];
     if (root && (run || !root.firstChild)) {
-      const found = compare(root, run, raw.nodes, limits);
+      const found = yield* compare(root, run, raw.nodes, limits);
       if (!found) return { nodes: [], removed: [], lint: [], problems: [], change: null };
       if (found.refused) return refused([refusal(found.refused)]);
       const job = {
         window, inert, known: allowed, plain: found.plain, shells: new Map(), work: { items: REFINE_WORK, pairs: REFINE_PAIRS * 20 },
       };
-      entries = found.entries.map((e) => ({
-        ...e, onlyNew: e.kind === "insert" || e.parts.some((p) => p.keep), parts: refine(e, job) || e.parts,
-      }));
-      stretches = entries.flatMap((e) => stretchesOf(e.parts));
+      entries = [];
+      for (const e of found.entries) {
+        const own = e.kind !== "fence"; // the writer's own text cannot become a part of others
+        const parts = (yield* refine(e, { ...job, own })) || e.parts;
+        entries.push({ ...e, onlyNew: e.kind === "insert" || e.parts.some((p) => p.keep), parts });
+      }
+      stretches = entries.flatMap((e) => stretchesOf(e.parts).map((s) => ({ ...s, own: e.kind !== "fence", piece: s })));
     }
+    yield;
     const texts = [String(editedText ?? ""), ...validFolds(folds).map((f) => f.value)];
     const edits = stretches.filter((s) => !s.shell);
     const clean = cleanAll(edits, texts, { window, known: allowed });
     if (!clean) return refused([refusal("the text uses every character for private use, so it cannot be cleaned")]);
+    yield;
     const totals = new Map();
     for (const r of [...clean.removed, ...stretches.flatMap((s) => s.shell?.removed || [])]) {
       const key = `${r.kind} ${r.name}`;
@@ -2320,16 +2494,17 @@
     const blockOf = new Map(), origin = new Map();
     if (!entries) {
       numbered(clean.lists[0], raw.nodes, 1, blockOf);
-      return { nodes: clean.lists[0], removed, lint: lintOf(clean.lists[0], window, blockOf, origin, []), problems: [], change: null };
+      return { nodes: clean.lists[0], removed, lint: [...left, ...yield* lintOf(clean.lists[0], window, blockOf, origin, [])], problems: [], change: null };
     }
-    const cleaned = new Map(edits.map((s, i) => [s, clean.lists[i]]));
+    const cleaned = new Map(edits.map((s, i) => [s.piece, clean.lists[i]]));
+    yield;
     const change = [], tops = [], was = [];
     for (const { parts: pieces, onlyNew, ...entry } of entries) {
       const nodes = assemble(pieces, inert, cleaned, (node, piece) => origin.set(node, piece));
       const old = entry.first ? CS.island.run(entry.first, entry.last) : [];
       // something new of which nothing is left needs no step
       if (onlyNew && !pieces.some((p) => p.edit && cleaned.get(p).length)) continue;
-      change.push({ ...entry, nodes });
+      change.push({ ...entry, nodes, ...(ctx.door ? { spots: spotsOf(entry, pieces, cleaned, ctx.door, inert) } : {}) });
       for (const p of pieces) if (p.edit) numbered(cleaned.get(p), p.edit, p.block, blockOf);
       for (const n of nodes) {
         const piece = origin.get(n);
@@ -2339,7 +2514,7 @@
       was.push(...old);
     }
     return {
-      nodes: change.flatMap((e) => e.nodes), removed, lint: lintOf(tops, window, blockOf, origin, was),
+      nodes: change.flatMap((e) => e.nodes), removed, lint: [...left, ...yield* lintOf(tops, window, blockOf, origin, was)],
       problems: [], change: change.length ? change : null,
     };
   }
@@ -2359,6 +2534,10 @@
   };
   const notRead = (message) => refusal(`the text could not be read: ${message}`);
 
+  const notPrepared = (message) => ({
+    nodes: null, removed: [], lint: [], problems: [refusal(`the text could not be applied: ${message}`)], change: null,
+  });
+
   CS.source = {
     toText: guarded(toText, (m) => ({ text: null, folds: [], problems: [refusal(`the message could not be written: ${m}`)] })),
     fromText: guarded(fromText, (m) => ({ nodes: null, problems: [notRead(m)] })),
@@ -2373,9 +2552,19 @@
     hold: guarded(hold, () => null),
     heldRun: guarded(heldRun, () => null),
     known: guarded(known, () => new Set()),
-    prepare: guarded(prepare, (m) => ({
-      nodes: null, removed: [], lint: [], problems: [refusal(`the text could not be applied: ${m}`)], change: null,
-    })),
+    prepare: guarded((...args) => toEnd(preparing(...args)), notPrepared),
+    // The same as a generator that gives control back between its parts.
+    * prepareSteps(...args) {
+      forget();
+      try {
+        return yield* preparing(...args);
+      } catch (error) {
+        return notPrepared(`${error && error.message}`);
+      } finally {
+        forget();
+      }
+    },
+    countOf,
     limits: () => ({ ...LIMITS }),
   };
 })((globalThis.CS = globalThis.CS || {}));

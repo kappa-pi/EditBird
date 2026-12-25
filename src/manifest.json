@@ -39,6 +39,7 @@
         "engine/paste/clean.js",
         "engine/paste/index.js",
         "engine/island.js",
+        "engine/source.js",
         "engine/char.js",
         "engine/para.js",
         "engine/table-model.js",
@@ -60,6 +61,7 @@
         "compose/winmail.js",
         "compose/mention.js",
         "compose/library-window.js",
+        "compose/source-window.js",
         "compose/main.js"
       ]
     }
@@ -86,6 +88,7 @@
       "engine/fields.js",
       "engine/blocks.js",
       "ui/library/background.js",
+      "ui/source/background.js",
       "background.js"
     ],
     "type": "module"
@@ -133,6 +136,10 @@
     "align-justify": {
       "suggested_key": { "default": "Alt+Shift+J" },
       "description": "__MSG_alignJustify__"
+    },
+    "source-window": {
+      "suggested_key": { "default": "Alt+Shift+U" },
+      "description": "__MSG_sourceOpen__"
     }
   },
   "permissions": [

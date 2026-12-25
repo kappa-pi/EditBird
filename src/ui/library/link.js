@@ -3,11 +3,10 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // The messages of the window to the compose tab; docs/library-window.md is their contract. The
-// window follows the compose window that had the focus last, as the pinned panel does. An answer
+// window serves the compose window it was opened from and no other, and closes with it. An answer
 // is never thrown: what does not arrive is { ok: false, error: "not-ready" }. An insert that is not
 // answered in time is "no-answer": it may still have been done.
 
-import { follower } from "../shared/view.js";
 import { entryOf } from "./model.js";
 
 const NOT_READY = Object.freeze({ ok: false, error: "not-ready" });
@@ -21,32 +20,23 @@ function inTime(promise, late) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-export async function composeLink(messenger, windowId) {
-  const open = async () => (await messenger.windows.getAll({ windowTypes: ["messageCompose"] }))
-    .filter((w) => w.type === "messageCompose");
-  const listeners = [];
-  const changed = () => listeners.forEach((listen) => listen());
-  const all = await open().catch(() => []);
-  const windows = follower(all.map((w) => w.id));
-  const first = all.find((w) => w.id === windowId) ?? all.find((w) => w.focused);
-  if (first) windows.focus(first.id);
-
-  messenger.windows.onFocusChanged?.addListener(async (id) => {
-    const w = await messenger.windows.get(id).catch(() => null);
-    if (w?.type !== "messageCompose" || id === windows.current()) return;
-    windows.focus(id);
-    changed();
-  });
+// windowId: the compose window the window was opened from, 0 or null for none. closed: called when
+// that compose window is gone.
+export async function composeLink(messenger, windowId, closed) {
+  let served = windowId || null;
+  const gone = () => {
+    served = null;
+    closed();
+  };
   messenger.windows.onRemoved?.addListener((id) => {
-    const served = id === windows.current();
-    windows.remove(id);
-    if (served) changed();
+    if (id === served) gone();
   });
+  // it may have been closed before there was a listener
+  if (served !== null && !await messenger.windows.get(served).catch(() => null)) gone();
 
   async function tab() {
-    const current = windows.current();
-    if (current === null) return null;
-    const [found] = await messenger.tabs.query({ active: true, windowId: current }).catch(() => []);
+    if (served === null) return null;
+    const [found] = await messenger.tabs.query({ active: true, windowId: served }).catch(() => []);
     return found ?? null;
   }
   async function send(to, message, late = NOT_READY) {
@@ -61,24 +51,15 @@ export async function composeLink(messenger, windowId) {
 
   return {
     tab,
-    onChange: (listen) => listeners.push(listen),
     async subject() {
       const to = await tab();
       const details = to ? await inTime(messenger.compose.getComposeDetails(to.id).catch(() => null), null) : null;
       return details ? details.subject ?? "" : null;
     },
     selection: async () => send(await tab(), { cs: "block.selection" }),
-    // The answer with the tab it came from.
-    async context() {
-      const to = await tab();
-      return { ...(await send(to, { cs: "block.context" })), tabId: to?.id ?? null };
-    },
-    // Another message than the one the fields were filled from counts as changed.
-    async insert({ html, text, token, tabId }) {
-      const to = await tab();
-      if (to && to.id !== tabId) return { ok: false, error: "changed" };
-      return send(to, { cs: "block.insert", html, text, token }, { ok: false, error: "no-answer" });
-    },
+    context: async () => send(await tab(), { cs: "block.context" }),
+    insert: async ({ html, text, token }) => send(await tab(), { cs: "block.insert", html, text, token },
+      { ok: false, error: "no-answer" }),
     // Gives the keyboard back to the message.
     async focus() {
       const to = await tab();
