@@ -110,3 +110,75 @@ The page shows this list before the writer confirms the import. Nothing is remov
 An import adds entries only while a list has fewer than 200 of one's own (blocks: 500); the rest is
 `dropped`. Of a list in a file 800 entries are read (blocks: 700). A file has at
 most 90 million characters, 3 million texts, lists and objects, and a depth of 64.
+
+## The section of the options page
+
+`src/ui/options/io.js` with `io.css` is the section "Export and import settings". All it does goes
+through `CS.settingsIo`: it has no rules of its own on what a file may hold.
+
+`CS.optionsIo.mount(element, { storage, download, pickFile })` builds the section in `element` and
+answers `{ session, ready }`; `ready` settles when the counts are read. Every part of the second
+argument has a default:
+
+| name | is | default |
+|---|---|---|
+| `storage` | `get()` and `set(values)` as `storage.local` | `messenger.storage.local` |
+| `download` | `(name, json)`, saves the file | a link with `download` |
+| `pickFile` | answers a `File`, or null when the writer cancels | a file field |
+| `now` | the date for the file name | the clock |
+| `applied` | called with what was written | shows the imported options on the page |
+
+`pickFile` is called at once, before anything is awaited, so that a file dialog may open.
+
+### Export
+
+The writer ticks the parts, each with its count; a part without entries cannot be ticked. The file
+is called `compose-studio-settings-YYYY-MM-DD.json`. Entries that do not pass their check are left
+out and counted.
+
+### Import
+
+Choosing a file writes nothing. For each part the section shows what would happen: added, same,
+left out, fields left out, blocks that lose their short name or shortcut, and the addresses on the
+internet each block loads from. The writer chooses `merge`, `replace` or not to import the part, and
+for each entry with a taken name, or for all of a part, to keep his own, to take the one of the file
+or to keep both; keep is the default. A change of a choice makes the preview again.
+
+"Import" reads the storage again. When a part the file holds was changed meanwhile, nothing is
+written, the preview is made again and the choices for that part are dropped. Else the answer of
+`importAll` is written in one `set`, and the section lists what was done: added, replaced, removed,
+stored entries that do not pass their check, parts that were not written because they do not fit.
+A refused file shows the sentence of the engine.
+
+Enter runs "Export" in the export part and "Import" while a file is shown, except on a button, a
+list or a link. Escape drops the file; when a choice was made, it asks first. A row of buttons is
+one Tab stop.
+
+### What the options page has to add
+
+In `options.html`, the stylesheet, one empty element and the scripts, in this order:
+
+```html
+<link rel="stylesheet" href="io.css">
+...
+<div id="options-io"></div>
+<script src="../../engine/css-text.js"></script>
+<script src="../../engine/output-rules.js"></script>
+<script src="../../engine/style.js"></script>
+<script src="../../engine/para.js"></script>
+<script src="../../engine/table-model.js"></script>
+<script src="../../engine/table.js"></script>
+<script src="../../engine/table-style.js"></script>
+<script src="../../engine/table-models.js"></script>
+<script src="../../engine/picture.js"></script>
+<script src="../../engine/blocks.js"></script>
+<script src="../shared/settings-io.js"></script>
+<script type="module" src="io.js"></script>
+```
+
+`io.js` mounts itself on `#options-io`. `engine/para.js` belongs to the list: `CS.style` checks the
+line spacing of a style with it, and without it such a style is left out of an export and of an
+import.
+
+The texts are `settingsIo…` and `optionsIo…` in `_locales`. Tests:
+`test/unit/options-io.test.js`.
