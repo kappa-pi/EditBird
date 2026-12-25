@@ -475,5 +475,266 @@
   },
   "modeText": {
     "message": "μόνο κείμενο"
+  },
+  "readingRestoring": {
+    "message": "Ανάκτηση του winmail.dat ..."
+  },
+  "readingAsk": {
+    "message": "Το μήνυμα περιέχει winmail.dat."
+  },
+  "readingShow": {
+    "message": "Εμφάνιση περιεχομένου"
+  },
+  "readingTitle": {
+    "message": "Ανακτήθηκε από winmail.dat"
+  },
+  "readingViewRestored": {
+    "message": "Ανακτημένο"
+  },
+  "readingViewOriginal": {
+    "message": "Αρχικό"
+  },
+  "readingFiles": {
+    "message": "Αρχεία"
+  },
+  "readingSave": {
+    "message": "Αποθήκευση"
+  },
+  "readingOpen": {
+    "message": "Άνοιγμα"
+  },
+  "readingSaveAll": {
+    "message": "Αποθήκευση όλων"
+  },
+  "readingSaved": {
+    "message": "Αποθηκεύτηκε: $1"
+  },
+  "readingSavedAll": {
+    "message": "Αρχεία που αποθηκεύτηκαν στον φάκελο λήψεων: $1"
+  },
+  "readingSavedSome": {
+    "message": "Αποθηκεύτηκαν $1 από $2 αρχεία στον φάκελο λήψεων. Δεν αποθηκεύτηκαν: $3"
+  },
+  "readingFrame": {
+    "message": "Περιεχόμενο που ανακτήθηκε από winmail.dat"
+  },
+  "readingSaveFailed": {
+    "message": "Το αρχείο δεν αποθηκεύτηκε."
+  },
+  "readingRisky": {
+    "message": "Το $1 μπορεί να εκτελέσει προγράμματα. Να αποθηκευτεί;"
+  },
+  "readingRiskyAll": {
+    "message": "Αρχεία που μπορούν να εκτελέσουν προγράμματα: $1. Να αποθηκευτούν και αυτά;"
+  },
+  "readingConfirm": {
+    "message": "Αποθήκευση"
+  },
+  "readingOthers": {
+    "message": "Μόνο τα υπόλοιπα"
+  },
+  "readingCancel": {
+    "message": "Άκυρο"
+  },
+  "readingTooBig": {
+    "message": "Είναι πολύ μεγάλο για να διαβαστεί."
+  },
+  "readingBroken": {
+    "message": "Είναι κατεστραμμένο και δεν διαβάζεται."
+  },
+  "readingNothing": {
+    "message": "Δεν περιέχει κάτι προς εμφάνιση."
+  },
+  "readingFailed": {
+    "message": "Δεν ήταν δυνατή η ανάγνωσή του."
+  },
+  "readingDamaged": {
+    "message": "Το winmail.dat έχει ζημιά: κάτι μπορεί να λείπει."
+  },
+  "readingLargeBody": {
+    "message": "Το μορφοποιημένο κείμενο είναι πολύ μεγάλο. Εμφανίζεται ως απλό κείμενο· το HTML βρίσκεται στα αρχεία."
+  },
+  "readingRemote": {
+    "message": "Απομακρυσμένες εικόνες που παραλείφθηκαν: $1"
+  },
+  "readingBytes": {
+    "message": "$1 byte"
+  },
+  "readingKilobytes": {
+    "message": "$1 KB"
+  },
+  "readingMegabytes": {
+    "message": "$1 MB"
+  },
+  "readingIncomplete": {
+    "message": "ελλιπές"
+  },
+  "readingKindPicture": {
+    "message": "εικόνα"
+  },
+  "readingKindPdf": {
+    "message": "PDF"
+  },
+  "readingKindDocument": {
+    "message": "έγγραφο"
+  },
+  "readingKindSheet": {
+    "message": "υπολογιστικό φύλλο"
+  },
+  "readingKindSlides": {
+    "message": "παρουσίαση"
+  },
+  "readingKindDrawing": {
+    "message": "σχέδιο ή μοντέλο"
+  },
+  "readingKindArchive": {
+    "message": "συμπιεσμένο"
+  },
+  "readingKindText": {
+    "message": "κείμενο"
+  },
+  "readingKindMessage": {
+    "message": "μήνυμα"
+  },
+  "readingKindCalendar": {
+    "message": "εγγραφή ημερολογίου"
+  },
+  "readingKindContact": {
+    "message": "επαφή"
+  },
+  "readingKindRuns": {
+    "message": "μπορεί να εκτελέσει προγράμματα"
+  },
+  "readingKindFile": {
+    "message": "αρχείο"
+  },
+  "readingMeeting": {
+    "message": "Σύσκεψη"
+  },
+  "readingMeetingCancel": {
+    "message": "Ακύρωση σύσκεψης"
+  },
+  "readingMeetingAnswer": {
+    "message": "Απάντηση σε σύσκεψη"
+  },
+  "readingWhen": {
+    "message": "Πότε"
+  },
+  "readingWhere": {
+    "message": "Πού"
+  },
+  "readingOrganizer": {
+    "message": "Διοργανωτής"
+  },
+  "readingAttendees": {
+    "message": "Συμμετέχοντες"
+  },
+  "readingRepeats": {
+    "message": "Επανάληψη"
+  },
+  "readingAllDay": {
+    "message": "ολοήμερο"
+  },
+  "readingMore": {
+    "message": "και άλλοι $1"
+  },
+  "readingContact": {
+    "message": "Επαφή"
+  },
+  "readingCompany": {
+    "message": "Εταιρεία"
+  },
+  "readingMail": {
+    "message": "E-mail"
+  },
+  "readingPhone": {
+    "message": "Τηλέφωνο"
+  },
+  "readingOpenReady": {
+    "message": "Το $1 αποθηκεύτηκε στον φάκελο λήψεων."
+  },
+  "readingOpenNow": {
+    "message": "Άνοιγμα"
+  },
+  "readingOpenFailed": {
+    "message": "Το αρχείο δεν άνοιξε."
+  },
+  "readingOptions": {
+    "message": "Ανάγνωση winmail.dat"
+  },
+  "readingEnabled": {
+    "message": "Εμφάνιση του περιεχομένου ενός winmail.dat"
+  },
+  "readingMode": {
+    "message": "Μέσα στο μήνυμα"
+  },
+  "readingModeNow": {
+    "message": "εμφάνιση αμέσως"
+  },
+  "readingModeAsk": {
+    "message": "γραμμή με κουμπί"
+  },
+  "replyHeaderOptions": {
+    "message": "Κεφαλίδα απάντησης"
+  },
+  "replyHeaderReplies": {
+    "message": "Κεφαλίδα Outlook στις απαντήσεις"
+  },
+  "replyHeaderForwards": {
+    "message": "Κεφαλίδα Outlook στις προωθήσεις"
+  },
+  "replyHeaderLanguage": {
+    "message": "Γλώσσα της κεφαλίδας"
+  },
+  "replyHeaderLanguageAuto": {
+    "message": "όπως το αρχικό μήνυμα"
+  },
+  "replyHeaderLanguageEn": {
+    "message": "Αγγλικά"
+  },
+  "replyHeaderLanguageEl": {
+    "message": "Ελληνικά"
+  },
+  "replyHeaderLanguageDe": {
+    "message": "Γερμανικά"
+  },
+  "replyHeaderLanguageFr": {
+    "message": "Γαλλικά"
+  },
+  "replyHeaderLanguageIt": {
+    "message": "Ιταλικά"
+  },
+  "replyHeaderLanguageEs": {
+    "message": "Ισπανικά"
+  },
+  "replyHeaderDate": {
+    "message": "Ημερομηνία της κεφαλίδας"
+  },
+  "replyHeaderDateLong": {
+    "message": "πλήρης, όπως τη γράφει το Outlook"
+  },
+  "replyHeaderDateIso": {
+    "message": "έτος-μήνας-ημέρα και ώρα"
+  },
+  "replyHeaderDateLocale": {
+    "message": "πλήρης, στη μορφή του υπολογιστή"
+  },
+  "mentionOptions": {
+    "message": "Αναφορές"
+  },
+  "mentionEnabled": {
+    "message": "Λίστα ονομάτων από τα βιβλία διευθύνσεων μετά το @"
+  },
+  "mentionField": {
+    "message": "Προσθήκη του ατόμου που αναφέρεται στο πεδίο"
+  },
+  "mentionFieldTo": {
+    "message": "Προς"
+  },
+  "mentionFieldCc": {
+    "message": "Κοιν."
+  },
+  "mentionFieldNone": {
+    "message": "Να μην προστίθεται"
   }
 }

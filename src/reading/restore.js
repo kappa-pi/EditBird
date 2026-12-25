@@ -33,7 +33,19 @@
     const found = named ? codepage.fromName(named[1]) : null;
     // A meta element that can be read byte by byte is not in UTF-16.
     if (found === 1200 || found === 1201) return 65001;
-    return found ?? declared ?? message.codepage;
+    return found ?? (isUtf8(bytes) ? 65001 : declared ?? message.codepage);
+  }
+
+  // Whether the bytes hold signs beyond ASCII and all of them are well formed UTF-8: text of another
+  // code page is not, but for a letter or two.
+  function isUtf8(bytes) {
+    if (!bytes.some((byte) => byte > 0x7f)) return false;
+    try {
+      new globalThis.TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function htmlBody(message) {
@@ -79,11 +91,16 @@
   // ---- files ----
 
   // Files that can run code, or that open in a program that runs what is in them.
-  const RISKY_EXTENSIONS = new Set(("ade adp app appinstaller application appref-ms appx bat chm class cmd "
-    + "com cpl diagcab dll docm dotm exe gadget hlp hta htm html img inf iso jar jnlp js jse library-ms lnk "
-    + "mde mht mhtml mjs msc msi msix msp mst ocx pif potm ppam ppsm pptm ps1 psm1 py pyw reg scf scr "
-    + "sct settingcontent-ms sh shtml svg svgz sys url vb vbe vbs vhd vhdx website ws wsc wsf wsh xhtml "
-    + "xht xlam xll xlsm xltm xml xsl xslt").split(" "));
+  const RISKY_EXTENSIONS = new Set(("accda accdb accde accdr accdt ade adp air app appcontent-ms appinstaller "
+    + "application appref-ms appx appxbundle asp bas bat bgi cab cer chm class cmd cnt com command cpl crt csh "
+    + "der desktop diagcab diagcfg diagpkg dll docm dotm dqy exe fxp gadget grp hlp hpj hta htc htm html img inf "
+    + "ins iqy iso isp its jar jnlp js jse ksh library-ms lnk mad maf mag mam maq mar mas mat mau mav maw mcf "
+    + "mda mdb mde mdt mdw mdz mht mhtml mjs msc msh msh1 msh2 mshxml msi msix msixbundle msp mst msu ocx odc "
+    + "one onepkg onetoc onetoc2 ops oqy osd pcd pif pl plg potm ppa ppam ppkg ppsm pptm prf prg ps1 ps1xml ps2 "
+    + "ps2xml psc1 psc2 psd1 psdm1 psm1 pst py pyc pyo pyw pyz pyzw rb rdp reg rqy scf scr sct search-ms "
+    + "searchconnector-ms settingcontent-ms sh shb shs shtml slk svg svgz sys theme themepack udl url vb vbe "
+    + "vbp vbs vhd vhdx vsmacros vsto vsw webpnp website wim wll ws wsb wsc wsf wsh xbap xhtml xht xla xlam "
+    + "xll xlm xlsm xltm xml xnk xsl xslt").split(" "));
   const RISKY_TYPE = /html|xml(?!formats)|svg|script|x-ms-?dos|msdownload|x-msi|hta$|x-sh$|java|executable|shortcut/;
 
   const isRisky = (file) => RISKY_EXTENSIONS.has(/\.([^.]+)$/.exec(file.name)?.[1].toLowerCase())
@@ -208,6 +225,8 @@
     const sanitised = () => {
       const refuse = (reason) => {
         warn("limit", `the HTML body ${reason} and is shown as text`);
+        // the display offers it as a file
+        result.oversize = source;
         return null;
       };
       const reason = tools.check(source, budget.elements, budget.html);
@@ -295,4 +314,5 @@
   }
 
   reading.restore = restore;
+  reading.isRisky = isRisky;
 })((globalThis.CS = globalThis.CS || {}));

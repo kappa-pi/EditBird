@@ -46,17 +46,40 @@
         "engine/table-style.js",
         "engine/table-models.js",
         "engine/check.js",
+        "engine/mention.js",
+        "engine/reply-header.js",
         "compose/selection.js",
         "compose/replace.js",
         "compose/commands.js",
         "compose/state.js",
         "compose/paste-hook.js",
+        "compose/opening.js",
+        "compose/reply-header.js",
+        "compose/winmail.js",
+        "compose/mention.js",
         "compose/main.js"
       ]
     }
   ],
   "background": {
     "scripts": [
+      "vendor/purify.min.js",
+      "engine/css-text.js",
+      "engine/sanitize.js",
+      "engine/output-rules.js",
+      "engine/paste/office-css.js",
+      "reading/codepage.js",
+      "reading/html.js",
+      "reading/tnef.js",
+      "reading/rtf.js",
+      "reading/pim.js",
+      "reading/restore.js",
+      "ui/reading/background.js",
+      "ui/opening/background.js",
+      "ui/reading/quote.js",
+      "ui/reply-header/background.js",
+      "engine/mention.js",
+      "ui/mention/background.js",
       "background.js"
     ],
     "type": "module"
@@ -110,7 +133,11 @@
     "compose",
     "menus",
     "storage",
-    "scripting"
+    "scripting",
+    "messagesRead",
+    "downloads",
+    "downloads.open",
+    "addressBooks"
   ],
   "optional_permissions": [
     "clipboardRead"
