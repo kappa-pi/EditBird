@@ -1,0 +1,215 @@
+{
+  "checkReportInlineOnly": {
+    "message": "Κάποια προγράμματα αλληλογραφίας απορρίπτουν αυτό το φύλλο στυλ. Η μορφοποίηση που βασίζεται σε αυτό χάνεται."
+  },
+  "checkReportClassFormat": {
+    "message": "Το κείμενο παίρνει τη μορφοποίησή του από κλάση, την οποία ο παραλήπτης ίσως δεν λάβει."
+  },
+  "checkReportPtSizes": {
+    "message": "Το μέγεθος γραμματοσειράς εδώ δεν είναι σε στιγμές. Το κλασικό Outlook μπορεί να δείξει άλλο μέγεθος."
+  },
+  "checkReportPtSpacing": {
+    "message": "Τα διαστήματα εδώ δεν είναι σε στιγμές. Το κλασικό Outlook μπορεί να τα δείξει διαφορετικά."
+  },
+  "checkReportPtBorders": {
+    "message": "Το πάχος του περιγράμματος δεν είναι σε στιγμές. Το κλασικό Outlook μπορεί να το σχεδιάσει διαφορετικά."
+  },
+  "checkReportPxSizes": {
+    "message": "Το μέγεθος του πίνακα, κελιού ή εικόνας δεν είναι σε εικονοστοιχεία. Το κλασικό Outlook μπορεί να το δείξει αλλιώς."
+  },
+  "checkReportMarginBlocks": {
+    "message": "Το κλασικό Outlook αγνοεί το περιθώριο γύρω από αυτό το κομμάτι."
+  },
+  "checkReportMarginNegative": {
+    "message": "Το κλασικό Outlook δεν διατηρεί αρνητικά περιθώρια."
+  },
+  "checkReportMarginBoth": {
+    "message": "Το διάστημα πάνω και κάτω δεν ορίζεται και στις δύο πλευρές. Οι παραλήπτες μπορεί να δουν άλλα διαστήματα."
+  },
+  "checkReportBoxOnCell": {
+    "message": "Το κλασικό Outlook διατηρεί αυτό το εσωτερικό περιθώριο, μονόπλευρο περίγραμμα ή μέγεθος μόνο σε κελιά πίνακα."
+  },
+  "checkReportBoxesAsTables": {
+    "message": "Το κλασικό Outlook δεν σχεδιάζει πλαίσιο γύρω από αυτό. Ένας πίνακας με ένα κελί θα το διατηρούσε."
+  },
+  "checkReportTableAttrs": {
+    "message": "Αυτός ο πίνακας μπορεί να αποκτήσει κενά ή διπλές γραμμές στο κλασικό Outlook."
+  },
+  "checkReportCellWidth": {
+    "message": "Τα πλάτη των στηλών δεν είναι σταθερά. Το κλασικό Outlook μπορεί να δείξει τις στήλες αλλιώς."
+  },
+  "checkReportCellFont": {
+    "message": "Το κείμενο του πίνακα μπορεί να εμφανιστεί με άλλη γραμματοσειρά στο κλασικό Outlook."
+  },
+  "checkReportCellBgcolor": {
+    "message": "Το χρώμα φόντου του πίνακα μπορεί να λείπει σε ορισμένα προγράμματα."
+  },
+  "checkReportImgSize": {
+    "message": "Η εικόνα δεν έχει σταθερό μέγεθος. Το κλασικό Outlook μπορεί να τη δείξει σε άλλο μέγεθος."
+  },
+  "checkReportImgWrap": {
+    "message": "Το κείμενο μπορεί να μην αναδιπλωθεί γύρω από την εικόνα όπως εδώ ή να την ακουμπά."
+  },
+  "checkReportListStart": {
+    "message": "Η λίστα μπορεί να ξεκινήσει ξανά από το 1 στον παραλήπτη."
+  },
+  "checkReportLineHeightExact": {
+    "message": "Το κλασικό Outlook μπορεί να μην διατηρήσει το ακριβές διάστιχο."
+  },
+  "checkReportWordIgnored": {
+    "message": "Το κλασικό Outlook αγνοεί ένα εφέ που χρησιμοποιείται εδώ, όπως σκιά ή στρογγυλεμένες γωνίες."
+  },
+  "checkReportBorderMax": {
+    "message": "Το περίγραμμα είναι παχύτερο από όσο σχεδιάζει το κλασικό Outlook."
+  },
+  "checkReportFontStack": {
+    "message": "Δεν ορίζεται σωστή εφεδρική γραμματοσειρά. Όποιος δεν την έχει μπορεί να δει μια άσχετη."
+  },
+  "checkReportColorHex": {
+    "message": "Το χρώμα είναι γραμμένο με τρόπο που το κλασικό Outlook ίσως δεν καταλαβαίνει."
+  },
+  "checkReportHtmlSize": {
+    "message": "Το μήνυμα είναι $1 kB χωρίς τις εικόνες. Το Gmail περικόπτει μηνύματα πάνω από $2 kB."
+  },
+  "checkReportGmailClip": {
+    "message": "Το μήνυμα είναι $1 kB χωρίς τις εικόνες. Το Gmail δείχνει μόνο τα πρώτα $2 kB."
+  },
+  "checkReportAddressLocal": {
+    "message": "Αυτό δείχνει σε αρχείο του υπολογιστή σας. Ο παραλήπτης δεν θα το λάβει."
+  },
+  "checkReportUiMarkup": {
+    "message": "Αυτό το περιεχόμενο λειτουργεί μόνο στον υπολογιστή σας ή αφαιρείται στη διαδρομή. Δεν θα φτάσει όπως το βλέπετε."
+  },
+  "checkReportPictureData": {
+    "message": "Μια εικόνα $1 kB βρίσκεται μέσα στο κείμενο του μηνύματος."
+  },
+  "checkReportPictureWide": {
+    "message": "Η εικόνα έχει πλάτος $1 εικονοστοιχεία, μεγαλύτερο από τα περισσότερα παράθυρα ανάγνωσης."
+  },
+  "checkReportFontUnsafe": {
+    "message": "Η γραμματοσειρά $1 μπορεί να λείπει από τον υπολογιστή του παραλήπτη."
+  },
+  "checkReportTableWidth": {
+    "message": "Ο πίνακας δεν έχει πλάτος. Το κλασικό Outlook μπορεί να τον δείξει αλλιώς."
+  },
+  "checkReportListType": {
+    "message": "Οι κουκκίδες ή οι αριθμοί της λίστας μπορεί να φαίνονται διαφορετικά στον παραλήπτη."
+  },
+  "checkReportWeightOutlook": {
+    "message": "Θα φαίνεται διαφορετικά στο κλασικό Outlook"
+  },
+  "checkReportWeightGmail": {
+    "message": "Μπορεί να περικοπεί από το Gmail"
+  },
+  "checkReportWeightLost": {
+    "message": "Δεν θα φτάσει"
+  },
+  "checkReportWeightNote": {
+    "message": "Για ενημέρωση"
+  },
+  "checkReportTitle": {
+    "message": "Έλεγχος για Outlook"
+  },
+  "checkReportNone": {
+    "message": "Δεν βρέθηκε κάτι που θα άλλαζε για τον παραλήπτη."
+  },
+  "checkReportFenced": {
+    "message": "Βρέθηκαν επίσης σε παρατιθέμενο και προωθημένο κείμενο: $1."
+  },
+  "checkReportSignature": {
+    "message": "Στην υπογραφή σας. Αλλάξτε την στις ρυθμίσεις του λογαριασμού."
+  },
+  "checkReportFix": {
+    "message": "Διόρθωση"
+  },
+  "checkReportFixStale": {
+    "message": "Το μήνυμα άλλαξε μετά τον έλεγχο. Ελέγξτε το ξανά."
+  },
+  "checkReportFixMeasure": {
+    "message": "Το μέγεθος δεν μπόρεσε να μετρηθεί. Δεν άλλαξε τίποτα."
+  },
+  "checkReportFixRefused": {
+    "message": "Αυτό δεν μπόρεσε να διορθωθεί. Δεν άλλαξε τίποτα."
+  },
+  "checkWinFound": {
+    "message": "Ευρήματα: $1."
+  },
+  "checkWinCount": {
+    "message": "$1: $2."
+  },
+  "checkWinSize": {
+    "message": "Μέγεθος χωρίς εικόνες: $1 kB. Το Gmail περικόπτει τα μηνύματα πάνω από $2 kB."
+  },
+  "checkWinShow": {
+    "message": "Εμφάνιση"
+  },
+  "checkWinFixKind": {
+    "message": "Διόρθωση όλων των ίδιου τύπου ($1)"
+  },
+  "checkWinFixPlain": {
+    "message": "Διόρθωση όλων όσων δεν χρειάζονται μέτρηση ($1)"
+  },
+  "checkWinAgain": {
+    "message": "Έλεγχος ξανά"
+  },
+  "checkWinClose": {
+    "message": "Κλείσιμο"
+  },
+  "checkWinCancel": {
+    "message": "Άκυρο"
+  },
+  "checkWinApplyNow": {
+    "message": "Διόρθωση στο μήνυμα όπως είναι τώρα"
+  },
+  "checkWinActions": {
+    "message": "Ενέργειες"
+  },
+  "checkWinFindingActions": {
+    "message": "Ενέργειες για αυτό το εύρημα"
+  },
+  "checkWinWorking": {
+    "message": "Γίνεται επεξεργασία…"
+  },
+  "checkWinShown": {
+    "message": "Το σημείο έχει επιλεγεί στο μήνυμα."
+  },
+  "checkWinFixed": {
+    "message": "Διορθώθηκε."
+  },
+  "checkWinFixedSome": {
+    "message": "Διορθώθηκαν: $1. Δεν διορθώθηκαν: $2."
+  },
+  "checkWinChanged": {
+    "message": "Το μήνυμα άλλαξε μετά τον έλεγχο."
+  },
+  "checkWinGone": {
+    "message": "Το παράθυρο του μηνύματος δεν αποκρίνεται. Κλείστε αυτό το παράθυρο και ανοίξτε το ξανά."
+  },
+  "checkWinNotReady": {
+    "message": "Το παράθυρο του μηνύματος δεν είναι ακόμη έτοιμο. Ελέγξτε ξανά σε λίγο."
+  },
+  "checkWinPlainText": {
+    "message": "Το μήνυμα γράφεται ως απλό κείμενο. Δεν υπάρχει κάτι για έλεγχο."
+  },
+  "checkWinNotApplied": {
+    "message": "Η αλλαγή δεν ήταν δυνατή. Το μήνυμα δεν άλλαξε."
+  },
+  "checkWinNotRestored": {
+    "message": "Η αλλαγή απέτυχε και το μήνυμα δεν επανήλθε. Χρησιμοποιήστε την Αναίρεση στο μήνυμα."
+  },
+  "checkWinNoAnswer": {
+    "message": "Το παράθυρο του μηνύματος δεν απάντησε εγκαίρως. Ελέγξτε ξανά."
+  },
+  "checkWinTooLarge": {
+    "message": "Το μήνυμα είναι πολύ μεγάλο ή έχει πάρα πολλά επίπεδα και δεν μπορεί να ελεγχθεί."
+  },
+  "checkWinFailed": {
+    "message": "Παρουσιάστηκε σφάλμα. Ελέγξτε ξανά."
+  },
+  "checkWinUnknown": {
+    "message": "Εύρημα που αυτό το παράθυρο δεν μπορεί να περιγράψει."
+  },
+  "checkWinMore": {
+    "message": "Άλλα ευρήματα που δεν εμφανίζονται: $1. Διορθώστε μερικά και ελέγξτε ξανά."
+  }
+}

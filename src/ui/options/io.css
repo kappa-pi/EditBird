@@ -1,0 +1,24 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The section "Export and import settings". The colours and the controls are those of panel.css. */
+
+.options-io { max-width: 40rem; overflow-wrap: anywhere; }
+.options-io h2 { font-size: 1.1em; margin: 1rem 0 0.5rem; }
+.options-io h3, .options-io h4 { font-size: 1em; margin: 0.75rem 0 0.25rem; }
+.options-io p { margin: 0.25rem 0; }
+.options-io fieldset { margin-bottom: 0.5rem; padding: 0.25rem 0.5rem 0.5rem; }
+.options-io .part { display: flex; align-items: center; gap: 0.35rem; min-height: 1.5rem; }
+.options-io .count, .options-io .file-name { color: var(--quiet); }
+.options-io .pair { flex-wrap: wrap; gap: 0.35rem; }
+.options-io ul { margin: 0.25rem 0; padding-left: 1.25rem; }
+.options-io li { margin-bottom: 0.25rem; }
+.options-io .addresses { max-height: 10rem; overflow: auto; font-family: monospace; }
+.options-io .row { gap: 0.25rem; margin-top: 0.5rem; }
+.options-io button { min-height: 1.75rem; padding: 0 0.6rem; }
+.options-io select { max-width: 100%; min-height: 1.75rem; }
+.options-io button[aria-disabled="true"] { opacity: 0.5; }
+.options-io .status:not(:empty), .options-io .working:not(:empty), .options-io .discard, .options-io .warn {
+  background: var(--note); border-radius: 0.2rem; padding: 0.25rem 0.5rem; margin-bottom: 0.25rem;
+}

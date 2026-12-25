@@ -1,0 +1,206 @@
+{
+  "settingsIoNotText": {
+    "message": "Το αρχείο δεν διαβάζεται ως κείμενο."
+  },
+  "settingsIoTooLarge": {
+    "message": "Το αρχείο είναι πολύ μεγάλο για αρχείο ρυθμίσεων."
+  },
+  "settingsIoNotJson": {
+    "message": "Το αρχείο είναι κατεστραμμένο ή δεν είναι αρχείο ρυθμίσεων."
+  },
+  "settingsIoNotSettings": {
+    "message": "Αυτό δεν είναι αρχείο ρυθμίσεων του Compose Studio."
+  },
+  "settingsIoNewerVersion": {
+    "message": "Το αρχείο γράφτηκε από νεότερη έκδοση του Compose Studio. Ενημερώστε το πρόσθετο και μετά εισαγάγετέ το."
+  },
+  "settingsIoBadPart": {
+    "message": "Αυτό το μέρος του αρχείου είναι κατεστραμμένο και παραλείφθηκε."
+  },
+  "settingsIoNewerPart": {
+    "message": "Αυτό το μέρος γράφτηκε από νεότερη έκδοση του Compose Studio και παραλείφθηκε."
+  },
+  "settingsIoNothingUsable": {
+    "message": "Τίποτα από αυτό το μέρος δεν μπορούσε να χρησιμοποιηθεί. Όσα έχετε δεν άλλαξαν."
+  },
+  "settingsIoNoValidator": {
+    "message": "Αυτό το μέρος δεν μπορεί να ελεγχθεί εδώ και παραλείφθηκε."
+  },
+  "settingsIoStoreFull": {
+    "message": "Αυτό το μέρος θα χρειαζόταν $1 MB και χωρούν έως $2 MB. Όσα έχετε δεν άλλαξαν."
+  },
+  "settingsIoTooMany": {
+    "message": "Αυτό το μέρος θα είχε περισσότερα στοιχεία από όσα μπορούν να κρατηθούν. Όσα έχετε δεν άλλαξαν."
+  },
+  "settingsIoPartSettings": {
+    "message": "Επιλογές"
+  },
+  "settingsIoPartStyles": {
+    "message": "Στυλ κειμένου"
+  },
+  "settingsIoPartTableStyles": {
+    "message": "Στυλ πινάκων"
+  },
+  "settingsIoPartTables": {
+    "message": "Αποθηκευμένοι πίνακες"
+  },
+  "settingsIoPartBorderStyles": {
+    "message": "Περιγράμματα εικόνων"
+  },
+  "settingsIoPartBlocks": {
+    "message": "Γρήγορα τμήματα"
+  },
+  "settingsIoModeMerge": {
+    "message": "Προσθήκη σε όσα έχω"
+  },
+  "settingsIoModeReplace": {
+    "message": "Αντικατάσταση όσων έχω"
+  },
+  "settingsIoModeSkip": {
+    "message": "Να μην εισαχθεί"
+  },
+  "settingsIoSameKeep": {
+    "message": "Διατήρηση του δικού μου"
+  },
+  "settingsIoSameReplace": {
+    "message": "Χρήση εκείνου του αρχείου"
+  },
+  "settingsIoSameBoth": {
+    "message": "Διατήρηση και των δύο"
+  },
+  "settingsIoConflict": {
+    "message": "Δικό σας: «$1». Στο αρχείο: «$2»."
+  },
+  "settingsIoPartResult": {
+    "message": "Προστέθηκαν $1, αντικαταστάθηκαν $2, διατηρήθηκαν $3, παραλείφθηκαν $4."
+  },
+  "settingsIoSame": {
+    "message": "Υπήρχαν ήδη: $1."
+  },
+  "settingsIoRemoved": {
+    "message": "Δικά σας στοιχεία που δεν υπάρχουν στο αρχείο και φεύγουν: $1."
+  },
+  "settingsIoUnreadable": {
+    "message": "Δικά σας στοιχεία που αυτή η έκδοση δεν διαβάζει: $1."
+  },
+  "settingsIoFields": {
+    "message": "Λεπτομέρειες στοιχείων που αυτή η έκδοση δεν δέχεται και παραλείφθηκαν: $1."
+  },
+  "settingsIoRepaired": {
+    "message": "Στυλ που παρέπεμπαν σε στυλ που λείπει και τώρα παραπέμπουν στο Normal: $1."
+  },
+  "settingsIoChanged": {
+    "message": "Γρήγορα τμήματα που μπήκαν χωρίς το σύντομο όνομα ή τη συντόμευσή τους: $1."
+  },
+  "settingsIoLostShortName": {
+    "message": "Το «$1» δεν έχει πια σύντομο όνομα: το έχει άλλο γρήγορο τμήμα."
+  },
+  "settingsIoLostKey": {
+    "message": "Το «$1» δεν έχει πια συντόμευση: είναι πιασμένη ή δεν μπορεί να χρησιμοποιηθεί."
+  },
+  "settingsIoRemote": {
+    "message": "Το «$1» φορτώνει από το διαδίκτυο όταν διαβάζεται ένα μήνυμα που το περιέχει. Διευθύνσεις: $2."
+  },
+  "settingsIoRemoteUnknown": {
+    "message": "Στο «$1» δεν έγινε αναζήτηση για διευθύνσεις στο διαδίκτυο."
+  },
+  "settingsIoUnknown": {
+    "message": "Στοιχεία του αρχείου που αυτή η έκδοση δεν γνωρίζει και παραλείφθηκαν: $1."
+  },
+  "optionsIoTitle": {
+    "message": "Εξαγωγή και εισαγωγή ρυθμίσεων"
+  },
+  "optionsIoExportHeading": {
+    "message": "Εξαγωγή"
+  },
+  "optionsIoImportHeading": {
+    "message": "Εισαγωγή"
+  },
+  "optionsIoParts": {
+    "message": "Τι θα εξαχθεί:"
+  },
+  "optionsIoFileName": {
+    "message": "Όνομα αρχείου: $1"
+  },
+  "optionsIoExport": {
+    "message": "Εξαγωγή"
+  },
+  "optionsIoExported": {
+    "message": "Έγινε εξαγωγή στο αρχείο $1."
+  },
+  "optionsIoCount": {
+    "message": "$1: $2"
+  },
+  "optionsIoExportSkipped": {
+    "message": "Στοιχεία που παραλείφθηκαν επειδή δεν περνούν τον έλεγχο: $1."
+  },
+  "optionsIoNothing": {
+    "message": "Δεν υπάρχει κάτι για εξαγωγή."
+  },
+  "optionsIoExportFailed": {
+    "message": "Το αρχείο δεν αποθηκεύτηκε."
+  },
+  "optionsIoChoose": {
+    "message": "Επιλογή αρχείου…"
+  },
+  "optionsIoFileHolds": {
+    "message": "Τι θα κάνει η εισαγωγή του αρχείου $1"
+  },
+  "optionsIoMode": {
+    "message": "Ενέργεια"
+  },
+  "optionsIoConflicts": {
+    "message": "Ίδιο όνομα με δικά σας, διαφορετικό περιεχόμενο: $1."
+  },
+  "optionsIoForAll": {
+    "message": "Για όλα"
+  },
+  "optionsIoEach": {
+    "message": "Επιλογή για το καθένα"
+  },
+  "optionsIoRefused": {
+    "message": "Στοιχεία παραλείπονται όταν δεν περνούν τον έλεγχο ή δεν υπάρχει χώρος για αυτά."
+  },
+  "optionsIoRemoteUnchecked": {
+    "message": "Δεν έγινε αναζήτηση διευθύνσεων διαδικτύου στα Γρήγορα τμήματα."
+  },
+  "optionsIoImport": {
+    "message": "Εισαγωγή"
+  },
+  "optionsIoCancel": {
+    "message": "Άκυρο"
+  },
+  "optionsIoDone": {
+    "message": "Οι ρυθμίσεις εισήχθησαν."
+  },
+  "optionsIoUnchanged": {
+    "message": "Δεν άλλαξε τίποτα."
+  },
+  "optionsIoEmptyFile": {
+    "message": "Το αρχείο δεν περιέχει ρυθμίσεις που να αναγνωρίζει αυτή η έκδοση."
+  },
+  "optionsIoChangedMeanwhile": {
+    "message": "Οι ρυθμίσεις σας άλλαξαν στο μεταξύ. Δείτε ξανά τη λίστα και μετά επιλέξτε «Εισαγωγή»."
+  },
+  "optionsIoReadFailed": {
+    "message": "Δεν ήταν δυνατή η ανάγνωση των ρυθμίσεων."
+  },
+  "optionsIoSaveFailed": {
+    "message": "Οι ρυθμίσεις δεν αποθηκεύτηκαν. Δεν άλλαξε τίποτα."
+  },
+  "optionsIoFailed": {
+    "message": "Παρουσιάστηκε σφάλμα. Δεν εισήχθη τίποτα."
+  },
+  "optionsIoWorking": {
+    "message": "Γίνεται επεξεργασία…"
+  },
+  "optionsIoDiscard": {
+    "message": "Να απορριφθούν οι επιλογές σας για αυτή την εισαγωγή;"
+  },
+  "optionsIoDiscardYes": {
+    "message": "Απόρριψη"
+  },
+  "optionsIoDiscardNo": {
+    "message": "Επιστροφή"
+  }
+}

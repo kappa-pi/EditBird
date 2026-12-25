@@ -1,0 +1,265 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// What the window "Check for Outlook" decides: how an answer of the compose tab is read, what is
+// listed in which order, which sentence says what, and the talk with the tab. No page is needed.
+// The messages and their answers are in docs/check-window.md.
+
+// Heaviest first.
+export const WEIGHTS = Object.freeze(["lost", "gmail", "outlook", "note"]);
+const WEIGHT_KEYS = {
+  lost: "checkReportWeightLost", gmail: "checkReportWeightGmail", outlook: "checkReportWeightOutlook",
+  note: "checkReportWeightNote", signature: "checkReportSignature",
+};
+// Findings that are listed at most; the rest is only counted.
+export const SHOWN_MOST = 500;
+export const WAIT_MS = 10000;
+export const WAIT_ALL_MS = 30000;
+const SUB_MOST = 200;
+
+const isObject = (value) => Object.prototype.toString.call(value) === "[object Object]";
+const whole = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : null);
+const textOf = (value) => (typeof value === "string" || Number.isFinite(value) ? String(value).slice(0, SUB_MOST) : "");
+
+function itemOf(raw, index) {
+  const fenced = raw.fenced === true;
+  const fixable = !fenced && isObject(raw.fix);
+  return {
+    index,
+    id: typeof raw.id === "string" && /^[a-z0-9-]{1,40}$/.test(raw.id) ? raw.id : "",
+    weight: WEIGHTS.includes(raw.weight) ? raw.weight : "outlook",
+    key: typeof raw.key === "string" && /^checkReport[A-Za-z0-9]{1,60}$/.test(raw.key) ? raw.key : "",
+    subs: Array.isArray(raw.subs) ? Array.from(raw.subs.slice(0, 9), textOf) : [],
+    fenced,
+    fixable,
+    needs: fixable && typeof raw.fix.needs === "string" ? raw.fix.needs : null,
+  };
+}
+
+// The report of an answer {ok, token, items, counts}, or null for an answer that is none. index is
+// the place of an item in the answer, which is what the compose tab knows it by.
+export function readReport(answer) {
+  if (!isObject(answer) || answer.ok === false || !Array.isArray(answer.items)) return null;
+  const { token } = answer;
+  if (!(typeof token === "string" && token !== "") && !Number.isFinite(token)) return null;
+  const items = [];
+  for (let index = 0; index < answer.items.length; index += 1) {
+    if (isObject(answer.items[index])) items.push(itemOf(answer.items[index], index));
+  }
+  const counts = isObject(answer.counts) ? answer.counts : {};
+  return {
+    token,
+    items,
+    fenced: whole(counts.fenced) ?? 0,
+    bytes: whole(counts.bytes),
+    gmailClip: whole(counts.gmailClip),
+  };
+}
+
+// The findings of the writer by weight, then those of the signature.
+export function groupsOf(report, most = SHOWN_MOST) {
+  const groups = [];
+  let room = most, more = 0;
+  for (const name of [...WEIGHTS, "signature"]) {
+    const found = report.items.filter((item) => (name === "signature"
+      ? item.fenced : !item.fenced && item.weight === name));
+    if (found.length === 0) continue;
+    const entries = found.slice(0, room);
+    room -= entries.length;
+    more += found.length - entries.length;
+    if (entries.length > 0) groups.push({ name, key: WEIGHT_KEYS[name], total: found.length, entries });
+  }
+  return { groups, more };
+}
+
+// The items in the order they are listed in.
+export const listed = (report) => groupsOf(report).groups.flatMap((group) => group.entries);
+
+// How many findings with a fix are of the kind of this one.
+export const sameKind = (report, item) => (item.id === ""
+  ? 0 : report.items.filter((other) => other.fixable && other.id === item.id).length);
+// How many findings have a fix that needs no measurement.
+export const plainFixes = (report) => report.items.filter((item) => item.fixable && item.needs === null).length;
+
+// The summary line, as [name of the message, ...substitutions] and the labels to put into them.
+export function summaryOf(report) {
+  const out = { found: report.items.length, weights: [], size: null };
+  for (const weight of WEIGHTS) {
+    const count = report.items.filter((item) => item.weight === weight).length;
+    if (count > 0) out.weights.push({ key: WEIGHT_KEYS[weight], count });
+  }
+  if (report.bytes !== null && report.gmailClip) {
+    out.size = ["checkWinSize", Math.ceil(report.bytes / 1024), Math.round(report.gmailClip / 1024)];
+  }
+  return out;
+}
+
+// The sentence of a finding. msg: the lookup of the texts, "" for a name it does not know.
+export function sentenceOf(item, msg) {
+  return (item.key && msg(item.key, ...item.subs)) || msg("checkWinUnknown");
+}
+
+const ERRORS = {
+  "changed": "checkWinChanged", "gone": "checkWinGone", "refused": "checkReportFixRefused",
+  "not-ready": "checkWinNotReady", "plain-text": "checkWinPlainText", "not-applied": "checkWinNotApplied",
+  "not-restored": "checkWinNotRestored", "no-answer": "checkWinNoAnswer", "too-large": "checkWinTooLarge",
+};
+const REFUSALS = new Set(["checkReportFixStale", "checkReportFixMeasure", "checkReportFixRefused"]);
+
+// The sentence for a refusal of the compose tab.
+export function errorOf(answer) {
+  if (answer?.error === "refused" && REFUSALS.has(answer.key)) return [answer.key];
+  return [Object.hasOwn(ERRORS, answer?.error) ? ERRORS[answer.error] : "checkWinFailed"];
+}
+
+// send: a message to the compose tab. The answer is always an object; one that comes too late or
+// a second time is dropped.
+export function asker(send) {
+  return async (message, wait = WAIT_MS) => {
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ ok: false, error: "no-answer" }), wait);
+    });
+    const sent = new Promise((resolve) => resolve(send(message))).then(
+      (answer) => (answer === undefined || answer === null ? { ok: false, error: "not-ready" } : answer),
+      () => ({ ok: false, error: "gone" }));
+    const answer = await Promise.race([sent, late]);
+    clearTimeout(timer);
+    return isObject(answer) ? answer : { ok: false, error: "failed" };
+  };
+}
+
+// The window's state and what can be done with it. One request is out at a time: what is asked for
+// meanwhile is not done. onChange is told the state after every step.
+export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitAll = WAIT_ALL_MS }) {
+  const ask = asker(send);
+  const state = {
+    report: null,
+    busy: false,
+    notice: null, // [name of the message, ...substitutions]
+    ask: null, // {op, index, possible}: the message changed, and the writer is asked
+    focusAt: null, // the place in the list that gets the keyboard
+  };
+  let again = false;
+
+  const tell = () => onChange(state);
+  const placeOf = (index) => {
+    const at = state.report ? listed(state.report).findIndex((item) => item.index === index) : -1;
+    return at < 0 ? null : at;
+  };
+  const itemAt = (index) => state.report?.items.find((item) => item.index === index);
+
+  async function load(notice) {
+    const answer = await ask({ cs: "checkWin.read" }, wait);
+    const report = answer.ok === false ? null : readReport(answer);
+    if (report) {
+      state.report = report;
+      state.notice = notice;
+    } else {
+      state.notice = answer.ok === false ? errorOf(answer) : ["checkWinFailed"];
+      // What is listed cannot be acted on any more.
+      if (["gone", "plain-text", "not-ready", "too-large"].includes(answer.error)) state.report = null;
+    }
+  }
+
+  // Runs one piece of work at a time.
+  async function alone(work) {
+    if (state.busy) return false;
+    state.busy = true;
+    state.focusAt = null;
+    tell();
+    try {
+      await work();
+    } catch {
+      state.notice = ["checkWinFailed"];
+    }
+    state.busy = false;
+    tell();
+    if (again) {
+      again = false;
+      await read();
+    }
+    return true;
+  }
+
+  function read() {
+    return alone(async () => {
+      state.ask = null;
+      state.notice = null;
+      await load(null);
+    });
+  }
+
+  // op: "show" one place, "fix" one finding, "fixAll" its kind, or all that need no measurement
+  // (index null). force: the writer asked for it although the message changed.
+  function act(op, index, force) {
+    if (!state.report || (state.ask && !force)) return Promise.resolve(false);
+    const item = index === null ? null : itemAt(index);
+    if (index !== null && !item) return Promise.resolve(false);
+    if (op === "fix" && !item.fixable) return Promise.resolve(false);
+    if (op === "fixAll" && (item ? sameKind(state.report, item) === 0 : plainFixes(state.report) === 0)) {
+      return Promise.resolve(false);
+    }
+    const place = item ? placeOf(index) : 0;
+    return alone(async () => {
+      state.ask = null;
+      state.notice = null;
+      const message = { cs: `checkWin.${op}`, token: state.report.token };
+      if (index !== null) message.index = index;
+      if (force) message.force = true;
+      const answer = await ask(message, op === "fixAll" ? waitAll : wait);
+      if (answer.ok === true) {
+        if (op === "show") {
+          state.notice = ["checkWinShown"];
+          return;
+        }
+        const left = whole(answer.left) ?? 0;
+        const notice = left > 0 ? ["checkWinFixedSome", whole(answer.fixed) ?? 0, left] : ["checkWinFixed"];
+        const report = readReport(answer);
+        if (report) {
+          state.report = report;
+          state.notice = notice;
+        } else await load(notice);
+        state.focusAt = place;
+        return;
+      }
+      if (answer.error === "changed") {
+        state.ask = { op, index, possible: answer.possible === true };
+        return;
+      }
+      state.notice = errorOf(answer);
+      state.focusAt = place;
+      if (answer.error === "gone" && op !== "show") state.report = null;
+      else if (answer.error === "plain-text") state.report = null;
+      else if (answer.error === "not-restored") await load(state.notice);
+    });
+  }
+
+  return {
+    state,
+    read,
+    // Asked for from outside: after what is running, if something is.
+    refresh() {
+      if (!state.busy) return read();
+      again = true;
+      return Promise.resolve(false);
+    },
+    show: (index) => act("show", index, false),
+    fix: (index) => act("fix", index, false),
+    fixAll: (index = null) => act("fixAll", index, false),
+    // The answers to the question after "the message changed".
+    applyNow() {
+      const asked = state.ask;
+      return asked?.possible ? act(asked.op, asked.index, true) : Promise.resolve(false);
+    },
+    cancel() {
+      if (!state.ask || state.busy) return false;
+      state.focusAt = state.ask.index === null ? 0 : placeOf(state.ask.index);
+      state.ask = null;
+      state.notice = ["checkWinChanged"];
+      tell();
+      return true;
+    },
+  };
+}
