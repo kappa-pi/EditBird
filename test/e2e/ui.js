@@ -881,7 +881,7 @@ async function suite() {
         + "wide: d.documentElement.scrollWidth <= content.innerWidth, "
         + "head: [...d.querySelectorAll('header button')].map((e) => [Math.round(e.getBoundingClientRect().height), e.scrollWidth - e.clientWidth])};");
       t.note("popup " + lang + ": " + JSON.stringify(m));
-      t.ok(lang + ": the tabs and \"Pin\" are one line each and hold their text", m.head.length === 5 && m.head.every(([high, over]) => high < 30 && over <= 0), m.head);
+      t.ok(lang + ": the tabs and \"Pin\" are one line each and hold their text", m.head.length === 6 && m.head.every(([high, over]) => high < 30 && over <= 0), m.head);
       t.ok(lang + ": the popup with a notice fits, each row of swatches is one line", m.height <= m.view && m.view <= 600 && m.wide && m.tops.every((n) => n === 1)
         && !!m.notice && m.condition === 0 && html(win) === quoted, m);
       await closePopup();
