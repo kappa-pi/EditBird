@@ -48,7 +48,7 @@ const HEAVY_CHARS = 300000;
 export async function start() {
   const query = new URLSearchParams(location.search);
   const tabId = Number(query.get("tab"));
-  const fresh = query.get("new") === "1";
+  let fresh = query.get("new") === "1";
   const session = createSession(window, (message) => browser.tabs.sendMessage(tabId, message), {
     onLate() {
       if (state.closed) return;
@@ -360,7 +360,7 @@ export async function start() {
 
   // The answer of a send: { kind, error }.
   function report(result, done) {
-    if (result.kind === "error") say(ERRORS[result.error]);
+    if (result.kind === "error") say(ERRORS[result.error], ...(result.detail ? [result.detail] : []));
     else say(done);
   }
 
@@ -462,9 +462,32 @@ export async function start() {
     render();
     say(lostText());
   }
+  // It says that the table is there again, or that an undo or redo in the message changed it.
+  async function back(token) {
+    while (running) await running;
+    if (state.closed) return;
+    const result = await session.found(token);
+    if (state.closed || result.kind === "none") return;
+    render();
+    if (result.kind === "error") say(ERRORS[result.error]);
+    else say(session.dirty() ? "tableWinBack" : null);
+  }
+  // "New table" was chosen for the message while this window is open.
+  async function startNew() {
+    while (running || state.loading) await (running ?? new Promise((resolve) => setTimeout(resolve, 50)));
+    if (state.closed || session.lost === "window") return;
+    if (session.dirty() || shell.inert) {
+      say("tableWinFreshDirty");
+      return;
+    }
+    fresh = true;
+    await load();
+  }
   browser.runtime.onMessage?.addListener((message) => {
-    if (message?.cs !== "tableWin.gone" || message.tab !== tabId) return;
-    if (message.what === "table" || message.what === "window") lose(message.what);
+    if (message?.tab !== tabId) return;
+    if (message.cs === "tableWin.fresh") startNew();
+    if (message.cs === "tableWin.found") back(message.token);
+    if (message.cs === "tableWin.gone" && (message.what === "table" || message.what === "window")) lose(message.what);
   });
   // The window's own close button: the program asks, where it lets a page ask.
   window.addEventListener("beforeunload", (event) => {

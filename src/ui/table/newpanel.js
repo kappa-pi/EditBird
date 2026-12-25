@@ -20,7 +20,8 @@ export function createNewPanel(api) {
     const n = parseCount(text, most);
     if (n !== null) {
       chosen[name] = n;
-      paint();
+      paintPicker();
+      show({ rows, cols }[name], String(n));
     }
     api.changed();
   }, { "class": "number", "inputmode": "numeric" });
@@ -65,9 +66,14 @@ export function createNewPanel(api) {
   }
 
   function paint() {
-    mark(chosen.rows, chosen.cols);
+    paintPicker();
     show(rows, String(chosen.rows));
     show(cols, String(chosen.cols));
+  }
+
+  // Without the fields: a number that was refused in one stays there when the other is typed.
+  function paintPicker() {
+    mark(chosen.rows, chosen.cols);
     const stop = (Math.min(chosen.rows, PICKER.rows) - 1) * PICKER.cols
       + Math.min(chosen.cols, PICKER.cols) - 1;
     cells.forEach(({ cell, r, c }, i) => {

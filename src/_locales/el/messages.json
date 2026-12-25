@@ -1507,5 +1507,746 @@
   },
   "pictureEdit": {
     "message": "Επεξεργασία εικόνας…"
+  },
+  "tableWinAlignBottom": {
+    "message": "Κάτω"
+  },
+  "tableWinAlignCenter": {
+    "message": "Κέντρο"
+  },
+  "tableWinAlignJustify": {
+    "message": "Πλήρης"
+  },
+  "tableWinAlignLeft": {
+    "message": "Αριστερά"
+  },
+  "tableWinAlignMiddle": {
+    "message": "Στη μέση"
+  },
+  "tableWinAlignRight": {
+    "message": "Δεξιά"
+  },
+  "tableWinAlignTop": {
+    "message": "Επάνω"
+  },
+  "tableWinAlignment": {
+    "message": "Στοίχιση"
+  },
+  "tableWinAllColumns": {
+    "message": "Δεν μπορούν να διαγραφούν όλες οι στήλες· διαγράψτε τον πίνακα."
+  },
+  "tableWinAllRows": {
+    "message": "Δεν μπορούν να διαγραφούν όλες οι γραμμές· διαγράψτε τον πίνακα."
+  },
+  "tableWinApplied": {
+    "message": "Ο πίνακας στο μήνυμα άλλαξε."
+  },
+  "tableWinApply": {
+    "message": "Εφαρμογή"
+  },
+  "tableWinApplyAgain": {
+    "message": "Νέα εφαρμογή του στυλ"
+  },
+  "tableWinApplyToNew": {
+    "message": "Εφαρμογή των αλλαγών μου στον νέο πίνακα"
+  },
+  "tableWinBadColor": {
+    "message": "Πληκτρολογήστε ένα χρώμα ως #rrggbb."
+  },
+  "tableWinBadColumns": {
+    "message": "Στήλες: ακέραιος από 1 έως 63."
+  },
+  "tableWinBadNumber": {
+    "message": "Αυτός ο αριθμός δεν μπορεί να χρησιμοποιηθεί εδώ."
+  },
+  "tableWinBack": {
+    "message": "Ο πίνακας άλλαξε στο μήνυμα· η Εφαρμογή γράφει την εκδοχή που φαίνεται εδώ."
+  },
+  "tableWinBadRows": {
+    "message": "Γραμμές: ακέραιος από 1 έως 1000."
+  },
+  "tableWinBadWidth": {
+    "message": "Πληκτρολογήστε πλάτος: πάνω από 0, το πολύ 100 % ή 264 εκ."
+  },
+  "tableWinBandedRows": {
+    "message": "Γραμμές με ζώνες"
+  },
+  "tableWinBorderPreview": {
+    "message": "Προεπισκόπηση περιγραμμάτων"
+  },
+  "tableWinCancel": {
+    "message": "Άκυρο"
+  },
+  "tableWinCells": {
+    "message": "Κελιά"
+  },
+  "tableWinClearStyle": {
+    "message": "Κατάργηση στυλ"
+  },
+  "tableWinColorBlack": {
+    "message": "Μαύρο"
+  },
+  "tableWinColorBlue": {
+    "message": "Μπλε"
+  },
+  "tableWinColorDarkBlue": {
+    "message": "Σκούρο μπλε"
+  },
+  "tableWinColorDarkRed": {
+    "message": "Σκούρο κόκκινο"
+  },
+  "tableWinColorGreen": {
+    "message": "Πράσινο"
+  },
+  "tableWinColorLightBlue": {
+    "message": "Ανοιχτό μπλε"
+  },
+  "tableWinColorLightGray": {
+    "message": "Ανοιχτό γκρι"
+  },
+  "tableWinColorLightGreen": {
+    "message": "Ανοιχτό πράσινο"
+  },
+  "tableWinColorOrange": {
+    "message": "Πορτοκαλί"
+  },
+  "tableWinColorPaleGray": {
+    "message": "Πολύ ανοιχτό γκρι"
+  },
+  "tableWinColorPurple": {
+    "message": "Μωβ"
+  },
+  "tableWinColorRed": {
+    "message": "Κόκκινο"
+  },
+  "tableWinColorWhite": {
+    "message": "Λευκό"
+  },
+  "tableWinColorYellow": {
+    "message": "Κίτρινο"
+  },
+  "tableWinColumnHeads": {
+    "message": "Κεφαλίδες στηλών"
+  },
+  "tableWinColumnNumber": {
+    "message": "Στήλη $1"
+  },
+  "tableWinColumnWidth": {
+    "message": "Πλάτος στήλης"
+  },
+  "tableWinColumns": {
+    "message": "Στήλες"
+  },
+  "tableWinDeleteColumns": {
+    "message": "Διαγραφή στηλών"
+  },
+  "tableWinDeleteIt": {
+    "message": "Διαγραφή"
+  },
+  "tableWinDeleteRows": {
+    "message": "Διαγραφή γραμμών"
+  },
+  "tableWinDeleteTable": {
+    "message": "Διαγραφή πίνακα"
+  },
+  "tableWinDeleted": {
+    "message": "Ο πίνακας θα διαγραφεί με την εφαρμογή. Η αναίρεση τον επαναφέρει."
+  },
+  "tableWinDiscard": {
+    "message": "Να απορριφθούν οι αλλαγές που δεν έχουν εφαρμοστεί στο μήνυμα;"
+  },
+  "tableWinDiscardYes": {
+    "message": "Απόρριψη αλλαγών"
+  },
+  "tableWinDistributeColumns": {
+    "message": "Κατανομή στηλών"
+  },
+  "tableWinDistributeRows": {
+    "message": "Κατανομή γραμμών"
+  },
+  "tableWinErrChanged": {
+    "message": "Το μήνυμα άλλαξε. Δεν γράφτηκε τίποτα."
+  },
+  "tableWinErrContent": {
+    "message": "Ο πίνακας έχει ένα μέρος που το παράθυρο δεν μπορεί να ξαναγράψει με ασφάλεια ($1). Το μήνυμα δεν άλλαξε."
+  },
+  "tableWinErrPicture": {
+    "message": "Η διεύθυνση της εικόνας «$1» δεν είναι ασφαλής, γι' αυτό ο πίνακας δεν μπορεί να γραφτεί. Το μήνυμα δεν άλλαξε."
+  },
+  "tableWinErrUnsettled": {
+    "message": "Το HTML του πίνακα έχει λάθη και δεν μπορεί να ελεγχθεί, γι' αυτό ο πίνακας δεν μπορεί να γραφτεί. Το μήνυμα δεν άλλαξε."
+  },
+  "tableWinErrFence": {
+    "message": "Το κείμενο παράθεσης και οι υπογραφές δεν αλλάζουν."
+  },
+  "tableWinErrGone": {
+    "message": "Ο πίνακας δεν υπάρχει πια στο μήνυμα."
+  },
+  "tableWinErrNoAnswer": {
+    "message": "Το μήνυμα δεν απάντησε εγκαίρως. Δείτε το μήνυμα πριν προσπαθήσετε ξανά."
+  },
+  "tableWinErrNotApplied": {
+    "message": "Η αλλαγή δεν έγινε στο μήνυμα· το μήνυμα δεν άλλαξε."
+  },
+  "tableWinErrNotReady": {
+    "message": "Το παράθυρο του μηνύματος δεν απαντά."
+  },
+  "tableWinErrNotRestored": {
+    "message": "Η αλλαγή απέτυχε και δεν αναιρέθηκε πλήρως. Πατήστε Ctrl+Z στο μήνυμα και ελέγξτε το."
+  },
+  "tableWinErrPlainText": {
+    "message": "Το μήνυμα είναι απλό κείμενο και δεν μπορεί να περιέχει πίνακα."
+  },
+  "tableWinErrTooDeep": {
+    "message": "Ο πίνακας έχει υπερβολικά βαθιά ένθεση και δεν μπορεί να ανοίξει."
+  },
+  "tableWinErrTooLarge": {
+    "message": "Ο πίνακας είναι υπερβολικά μεγάλος: το πολύ 1000 γραμμές, 63 στήλες και 5000 κελιά."
+  },
+  "tableWinFailed": {
+    "message": "Η ενέργεια δεν μπόρεσε να γίνει. Ο πίνακας δεν άλλαξε."
+  },
+  "tableWinFirstColumn": {
+    "message": "Πρώτη στήλη"
+  },
+  "tableWinFoot": {
+    "message": "Ολοκλήρωση"
+  },
+  "tableWinFreshDirty": {
+    "message": "Εφαρμόστε ή απορρίψτε πρώτα τις αλλαγές και μετά επιλέξτε πάλι «Νέος πίνακας…»."
+  },
+  "tableWinGone": {
+    "message": "Ο πίνακας δεν υπάρχει πια στο μήνυμα."
+  },
+  "tableWinGrid": {
+    "message": "Κελιά του πίνακα"
+  },
+  "tableWinHeaderCell": {
+    "message": "Κελί κεφαλίδας"
+  },
+  "tableWinHeaderRow": {
+    "message": "Γραμμή κεφαλίδας"
+  },
+  "tableWinHeadings": {
+    "message": "Κεφαλίδες"
+  },
+  "tableWinHexColor": {
+    "message": "Χρώμα ως #rrggbb"
+  },
+  "tableWinHiddenNote": {
+    "message": "Τα διαγραμμισμένα κελιά είναι κρυφά: δεν φαίνονται στο μήνυμα. Μένουν όπως είναι."
+  },
+  "tableWinHistory": {
+    "message": "Αναίρεση και ακύρωση αναίρεσης"
+  },
+  "tableWinInsert": {
+    "message": "Εισαγωγή"
+  },
+  "tableWinInsertAbove": {
+    "message": "Εισαγωγή επάνω"
+  },
+  "tableWinInsertBelow": {
+    "message": "Εισαγωγή κάτω"
+  },
+  "tableWinInsertLeft": {
+    "message": "Εισαγωγή αριστερά"
+  },
+  "tableWinInsertRight": {
+    "message": "Εισαγωγή δεξιά"
+  },
+  "tableWinInserted": {
+    "message": "Ο πίνακας εισήχθη στο μήνυμα."
+  },
+  "tableWinKeepEditing": {
+    "message": "Συνέχεια επεξεργασίας"
+  },
+  "tableWinKeepIt": {
+    "message": "Διατήρηση"
+  },
+  "tableWinLate": {
+    "message": "Το μήνυμα απάντησε με καθυστέρηση: η αλλαγή έχει γίνει."
+  },
+  "tableWinLineColor": {
+    "message": "Χρώμα γραμμής"
+  },
+  "tableWinLineDashed": {
+    "message": "Διακεκομμένη"
+  },
+  "tableWinLineDotted": {
+    "message": "Διάστικτη"
+  },
+  "tableWinLineDouble": {
+    "message": "Διπλή"
+  },
+  "tableWinLineSolid": {
+    "message": "Συνεχής"
+  },
+  "tableWinLineStyle": {
+    "message": "Στυλ γραμμής"
+  },
+  "tableWinLineWidth": {
+    "message": "Πάχος"
+  },
+  "tableWinLostTable": {
+    "message": "Ο πίνακας δεν υπάρχει πια στο μήνυμα. Οι αλλαγές σας μένουν εδώ, αλλά δεν μπορούν να εφαρμοστούν."
+  },
+  "tableWinLostWindow": {
+    "message": "Το παράθυρο του μηνύματος έκλεισε. Οι αλλαγές σας μένουν εδώ, αλλά δεν μπορούν να εφαρμοστούν."
+  },
+  "tableWinMerge": {
+    "message": "Συγχώνευση κελιών"
+  },
+  "tableWinMergeHidden": {
+    "message": "Κρυφά και ορατά κελιά δεν συγχωνεύονται μεταξύ τους."
+  },
+  "tableWinModelBad": {
+    "message": "Ο πίνακας δεν μπορεί να αποθηκευτεί ή να χρησιμοποιηθεί ως αποθηκευμένος πίνακας."
+  },
+  "tableWinModelConfirmDelete": {
+    "message": "Να διαγραφεί αυτός ο αποθηκευμένος πίνακας;"
+  },
+  "tableWinModelDelete": {
+    "message": "Διαγραφή"
+  },
+  "tableWinModelDeleted": {
+    "message": "Ο αποθηκευμένος πίνακας διαγράφηκε."
+  },
+  "tableWinModelExists": {
+    "message": "Υπάρχει ήδη αποθηκευμένος πίνακας με αυτό το όνομα."
+  },
+  "tableWinModelFont": {
+    "message": "Ο πίνακας δεν μπορεί να αποθηκευτεί: μια λίστα γραμματοσειρών δεν είναι πλήρης."
+  },
+  "tableWinModelFull": {
+    "message": "Δεν μπορούν να αποθηκευτούν άλλοι πίνακες. Διαγράψτε πρώτα έναν."
+  },
+  "tableWinModelGone": {
+    "message": "Αυτός ο αποθηκευμένος πίνακας διαγράφηκε ή αντικαταστάθηκε σε άλλο παράθυρο."
+  },
+  "tableWinModelInsert": {
+    "message": "Εισαγωγή"
+  },
+  "tableWinModelInserted": {
+    "message": "Ο πίνακας εισήχθη στο μήνυμα."
+  },
+  "tableWinModelName": {
+    "message": "Πληκτρολογήστε ένα όνομα."
+  },
+  "tableWinModelNameField": {
+    "message": "Όνομα"
+  },
+  "tableWinModelRename": {
+    "message": "Μετονομασία"
+  },
+  "tableWinModelReplace": {
+    "message": "Να αντικατασταθεί ο αποθηκευμένος πίνακας με αυτό το όνομα;"
+  },
+  "tableWinModelSave": {
+    "message": "Αποθήκευση αυτού του πίνακα"
+  },
+  "tableWinModelSaved": {
+    "message": "Ο πίνακας αποθηκεύτηκε."
+  },
+  "tableWinModelUnusable": {
+    "message": "δεν μπορεί να χρησιμοποιηθεί"
+  },
+  "tableWinModelWidth": {
+    "message": "Ο πίνακας δεν μπορεί να αποθηκευτεί: δεν έχουν οριστεί πλάτη στηλών."
+  },
+  "tableWinModelWithText": {
+    "message": "Διατήρηση του κειμένου"
+  },
+  "tableWinModels": {
+    "message": "Αποθηκευμένοι πίνακες"
+  },
+  "tableWinModelsSkipped": {
+    "message": "Αποθηκευμένοι πίνακες που δεν διαβάζονται και δεν εμφανίζονται: $1."
+  },
+  "tableWinNeedsMeasure": {
+    "message": "Τα πλάτη αυτού του πίνακα δεν είναι αρκετά γνωστά για αυτή την ενέργεια."
+  },
+  "tableWinNewColumns": {
+    "message": "Στήλες"
+  },
+  "tableWinNewRows": {
+    "message": "Γραμμές"
+  },
+  "tableWinNewTable": {
+    "message": "Νέος πίνακας"
+  },
+  "tableWinNewWidth": {
+    "message": "Πλάτος"
+  },
+  "tableWinNoColor": {
+    "message": "Χωρίς χρώμα"
+  },
+  "tableWinNoHeight": {
+    "message": "Το ύψος των γραμμών δεν είναι γνωστό."
+  },
+  "tableWinNoSelection": {
+    "message": "Επιλέξτε πρώτα κελιά."
+  },
+  "tableWinNoStyle": {
+    "message": "Χωρίς στυλ"
+  },
+  "tableWinNoStyleYet": {
+    "message": "Επιλέξτε πρώτα στυλ πίνακα."
+  },
+  "tableWinNotRectangle": {
+    "message": "Τα επιλεγμένα κελιά δεν σχηματίζουν ορθογώνιο."
+  },
+  "tableWinOk": {
+    "message": "OK"
+  },
+  "tableWinOneCell": {
+    "message": "Επιλέξτε ένα κελί για διαίρεση."
+  },
+  "tableWinOuter": {
+    "message": "Εξωτερικός πίνακας"
+  },
+  "tableWinPadding": {
+    "message": "Περιθώρια κελιού"
+  },
+  "tableWinPicker": {
+    "message": "Μέγεθος του πίνακα"
+  },
+  "tableWinPosition": {
+    "message": "Θέση του πίνακα"
+  },
+  "tableWinPresetBanded": {
+    "message": "Βασικό: γραμμές με ζώνες"
+  },
+  "tableWinPresetGrid": {
+    "message": "Βασικό: πλέγμα"
+  },
+  "tableWinPresetHeader": {
+    "message": "Βασικό: γραμμή κεφαλίδας"
+  },
+  "tableWinPresetNone": {
+    "message": "Βασικό: χωρίς περιγράμματα"
+  },
+  "tableWinPresetPlain": {
+    "message": "Βασικό: χωρίς περιγράμματα, με κενό"
+  },
+  "tableWinPresetPrice": {
+    "message": "Βασικό: τιμοκατάλογος"
+  },
+  "tableWinReadAgain": {
+    "message": "Νέα ανάγνωση του πίνακα"
+  },
+  "tableWinRecentColor": {
+    "message": "Πρόσφατο χρώμα"
+  },
+  "tableWinRecentColors": {
+    "message": "Πρόσφατα χρώματα"
+  },
+  "tableWinRedo": {
+    "message": "Ακύρωση αναίρεσης"
+  },
+  "tableWinRemoved": {
+    "message": "Ο πίνακας αφαιρέθηκε από το μήνυμα."
+  },
+  "tableWinReplace": {
+    "message": "Αντικατάσταση"
+  },
+  "tableWinReset": {
+    "message": "Επαναφορά"
+  },
+  "tableWinRetry": {
+    "message": "Νέα προσπάθεια"
+  },
+  "tableWinRowGroups": {
+    "message": "Οι γραμμές κεφαλίδας, σώματος και υποσέλιδου δεν συγχωνεύονται μεταξύ τους."
+  },
+  "tableWinRowHeads": {
+    "message": "Κεφαλίδες γραμμών"
+  },
+  "tableWinRowHeight": {
+    "message": "Ύψος γραμμής"
+  },
+  "tableWinRowNumber": {
+    "message": "Γραμμή $1"
+  },
+  "tableWinRows": {
+    "message": "Γραμμές"
+  },
+  "tableWinSelectAll": {
+    "message": "Επιλογή ολόκληρου του πίνακα"
+  },
+  "tableWinShading": {
+    "message": "Σκίαση"
+  },
+  "tableWinSideAll": {
+    "message": "Όλα"
+  },
+  "tableWinSideBottom": {
+    "message": "Κάτω"
+  },
+  "tableWinSideInsideH": {
+    "message": "Εσωτερικά οριζόντια"
+  },
+  "tableWinSideInsideV": {
+    "message": "Εσωτερικά κατακόρυφα"
+  },
+  "tableWinSideLeft": {
+    "message": "Αριστερά"
+  },
+  "tableWinSideNone": {
+    "message": "Χωρίς περίγραμμα"
+  },
+  "tableWinSideOutside": {
+    "message": "Εξωτερικά"
+  },
+  "tableWinSideRight": {
+    "message": "Δεξιά"
+  },
+  "tableWinSideTop": {
+    "message": "Επάνω"
+  },
+  "tableWinSides": {
+    "message": "Περιγράμματα της επιλογής"
+  },
+  "tableWinSingleCell": {
+    "message": "Επιλέξτε τουλάχιστον δύο κελιά για συγχώνευση."
+  },
+  "tableWinSizeOf": {
+    "message": "$1 γραμμές, $2 στήλες"
+  },
+  "tableWinSplit": {
+    "message": "Διαίρεση κελιού"
+  },
+  "tableWinSplitColumns": {
+    "message": "Στήλες διαίρεσης"
+  },
+  "tableWinSplitRows": {
+    "message": "Γραμμές διαίρεσης"
+  },
+  "tableWinStale": {
+    "message": "Το μήνυμα άλλαξε από τότε που το παράθυρο διάβασε τον πίνακα."
+  },
+  "tableWinStaleNoReplay": {
+    "message": "Ο πίνακας άλλαξε στο μήνυμα με τρόπο που δεν επιτρέπει να εφαρμοστούν οι αλλαγές σας."
+  },
+  "tableWinStartFrom": {
+    "message": "Βάση"
+  },
+  "tableWinStoreFailed": {
+    "message": "Δεν ήταν δυνατή η εγγραφή των αποθηκευμένων πινάκων."
+  },
+  "tableWinStoreReadFailed": {
+    "message": "Δεν ήταν δυνατή η ανάγνωση των ρυθμίσεων και των αποθηκευμένων πινάκων."
+  },
+  "tableWinStyleAccent1": {
+    "message": "Έμφαση 1"
+  },
+  "tableWinStyleAccent1Banded": {
+    "message": "Έμφαση 1 με ζώνες"
+  },
+  "tableWinStyleAccent1List": {
+    "message": "Έμφαση 1 λίστα"
+  },
+  "tableWinStyleAccent2": {
+    "message": "Έμφαση 2"
+  },
+  "tableWinStyleAccent3": {
+    "message": "Έμφαση 3"
+  },
+  "tableWinStyleBanded": {
+    "message": "Με ζώνες"
+  },
+  "tableWinStyleBandedColumns": {
+    "message": "Με ζώνες στηλών"
+  },
+  "tableWinStyleGrid": {
+    "message": "Πλέγμα"
+  },
+  "tableWinStyleHeader": {
+    "message": "Με κεφαλίδα"
+  },
+  "tableWinStyleList": {
+    "message": "Λίστα"
+  },
+  "tableWinStylePlain": {
+    "message": "Απλό"
+  },
+  "tableWinStyleSwitches": {
+    "message": "Επιλογές στυλ"
+  },
+  "tableWinTabBorders": {
+    "message": "Περιγράμματα"
+  },
+  "tableWinTabCells": {
+    "message": "Κελιά"
+  },
+  "tableWinTabLayout": {
+    "message": "Διάταξη"
+  },
+  "tableWinTabSize": {
+    "message": "Μέγεθος"
+  },
+  "tableWinTabStyles": {
+    "message": "Στυλ"
+  },
+  "tableWinTableStyle": {
+    "message": "Στυλ πίνακα"
+  },
+  "tableWinTableWidth": {
+    "message": "Πλάτος πίνακα"
+  },
+  "tableWinTabs": {
+    "message": "Ενότητες μορφοποίησης πίνακα"
+  },
+  "tableWinTextHint": {
+    "message": "Δεν γίνεται επεξεργασία του κειμένου των κελιών εδώ· αυτό το παράθυρο αλλάζει τη διάταξη και τη μορφοποίηση."
+  },
+  "tableWinTitle": {
+    "message": "Πίνακας"
+  },
+  "tableWinTooNarrow": {
+    "message": "Οι στήλες θα γίνονταν υπερβολικά στενές."
+  },
+  "tableWinTotalRow": {
+    "message": "Γραμμή αθροίσματος"
+  },
+  "tableWinUndo": {
+    "message": "Αναίρεση"
+  },
+  "tableWinUnit": {
+    "message": "Μονάδα"
+  },
+  "tableWinUnitCm": {
+    "message": "εκ."
+  },
+  "tableWinUnitPercent": {
+    "message": "%"
+  },
+  "tableWinUnitPt": {
+    "message": "στ."
+  },
+  "tableWinUnmerge": {
+    "message": "Κατάργηση συγχώνευσης"
+  },
+  "tableWinVertical": {
+    "message": "Κατακόρυφη στοίχιση"
+  },
+  "tableWinWidthFit": {
+    "message": "Προσαρμογή στις στήλες"
+  },
+  "tableWinWidthLine": {
+    "message": "Όλη η γραμμή"
+  },
+  "tableWinWidthTyped": {
+    "message": "Ορισμένο πλάτος"
+  },
+  "tableWinWorking": {
+    "message": "Γίνεται επεξεργασία…"
+  },
+  "tableWinSort": {
+    "message": "Ταξινόμηση…"
+  },
+  "tableWinSortAscending": {
+    "message": "Αύξουσα"
+  },
+  "tableWinSortBy": {
+    "message": "Ταξινόμηση κατά"
+  },
+  "tableWinSortByLanguage": {
+    "message": "σύμφωνα με τη γλώσσα του συστήματος"
+  },
+  "tableWinSortByOption": {
+    "message": "όπως επιλέχθηκε"
+  },
+  "tableWinSortByValues": {
+    "message": "όπως δείχνουν τα κελιά"
+  },
+  "tableWinSortColumn": {
+    "message": "Στήλη"
+  },
+  "tableWinSortComma": {
+    "message": "$1: οι αριθμοί διαβάστηκαν με υποδιαστολή κόμμα, $2."
+  },
+  "tableWinSortDescending": {
+    "message": "Φθίνουσα"
+  },
+  "tableWinSortDone": {
+    "message": "Γραμμές που ταξινομήθηκαν: $1."
+  },
+  "tableWinSortFormat": {
+    "message": "Μορφή αριθμών"
+  },
+  "tableWinSortNone": {
+    "message": "(καμία)"
+  },
+  "tableWinSortOrder": {
+    "message": "Σειρά"
+  },
+  "tableWinSortPart": {
+    "message": "Ταξινομούνται μόνο οι επιλεγμένες γραμμές."
+  },
+  "tableWinSortPoint": {
+    "message": "$1: οι αριθμοί διαβάστηκαν με υποδιαστολή τελεία, $2."
+  },
+  "tableWinSortThenBy": {
+    "message": "Έπειτα κατά"
+  },
+  "tableWinSortTitle": {
+    "message": "Ταξινόμηση"
+  },
+  "tableWinSortType": {
+    "message": "Τύπος"
+  },
+  "tableWinSortTypeAuto": {
+    "message": "Αυτόματα"
+  },
+  "tableWinSortTypeDate": {
+    "message": "Ημερομηνία"
+  },
+  "tableWinSortTypeNumber": {
+    "message": "Αριθμός"
+  },
+  "tableWinSortTypeText": {
+    "message": "Κείμενο"
+  },
+  "tableWinSortUnchanged": {
+    "message": "Οι γραμμές βρίσκονται ήδη σε αυτή τη σειρά."
+  },
+  "tableWinStaleSorted": {
+    "message": "Οι αλλαγές σας περιέχουν ταξινόμηση και οι γραμμές μπορεί να έχουν αλλάξει στο μήνυμα εν τω μεταξύ: δεν μπορούν να εφαρμοστούν στον νέο πίνακα."
+  },
+  "tableWinSortAsDate": {
+    "message": "$1: διαβάστηκε ως ημερομηνίες."
+  },
+  "tableWinSortAsText": {
+    "message": "$1: διαβάστηκε ως κείμενο."
+  },
+  "groupTable": {
+    "message": "Πίνακας"
+  },
+  "tableWinOpen": {
+    "message": "Ιδιότητες πίνακα…"
+  },
+  "tableWinOpenNew": {
+    "message": "Νέος πίνακας…"
+  },
+  "tableSortValue": {
+    "message": "Ο πίνακας δεν μπορεί να ταξινομηθεί έτσι. Επιλέξτε μία έως τρεις στήλες, με φορά για την καθεμία."
+  },
+  "tableSortNoColumn": {
+    "message": "Ο πίνακας δεν έχει τέτοια στήλη."
+  },
+  "tableSortRowSpan": {
+    "message": "Ένα συγχωνευμένο κελί καλύπτει περισσότερες από μία από τις γραμμές προς ταξινόμηση. Διαιρέστε το πρώτα."
+  },
+  "tableSortNumberFormat": {
+    "message": "Η στήλη γράφει αριθμούς και ως 1.234,56 και ως 1,234.56. Επιλέξτε τη μορφή των αριθμών."
+  },
+  "tableSortDateOrder": {
+    "message": "Κάποιες ημερομηνίες της στήλης έχουν πρώτα τον μήνα. Ταξινομήστε τη ως κείμενο ή γράψτε πρώτα την ημέρα."
+  },
+  "tableSortHeader": {
+    "message": "Η πρώτη γραμμή είναι κεφαλίδα"
+  },
+  "tableSortUnread": {
+    "message": "Κελιά που δεν διαβάστηκαν όπως η υπόλοιπη στήλη: $1. Μπήκαν μετά τα άλλα."
   }
 }

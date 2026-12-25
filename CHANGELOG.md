@@ -112,3 +112,10 @@
   options page switches them off. New permission: `addressBooks`.
 - Picture window: crop, turn and mirror, size and compression, alignment and wrap, border, shadow and rounded corners,
   alternative text, caption and link.
+- Table window: selection over merged cells, insert and delete rows and columns, merge and split, borders,
+  shading, alignment, sizes, table styles, saved tables, new tables, undo and redo. Only what is acted on is
+  changed; hidden rows and cells are kept and shown marked.
+- A table style keeps the alignment of the cells of the header row. A saved table needs widths and a generic
+  family at the end of every font stack; font names with spaces are quoted when a table is saved.
+- The table window opens from the menu of the message and from the panel; one window for each compose window.
+  Applying is one undo step; tables in quoted text and signatures are refused.

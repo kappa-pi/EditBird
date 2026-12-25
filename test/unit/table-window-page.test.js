@@ -338,6 +338,55 @@ test("a new table from the picker goes into the message", async () => {
   assert.equal(page.closed, 1);
 });
 
+test("a new table asked for while the window is open", async () => {
+  const side = composeSide({ table: TABLE });
+  const page = await open(side);
+  page.tell({ cs: "tableWin.fresh", tab: 4 });
+  await tick();
+  assert.equal(cells(page).length, 9);
+  await click(page, "tableWinInsertBelow");
+  page.tell({ cs: "tableWin.fresh", tab: 3 });
+  await tick();
+  assert.equal(notice(page), "tableWinFreshDirty");
+  assert.equal(cells(page).length, 12);
+  await click(page, "tableWinApply");
+  page.tell({ cs: "tableWin.fresh", tab: 3 });
+  await tick();
+  assert.deepEqual(side.log.at(-1), { cs: "tableWin.read", fresh: true });
+  assert.equal(cells(page).length, 10);
+  await click(page, "tableWinInsert");
+  assert.equal(side.inserted.length, 1);
+  assert.equal(page.closed, 1);
+});
+
+test("a refused number stays with its sentence when the other one is typed", async () => {
+  const page = await open(composeSide());
+  const type = async (id, value) => {
+    const input = page.document.querySelector(id);
+    input.value = value;
+    input.dispatchEvent(new page.window.Event("input"));
+    press(input, "Enter");
+    await tick();
+  };
+  await type("#new-rows", "1001");
+  await type("#new-cols", "5");
+  assert.equal(page.document.querySelector("#new-rows").value, "1001");
+  assert.equal(byKey(page, "tableWinInsert").disabled, true);
+  assert.equal(notice(page), "tableWinBadRows");
+  await type("#new-rows", "3");
+  assert.equal(byKey(page, "tableWinInsert").disabled, false);
+  assert.equal(notice(page), "");
+  assert.equal(cells(page).length, 15);
+});
+
+test("only hidden cells are hatched", () => {
+  const css = readFileSync(new URL("../../src/ui/table/table.css", import.meta.url), "utf8");
+  const rule = (selector) => css.split("\n").find((line) => line.startsWith(`${selector} {`));
+  assert.match(rule(".paper .tw-hidden"), /repeating-linear-gradient/);
+  assert.doesNotMatch(rule(".paper .tw-selected"), /repeating-linear-gradient/);
+  assert.match(rule(".paper .tw-selected.tw-hidden"), /repeating-linear-gradient/);
+});
+
 test("without a table the window shows the picker; typed numbers over the limit are refused",
   async () => {
     const page = await open(composeSide());
@@ -372,6 +421,71 @@ test("errors of the compose side are one sentence, with a way to try again", asy
     await click(page, "tableWinOk");
     assert.equal(notice(page), key);
     assert.equal(page.closed, 0);
+  }
+});
+
+test("an undo in the message after Apply: the next Apply writes everything the window shows", async () => {
+  const side = composeSide({ table: TABLE });
+  const page = await open(side);
+  await click(page, "tableWinInsertBelow");
+  await click(page, "tableWinApply");
+  const applied = side.table;
+  assert.equal(byKey(page, "tableWinApply").disabled, true);
+  side.back("v1");
+  page.tell({ cs: "tableWin.found", tab: 4, token: "v1" });
+  await tick();
+  assert.equal(notice(page), "tableWinApplied");
+  page.tell({ cs: "tableWin.found", tab: 3, token: "v1" });
+  await tick();
+  assert.equal(notice(page), "tableWinBack");
+  assert.equal(side.table, TABLE);
+  await click(page, "tableWinApply");
+  assert.equal(side.table, applied);
+  assert.equal(notice(page), "tableWinApplied");
+});
+
+test("a table that was gone and is back can be applied again", async () => {
+  const side = composeSide({ table: TABLE });
+  const page = await open(side);
+  await click(page, "tableWinInsertBelow");
+  page.tell({ cs: "tableWin.gone", tab: 3, what: "table" });
+  await tick();
+  assert.equal(byKey(page, "tableWinApply").disabled, true);
+  page.tell({ cs: "tableWin.found", tab: 3, token: "v1" });
+  await tick();
+  assert.equal(notice(page), "tableWinBack");
+  await click(page, "tableWinApply");
+  assert.equal((side.table.match(/<tr/g) ?? []).length, 4);
+});
+
+test("a table that is back without changes in the window says nothing", async () => {
+  const side = composeSide({ table: TABLE });
+  const page = await open(side);
+  page.tell({ cs: "tableWin.gone", tab: 3, what: "table" });
+  await tick();
+  assert.equal(notice(page), "tableWinLostTable");
+  page.tell({ cs: "tableWin.found", tab: 3, token: "v1" });
+  await tick();
+  assert.equal(notice(page), "");
+  // a state the window does not know is read
+  const other = TABLE.replace("a1", "z9");
+  side.edit(other);
+  page.tell({ cs: "tableWin.found", tab: 3, token: "v2" });
+  await tick();
+  assert.equal(cells(page)[0].textContent, "z9");
+});
+
+test("why a table cannot be written back is said with a name", async () => {
+  for (const [error, key] of [["picture", "tableWinErrPicture"], ["content", "tableWinErrContent"], ["unsettled", "tableWinErrUnsettled"]]) {
+    const side = composeSide({ table: TABLE });
+    const page = await open(side);
+    await click(page, "tableWinInsertBelow");
+    side.fail = error;
+    side.detail = "Site plan";
+    await click(page, "tableWinApply");
+    assert.equal(notice(page), `${key} Site plan`);
+    assert.equal(side.table, TABLE);
+    assert.equal(byKey(page, "tableWinApply").disabled, false);
   }
 });
 
@@ -583,7 +697,57 @@ test("the window's own close button asks while there are changes, and shortcuts 
   assert.equal(selected(page).length, 12);
 });
 
+const UNSORTED = "<table><tbody><tr><td>name</td></tr><tr><td>pear</td></tr>"
+  + "<tr><td>apple</td></tr><tr><td>fig</td></tr></tbody></table>";
+
+test("Escape closes the sort form and changes nothing, Enter in it sorts", async () => {
+  const side = composeSide({ table: UNSORTED });
+  const page = await open(side);
+  const form = () => page.document.querySelector(".dialog.sort");
+  const texts = () => cells(page).map((c) => c.textContent);
+
+  await click(page, "tableWinSort");
+  press(page.document.activeElement, "Escape");
+  await tick();
+  assert.equal(form(), null);
+  assert.equal(page.document.querySelector("#apply").disabled, true);
+  assert.deepEqual(texts(), ["name", "pear", "apple", "fig"]);
+  assert.equal(page.closed, 0);
+
+  await click(page, "tableWinSort");
+  page.document.querySelector("#sort-direction-1").value = "desc";
+  press(page.document.querySelector("#sort-direction-1"), "Enter");
+  await tick();
+  assert.equal(form(), null);
+  assert.deepEqual(texts(), ["name", "pear", "fig", "apple"]);
+  assert.equal(page.closed, 0);
+  assert.equal(side.log.filter((m) => m.cs === "tableWin.apply").length, 0);
+  assert.deepEqual(page.errors, []);
+});
+
+test("Tab goes through the sort form in reading order and stays in it", async () => {
+  const page = await open(composeSide({ table: UNSORTED }));
+  await click(page, "tableWinSort");
+  const at = () => page.document.activeElement.id;
+  const order = [1, 2, 3].flatMap((n) => [`sort-column-${n}`, `sort-type-${n}`,
+    `sort-direction-${n}`]).concat("sort-format", "sort-header", "sort-ok", "sort-cancel");
+  const seen = order.map(() => {
+    const id = at();
+    press(page.document.activeElement, "Tab");
+    return id;
+  });
+  assert.deepEqual(seen, order);
+  assert.equal(at(), "sort-column-1");
+  press(page.document.activeElement, "Tab", { shiftKey: true });
+  assert.equal(at(), "sort-cancel");
+  // the window itself has no order of its own: Tab follows the page
+  assert.equal(controls(page).filter((el) => el.tabIndex > 0).length, 0);
+});
+
 test("every text of the page has the prefix of the window", () => {
-  const foreign = [...asked].filter((name) => !name.startsWith("tableWin") && name !== "decimalMark");
+  // the sort form and its report share these texts with the other sort dialog
+  const shared = /^tableSort(Value|NoColumn|RowSpan|NumberFormat|DateOrder|Header|Unread)$/;
+  const foreign = [...asked].filter((name) => !name.startsWith("tableWin") && !shared.test(name)
+    && name !== "decimalMark");
   assert.deepEqual(foreign, []);
 });

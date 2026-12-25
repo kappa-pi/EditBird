@@ -19,12 +19,17 @@ export const ERRORS = Object.freeze({
   "not-restored": "tableWinErrNotRestored",
   "too-large": "tableWinErrTooLarge",
   "too-deep": "tableWinErrTooDeep",
+  "picture": "tableWinErrPicture",
+  "content": "tableWinErrContent",
+  "unsettled": "tableWinErrUnsettled",
   "no-answer": "tableWinErrNoAnswer",
 });
 // Longer than this the window waits for no answer.
 export const WAIT_MS = 10000;
 
-const failed = (error) => ({ kind: "error", error: Object.hasOwn(ERRORS, error) ? error : "not-ready" });
+// detail: what the sentence names, as the picture that cannot be written back.
+const failed = (error, detail) => ({ kind: "error", error: Object.hasOwn(ERRORS, error) ? error : "not-ready",
+  ...(typeof detail === "string" ? { detail } : {}) });
 
 // window: for its DOMParser. send: a message to the compose tab, resolving to the answer.
 // onLate(): an answer that came after its time changed what the window knows.
@@ -37,6 +42,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
   let cell = null; // the one that was clicked or holds the caret
   let outer = false; // the table stands in a cell of another one
   let lost = null; // "table" | "window": there is nothing any more to send to
+  let known = new Map(); // which step of the copy the message had at each token
 
   async function ask(message) {
     try {
@@ -95,6 +101,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     }
     use(answer);
     copy = createCopy(window, answer.table, { measured: answer.measured });
+    known = new Map([[token, copy.applied]]);
     mode = "edit";
     return { kind: "edit" };
   }
@@ -125,6 +132,8 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
   async function stale() {
     const again = await call({ cs: "tableWin.read", token });
     if (!again.ok || !again.table) return failed(again.ok ? "gone" : again.error);
+    // After an undo in the message the changes since that state are the ones it does not have.
+    if (known.has(again.was)) copy.markApplied(known.get(again.was));
     const other = copy.replayOn(again.table, { measured: again.measured });
     return {
       kind: "stale",
@@ -133,6 +142,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
       replay: other ? async () => {
         copy = other;
         use(again);
+        known = new Map([[token, copy.applied]]);
         return apply();
       } : null,
       reread: () => take(again),
@@ -158,11 +168,29 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
       }
       token = typeof answer.token === "string" ? answer.token : token;
       copy.markApplied(step);
+      known.set(token, step);
       return { kind: "done", sent: true };
     };
     const answer = await call({ cs: "tableWin.apply", token, html }, applied);
     if (answer.ok) return applied(answer);
-    return answer.error === "changed" ? stale() : failed(answer.error);
+    return answer.error === "changed" ? stale() : failed(answer.error, answer.detail);
+  }
+
+  // The compose side says that the table is in the message again, or in another state that the
+  // window knows by its token: after an undo there Apply sends what the message lost. A state it
+  // does not know is read, unless the writer's changes would go: then Apply asks.
+  async function found(there) {
+    if (lost === "window" || mode !== "edit") return { kind: "none" };
+    lost = null;
+    if (known.has(there)) {
+      token = there;
+      copy.markApplied(known.get(there));
+      return { kind: "found" };
+    }
+    if (copy.dirty()) return { kind: "found" };
+    const answer = await call({ cs: "tableWin.read", token });
+    if (!answer.ok || !answer.table) return failed(answer.ok ? "gone" : answer.error);
+    return take(answer, true);
   }
 
   // A new table goes into the message. In "new" mode the window goes on with it when the
@@ -175,7 +203,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     };
     const answer = await call({ cs: "tableWin.insert", html: built.html,
       token: mode === "edit" ? token : null }, inserted);
-    return answer.ok ? inserted(answer) : failed(answer.error);
+    return answer.ok ? inserted(answer) : failed(answer.error, answer.detail);
   }
 
   return {
@@ -189,6 +217,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     loadOuter,
     // The compose side says that the table or its window went away. The copy stays.
     lose(what) { lost = what; },
+    found,
     apply,
     insert,
     // Changes the message does not have yet.

@@ -5,8 +5,8 @@ of a message, or makes a new one. It is opened as `table.html?tab=<id of the com
 `&new=1` for a new table. It works on its own copy of the table. It never touches the message: it
 asks the compose tab by the messages below. The text of the cells is not edited in it.
 
-The compose side of these messages is not part of the add-on yet, and the window is not listed in
-the manifest. This file is all that is needed to build that side.
+The compose side of these messages is `compose/table-window.js`; `ui/table-window-host.js` opens the
+window from the background page.
 
 ## The page
 
@@ -31,8 +31,8 @@ table starts from (a preset, a table style or a saved table). `Insert` puts it i
 | Escape | puts back a field or list that is being changed, else `Cancel` |
 
 A row of buttons is one Tab stop with arrow keys inside. The window's own close button asks through
-`beforeunload` while there are changes; whether the mail program shows that question has to be
-looked at when the window is wired in. Where it does not, that button closes without asking.
+`beforeunload` while there are changes. The mail program shows its own question then ("Leave page"
+or "Stay on page"), once the user has clicked or typed in the window; before that it asks nothing.
 
 Row heights are given in cm or pt. Rows are sorted with `Sort…` in the tab Layout, see "Sort".
 
@@ -162,7 +162,8 @@ Answer:
 | Field | Type | |
 |---|---|---|
 | `ok` | `true` | |
-| `token` | text, or `null` without a table | opaque; given back with the next message. Every answer gives a new one; the last one given for a table is valid |
+| `token` | text, or `null` without a table | opaque; given back with the next message. Every answer gives a new one |
+| `was` | text or left out | with `token` asked: the token of the state the table was found in, see below |
 | `table` | text or `null` | `outerHTML` of the `<table>` as it stands in the message; `null`: there is none, or `fresh` |
 | `outer` | boolean | `true` when this table stands in a cell of another one |
 | `font` | `{family: text, sizePt: number, color?: text}` | the computed font of the text where the table is or would go; `color` only when it is not that of the message |
@@ -194,13 +195,28 @@ and the window goes on with a new table.
 | `gone` | there is no such table any more |
 | `fence`, `plain-text`, `not-ready` | as above |
 | `too-large`, `too-deep` | the compose side cannot take the HTML |
+| `picture` | a picture has an address that is not kept; `detail` is its text or address |
+| `content` | the table holds something that is seen and is not kept; `detail` is the name of the element |
+| `unsettled` | the HTML is broken: it reads differently each time it is parsed, or loses rows or cells on the way, so it cannot be checked |
 | `not-applied` | the editor did something else; it was undone |
 | `not-restored` | as above, and undo did not bring the message back |
 
-**How `changed` is decided.** With every token the compose side keeps the table element and its
-`outerHTML` at that moment; after an apply, that of the element that is in the message then. The
-answer is `gone` when the element is no longer in the document, `changed` when its `outerHTML` is
-another text, also when only a cell's text changed. A change elsewhere in the message is none.
+The caret stays in its cell, or where it is when it stands outside the table.
+
+**How `changed` and `gone` are decided.** A token stands for one state of the table: the element, the
+child indexes from the body down to it, and its HTML at that moment. A read with a token and an apply
+add a state to the same table; the last 20 are kept. The compose side looks for the table in this order:
+
+1. the element of the state, when it is in the document;
+2. the element of another state of the same table: after an apply, an undo in the message brings back
+   the element from before it, a redo the one after it;
+3. the table at the child indexes of a state, when its HTML is that of the state. A table that was
+   another one when the token was given is not taken, and two tables with this HTML count as none.
+
+Nothing found is `gone`. A table found in another state, or with another HTML than the state has, also
+when only a cell's text changed, is `changed`. A change elsewhere in the message is none. The answer of
+a read with a token holds `was`, the token of the state that was found, so that the window knows which
+of its changes the message has.
 
 On `changed` the window reads the table again with the token and asks: apply its changes to the new
 table (offered only when the grid has the same shape and every action succeeds there), read again,
@@ -211,19 +227,20 @@ the writer. When reading again fails the window keeps its changes.
 
 | Argument | |
 |---|---|
-| `html` | a `<table>` followed by `<p><br></p>` |
+| `html` | a `<table>` followed by `<p><br></p>`; anything else is `not-applied` |
 | `token` | `null` for a new table; the token of the open table when a saved table is inserted beside it |
 
 The place: with `token: null` after the block that holds the caret; an empty paragraph with the caret
-is replaced. Inside a cell the table goes into the cell, after the block there that holds the caret, as
+is replaced. In a list item the table goes into the item, after the line that holds the caret. Inside a
+cell it goes into the cell, after the block there that holds the caret, as
 long as the nesting is not `too-deep`. With a token: after that table; a paragraph is put between the two
 when none follows it, or they would become one table in some programs.
 
 Answer: `{ok: true}`. With `token: null` it should also hold `token`, `table` and the fields of a read, so
 that the window can go on with the new table. With a token, that token stays valid.
 
-Errors: `not-ready`, `plain-text`, `fence`, `gone` (with a token), `not-applied`, `not-restored`,
-`too-large`, `too-deep`.
+Errors: `not-ready`, `plain-text`, `fence`, `gone` (with a token), `picture`, `content`, `unsettled`,
+`not-applied`, `not-restored`, `too-large`, `too-deep`.
 
 ### `tableWin.gone`
 
@@ -232,10 +249,19 @@ Sent by the add-on to the window with `browser.runtime.sendMessage`, without an 
 
 | `what` | When | The window |
 |---|---|---|
-| `"table"` | the table of the last token is no longer in the message | says so, keeps its copy, `OK` and `Apply` cannot be used; `Try again` reads anew |
+| `"table"` | the table of the last token is no longer in the message | says so, keeps its copy, `OK` and `Apply` cannot be used until it is found again; `Try again` reads anew |
 | `"window"` | the compose window was closed or the message was sent | closes when there is nothing that was not applied; else says so and keeps its copy to look at |
 
 A message for another tab is ignored.
+
+### `tableWin.found`
+
+Sent like `tableWin.gone`: `{cs: "tableWin.found", tab, token}`. The table is in the message again, or
+an undo or redo there put it into another state; `token` is that of the state. When the window has
+changes that the message does not have, it says in a sentence that the table changed and that `Apply`
+writes the version shown; the changes are all those since that state, also ones that were applied and
+then undone in the message. A state the window does not know is read again when nothing would be lost,
+else `Apply` asks as after `changed`.
 
 ## Storage
 
@@ -255,25 +281,32 @@ A saved table that `CS.table.model.validate` refuses stays in the list, marked, 
 deleted; it cannot be inserted. An entry that cannot be read at all is not shown, is counted in a
 sentence, and stays in the storage. The window opens also when the storage does not work.
 
-## What wiring the window in needs
+## Ways in, and the compose side
 
-1. A way to open it (menu, context menu on a table, the panel): `browser.windows.create` with
-   `type: "popup"`, about 900 x 640, one window for each compose window; a second call brings it to
-   the front. It is usable from 480 x 360.
-2. A compose script that answers the three messages. It replaces a table through `CS.door`, so that
-   one apply is one undo step, refuses tables in quoted text and signatures, and keeps for each
-   token what `changed` needs.
-3. A safety pass for the HTML of `tableWin.apply` and `tableWin.insert`. It must not be
-   `CS.sanitize.clean`: that drops hidden rows and cells, classes and Office properties, and so
-   content of cells the writer did not touch. No function of the engine does this yet:
-   `CS.sanitize.safe(html, { window, keepUrls })` has to be added to `src/engine/sanitize.js`. It takes
-   out scripts and other active elements, event attributes and unsafe addresses, and nothing else:
-   hidden content, classes, styles and `data-cs-` marks stay. `keepUrls` are the addresses of the table
-   that was read.
-4. The background page sends `tableWin.gone` (`tabs.onRemoved`, and the compose script when the table
-   leaves the document).
-5. The texts with the prefixes `tableWin` and `tableSort` in `_locales`.
-6. A look at the window in the mail program: the marks of selection, focus and hidden cells on dark
-   and coloured cells, and whether the close button asks. In the sort form: Enter and Escape while a
-   list is open must act on the list only, the window behind must take no click, and at 480 x 360 the
-   buttons must stay in sight.
+- The context menu of the message has "Table properties…" on a table of the writer's own and "New
+  table…" everywhere; the panel has both in the "Table" group of its Insert page. The command is
+  `table.window`, `{fresh: true}` for a new table.
+- One window for each compose window, `type: "popup"`, about 900 x 640; a second call brings it to
+  the front. A call for a new table also sends it `{cs: "tableWin.fresh", tab}`: without unapplied
+  changes it goes on with a new table at the caret, else it says that the changes come first. It is
+  usable from 480 x 360.
+- The table of a call from the menu is the one that was clicked, as long as no key or mouse button
+  went to the message since; otherwise the one at the caret or selection.
+- A table is changed through `CS.door`, so one apply is one undo step. What the window sends goes
+  through `CS.sanitize.safe` first, which takes out what can act and nothing else:
+
+| Content of the table | What an apply does with it |
+|---|---|
+| `script`, `iframe`, `frame`, `frameset`, `portal`, `template`, `noembed`, `noframes`, `base`, `meta`, `link`, `param`, `source`, `track` | removed |
+| event attributes, `srcdoc`, `http-equiv`, `autofocus` | removed |
+| `noscript`, `plaintext` | the element goes, its content stays |
+| an address that runs or that nobody can follow (`javascript:`, `data:` in a link, a relative one that was not there) | the attribute is removed |
+| a picture: `data:image/*` of any type, `cid:`, `http(s):`, and any other that was there | stays, also as the background of a cell |
+| a picture with an address that is not kept (`javascript:`, `data:` that is no picture) | refused, `picture` |
+| `form`, `input`, `button`, `select`, `option`, `textarea` without an address | stays |
+| the same with `action`, `formaction` or `src`; `svg`, `object`, `embed`, `applet`, `audio`, `video` | refused, `content` |
+| hidden rows and texts, classes, styles, Office properties, comments, `math`, the empty lines at the start of a `pre` | stays |
+
+- `too-deep`: more than 200 elements inside each other below the body.
+- The background page sends `tableWin.gone` when the compose tab closes (the message was sent or
+  discarded); the compose script reports a table that left the document or came back to it.

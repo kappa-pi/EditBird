@@ -98,13 +98,13 @@ export function createCopy(window, html, ctx = {}) {
     const report = result.report ? { report: result.report } : {};
     const nextModel = globalThis.CS.tableModel.read(next);
     const after = result.selection ? select.ofBox(result.selection) : select.keep(nextModel, kept);
-    const text = next.outerHTML;
+    const text = globalThis.CS.sanitize.markup(next);
     // What could not be opened again is not made.
     if (!fits(nextModel.rowCount, nextModel.colCount) || text.length > LIMITS.chars) {
       return { ok: false, reason: "too-large", selection: kept };
     }
     // An action that changes nothing is no step.
-    if (!result.deleted && text === table.outerHTML) {
+    if (!result.deleted && text === globalThis.CS.sanitize.markup(table)) {
       return { ok: true, reason: null, selection: after, ...report };
     }
     steps = [...steps.slice(0, index + 1),
@@ -171,6 +171,7 @@ export function createCopy(window, html, ctx = {}) {
       !== (applied.deleted ? "" : appliedHtml),
     // The message has this step now: the current one, or the one whose place at() gave earlier.
     at: () => steps[index],
+    get applied() { return applied; },
     markApplied(step = steps[index]) {
       applied = step;
       appliedHtml = step.html ?? appliedHtml;

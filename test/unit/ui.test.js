@@ -18,11 +18,15 @@ const manifest = JSON.parse(read("manifest.json"));
 const en = JSON.parse(read("_locales/en/messages.json"));
 const el = JSON.parse(read("_locales/el/messages.json"));
 const UI = ["background.js", "ui/panel/panel.js", "ui/panel/styles-tab.js", "ui/panel/lists-tab.js", "ui/options/options.js", "ui/send/send.js",
+  "ui/panel/table-group.js", "ui/table-window-host.js",
   ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
 // The picture window. form.js reads the outerHTML of an element it hands to the sanitiser, so it is not
 // among the files that must not name it; its texts are checked with the others.
 const PICTURE = readdirSync(new URL("../../src/ui/picture/", import.meta.url)).filter((f) => f.endsWith(".js")).map((f) => `ui/picture/${f}`);
 UI.push(...PICTURE.filter((path) => path !== "ui/picture/form.js"));
+// The files of the table window. They read the outerHTML of a table and must not write any.
+const TABLE_UI = readdirSync(new URL("../../src/ui/table/", import.meta.url)).filter((f) => f.endsWith(".js"))
+  .map((f) => `ui/table/${f}`);
 
 test("settings are checked when read", () => {
   assert.deepEqual(validSettings(undefined), DEFAULTS);
@@ -131,6 +135,7 @@ const commands = () => {
   vm.runInContext(read("compose/picture-window.js"), context);
   vm.runInContext(read("compose/styles.js"), context);
   vm.runInContext(read("compose/lists.js"), context);
+  vm.runInContext(read("compose/table-window.js"), context);
   return context.CS.commands;
 };
 
@@ -177,16 +182,18 @@ test("both languages have the same texts, and every text that is named exists", 
       assert.ok(value.message.trim(), name);
     }
   }
-  const pages = read("ui/options/options.html") + read("ui/send/send.html") + read("ui/picture/picture.html");
+  const pages = read("ui/options/options.html") + read("ui/send/send.html") + read("ui/picture/picture.html")
+    + read("ui/table/table.html");
   const named = new Set([...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g),
     ...pages.matchAll(/data-i18n="(\w+)"/g)].map((m) => m[1]));
-  const code = [...UI, "ui/picture/form.js"].map(read).join("\n");
+  const code = [...UI, "ui/picture/form.js", ...TABLE_UI].map(read).join("\n");
   for (const m of code.matchAll(/(?:msg\(|word\(|"data-i18n": )"(\w+)"/g)) named.add(m[1]);
   for (const name of named) assert.ok(en[name], name);
   // no text that nothing names: the whole name stands in a source file, or its stem does
-  const all = code + pages + JSON.stringify(manifest);
+  const all = code + pages + JSON.stringify(manifest) + read("engine/table-sort.js");
   for (const name of Object.keys(en)) {
-    const stem = name.match(/^(glyph_|case_|pictureLine_)/)?.[1] ?? (/^align[A-Z]/.test(name) ? "`align$" : null);
+    const stem = name.match(/^(glyph_|case_|pictureLine_)/)?.[1] ?? (/^align[A-Z]/.test(name) ? "`align$" : null)
+      ?? (/^tableWinColor/.test(name) ? "`tableWin${name" : null);
     assert.ok(all.includes(stem ?? name), `${name} is not used`);
   }
 });
@@ -199,6 +206,7 @@ test("lists of the panel are those of the commands", () => {
 
 test("no unsafe way to build a page", () => {
   for (const path of UI) assert.doesNotMatch(read(path), /innerHTML|insertAdjacentHTML|outerHTML|new Function|\beval\(/, path);
+  for (const path of TABLE_UI) assert.doesNotMatch(read(path), /(inner|outer)HTML\s*\+?=[^=]|insertAdjacentHTML|new Function|\beval\(/, path);
 });
 
 test("saved borders of pictures are checked when read", () => {

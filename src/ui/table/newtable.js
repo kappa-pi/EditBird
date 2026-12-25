@@ -102,5 +102,6 @@ export function buildTable(window, spec, ctx) {
     // A model in per cent needs no measure: its new width is all in px.
     T.tableWidth(table, widthPx, "px");
   }
-  return { ok: true, table: table.outerHTML, html: `${table.outerHTML}<p><br></p>` };
+  const html = globalThis.CS.sanitize.markup(table);
+  return { ok: true, table: html, html: `${html}<p><br></p>` };
 }

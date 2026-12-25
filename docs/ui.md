@@ -11,6 +11,8 @@ All of it changes a message only by `{cs: "run", id, args}` to the compose tab, 
 | `ui/shared/view.js`, `actions.js`, `settings.js` | pure parts: what is shown, the menu and the shortcuts, what is stored |
 | `ui/shared/i18n.js` | the texts, in the language of the mail program or the chosen one |
 | `background.js` | context menu, shortcuts, the pinned window, what the button opens |
+| `ui/table/table.html` and its scripts | the table window, see `table-window.md` |
+| `ui/table-window-host.js`, `ui/panel/table-group.js` | opens that window: one for each compose window |
 
 ## Panel
 
@@ -118,6 +120,7 @@ Checked against the compose window of the 153 series:
 | `toolBounds` | `{left, top, width, height}` of the pinned window |
 | `recentColors` | up to eight `#rrggbb`, the last used first |
 | `pictureWindow` | `{unit: "px" \| "cm"}` of the picture window |
+| `tableModels` | `[{id, name, model}]`, saved tables of the table window, at most 50 |
 
 Every value is checked when it is read; a wrong one is replaced by the default.
 

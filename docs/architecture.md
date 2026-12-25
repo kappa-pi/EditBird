@@ -12,7 +12,7 @@ the message document; everything with fields lives in extension pages.
 | `src/reading/` | extension pages or message display, and Node.js for tests | decodes winmail.dat; pure functions, see `docs/reading.md` |
 | `src/compose/` | compose window (compose scripts) | reads the selection, listens, applies results |
 | `src/background.js` | event page (module) | context menu, shortcuts, the pinned window; holds no state that matters |
-| `src/ui/` | extension pages | panel, pinned window, options (`docs/ui.md`), picture window (`docs/picture-window.md`) |
+| `src/ui/` | extension pages | panel, pinned window, options (`docs/ui.md`), picture window (`docs/picture-window.md`), table window (`docs/table-window.md`) |
 | `src/vendor/` | compose window | unmodified third-party files, see `VENDOR.md` |
 
 ## The message changes only through `execCommand`
@@ -160,7 +160,7 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | Name | File | Needs | What it does |
 |---|---|---|---|
 | `CS.cssText` | `engine/css-text.js` | - | parse and write declarations and style blocks, lengths, colours |
-| `CS.sanitize` | `engine/sanitize.js` | `vendor/purify.min.js`, `CS.cssText` | `clean(html, {window, keepUrls})` returns `{html, removed}` |
+| `CS.sanitize` | `engine/sanitize.js` | `vendor/purify.min.js`, `CS.cssText` | `clean(html, {window, keepUrls})` returns `{html, removed}`; `safe(html, {window, keepUrls})` for a table of the message, also `refused` (`docs/table-window.md`); `markup(element, inner)`: HTML that is parsed to the same nodes |
 | `CS.out` | `engine/output-rules.js` | `CS.cssText` | font stacks, `lintHtml(html, {window, skipFenced})` and `lintTree(element, {skipFenced})` |
 | `CS.island` | `engine/island.js` | - | fences and the own parts of a selection, the island of a target, child-index paths |
 | `CS.char` | `engine/char.js` | `CS.cssText` | positions in text units, character properties, clearing, letter case, the empty span at a caret, on a copy |
@@ -170,7 +170,8 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.tableOps` | `engine/table.js` | `CS.tableModel` | inner calls of the table engine for the two files below |
 | `CS.pasteHook` | `compose/paste-hook.js` | `CS.paste`, `CS.sanitize`, `CS.sel`, `CS.state`, `CS.commands` | paste and drop: the listeners, the modes, `paste.next` and `paste.again`; `next()` is the chosen mode, `settled()` waits for a picture file (`docs/paste.md`) |
 | `CS.table.style` | `engine/table-style.js` | `CS.table`, `CS.tableOps` | table styles: apply, apply again, read, clear, validate; the paste engine asks it, when loaded, whether a style mark can be read |
-| `CS.table.model` | `engine/table-models.js` | `CS.table.style`, `CS.out` | saved tables: save, insert, validate |
+| `CS.table.model` | `engine/table-models.js` | `CS.table.style`, `CS.out` | saved tables: save, insert, validate, reason, fontStack |
+| `CS.tableWin` | `compose/table-window.js` | `CS.door`, `CS.sanitize`, `CS.island`, `CS.cssText`, `CS.tableModel`, `CS.sel`, `CS.commands` | the compose side of the table window: `tableWin.read`, `.apply`, `.insert` (`docs/table-window.md`); the command `table.window` |
 | `CS.check` | `engine/check.js` | `CS.cssText`, `CS.out` | `run(root, {skipFenced})`, the findings of "Check for Outlook" |
 | `CS.style` | `engine/style.js` | `CS.cssText`, `CS.out`, `CS.island`, `CS.char`, `CS.para` | style definitions, apply, read, Normal repairs; see `styles.md` |
 | `CS.box` | `engine/box.js` | `CS.cssText`, `CS.out`, `CS.island`, `CS.para`, `CS.tableModel` | borders and shading of paragraphs; see `styles.md` |
@@ -182,7 +183,7 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.picture` | `engine/picture.js` | `CS.cssText` | crop and size arithmetic, the form of an `<img>` |
 | `CS.reading.*` | `reading/{codepage,html,tnef,rtf,pim,restore}.js` | `html` needs `codepage`, `CS.cssText`, `CS.sanitize`, `CS.paste.officeCss`; `tnef`, `rtf` need `codepage`; `pim` needs `tnef`; `restore` all | the winmail.dat decoder |
 | `CS.sel` | `compose/selection.js` | `CS.island` | read, put back and keep the selection and the clicked element |
-| `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel` | replaces an island in one undo step |
+| `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel`, `CS.sanitize` | replaces an island in one undo step |
 | `CS.commands` | `compose/commands.js` | all above | the commands |
 | `CS.state` | `compose/state.js` | `CS.cssText`, `CS.island`, `CS.para`, `CS.sel`, `CS.commands` | formatting at the selection |
 | `CS.styles` | `compose/styles.js` | `CS.style`, `CS.box`, `CS.commands`, `CS.state`, `CS.door` | the `style.*` and `box.*` commands, the stored styles, what the panel shows (`docs/ui.md`) |

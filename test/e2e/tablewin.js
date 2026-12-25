@@ -1,0 +1,629 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// The table window in the running mail program: opened on a table of the message, one action of
+// each group applied as one undo step, and what happens when the message changes meanwhile.
+// The window is an extension page and is reached through its message manager.
+/* eslint-disable no-undef, no-unused-vars */
+async function suite() {
+  const t = checker();
+  const eml = [];
+  const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+  const extension = () => ExtensionParent.GlobalManager.getExtension(ENV.addonId);
+  // arg: the names of the parts to run, for looking into one of them
+  const step = async (name, fn) => {
+    if (arg && !arg.includes(name)) return;
+    try { await fn(); } catch (e) { t.ok(name + " ran", false, String(e) + " " + (e.stack || "").slice(0, 300)); }
+    await closeEverything();
+  };
+
+  // ---- extension pages ----
+  const views = () => [...extension().views].filter((v) => v.xulBrowser && v.xulBrowser.messageManager);
+  const specOf = (v) => v.xulBrowser.currentURI?.spec || v.uri?.spec || "";
+  const tableViews = () => views().filter((v) => specOf(v).includes("/ui/table/table.html"));
+  async function inView(view, code, data = null) {
+    const mm = view.xulBrowser.messageManager;
+    const name = "cs-e2e-" + Math.random().toString(36).slice(2);
+    let got = null;
+    const listener = (m) => { got = m.data; };
+    mm.addMessageListener(name, listener);
+    const script = "(async () => { let out; try { const arg = " + JSON.stringify(data) + "; const d = content.document; "
+      + PAGE_HELPERS
+      + "const v = await (async () => { " + code + " })(); out = {ok: true, v: v === undefined ? null : v}; } "
+      + "catch (e) { out = {ok: false, e: String(e) + ' ' + e.stack}; } sendAsyncMessage('" + name + "', JSON.stringify(out)); })();";
+    mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(script), false);
+    const raw = await waitFor(() => got, "answer of the window", 20000, 20);
+    mm.removeMessageListener(name, listener);
+    const out = JSON.parse(raw);
+    if (!out.ok) throw new Error("in the window: " + out.e);
+    return out.v;
+  }
+  const PAGE_HELPERS = "const shown = (e) => !!e && !e.closest('[hidden]'); "
+    + "const byKey = (k) => [...d.querySelectorAll('[data-i18n=\"' + k + '\"]')].find(shown); "
+    + "const click = (k) => { const e = byKey(k); if (!e) throw new Error('no control ' + k); if (e.disabled) throw new Error('disabled ' + k); e.click(); }; "
+    + "const cells = () => [...d.querySelectorAll('.paper td, .paper th')]; "
+    + "const mouse = (e, type, more) => e.dispatchEvent(new content.MouseEvent(type, Object.assign({bubbles: true, cancelable: true, button: 0}, more))); "
+    + "const pick = (i, shift) => { mouse(cells()[i], 'mousedown', {shiftKey: !!shift}); mouse(d.body, 'mouseup'); }; "
+    + "const tab = (n) => d.getElementById('tab-' + n).click(); "
+    + "const type = (id, v) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new content.Event('input', {bubbles: true})); "
+    + "e.dispatchEvent(new content.KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true})); }; "
+    + "const choose = (id, v) => { const e = d.getElementById(id); e.value = v; if (e.value !== v) throw new Error('no option ' + v); "
+    + "e.dispatchEvent(new content.Event('change', {bubbles: true})); }; "
+    + "const optionOf = (id, k) => [...d.getElementById(id).options].find((o) => o.getAttribute('data-i18n') === k).value; "
+    + "const rest = () => new Promise((r) => content.setTimeout(r, 120)); ";
+  const loaded = (view) => waitFor(() => inView(view, "return !!(d.querySelector('.paper td') || (d.getElementById('new-rows') && "
+    + "!d.getElementById('new-rows').closest('[hidden]')) || (d.getElementById('notice') || {}).textContent);"), "the window to draw", 20000, 50);
+  const page = (view) => inView(view, "const n = d.getElementById('notice'), q = d.getElementById('question'); "
+    + "return {notice: n ? n.textContent : '', question: q && shown(q) ? q.textContent : '', cells: cells().map((c) => c.textContent), "
+    + "apply: !!(d.getElementById('apply') || {}).disabled, lang: d.documentElement.lang};");
+
+  // Runs the command of the list in the compose window and answers the window that opened for it.
+  async function openWindow(win, { fresh = false } = {}) {
+    const before = new Set(tableViews());
+    await csEval(win, "return CS.commands.run('table.window', arg)", { fresh });
+    const view = await waitFor(() => tableViews().find((v) => !before.has(v)), "the table window", 20000, 50);
+    await loaded(view);
+    return view;
+  }
+  const chromeOf = (view) => view.xulBrowser.ownerDocument.defaultView.top;
+  async function closeEverything() {
+    for (const view of tableViews()) chromeOf(view).close();
+    await waitFor(() => tableViews().length === 0, "the table windows to close", 8000, 50).catch(() => null);
+    closeAll();
+    await sleep(300);
+  }
+  const press = async (view, code) => inView(view, code + " await rest();");
+  // OK: applies and closes the window.
+  async function okay(view) {
+    await inView(view, "const b = d.getElementById('ok'); if (b.disabled) throw new Error('OK is disabled'); content.setTimeout(() => b.click(), 0);");
+    await waitFor(() => !tableViews().includes(view), "the window to close after OK", 15000, 50);
+  }
+
+  // ---- the message ----
+  const body = (win) => editorDoc(win).body.innerHTML;
+  async function fixture(html, at = "td") {
+    const win = await freshWin();
+    const d = editorDoc(win);
+    d.body.innerHTML = html;
+    clearUndo(win);
+    const el = d.querySelector(at);
+    d.defaultView.getSelection().collapse(el, 0);
+    win.focus();
+    await sleep(200);
+    return win;
+  }
+  const oneStep = (name, win, before) => {
+    const after = body(win), u = countUndo(win);
+    t.ok(name + ": one undo step", u.n === 1, u.n);
+    t.ok(name + ": undo gives the message before, exact", u.first[0] === before, sdiff(u.first[0] || "", before));
+    t.ok(name + ": redo gives the result again, exact", body(win) === after, sdiff(body(win), after));
+  };
+
+  // the form of the add-on's own tables, so that what is stored passes the output rules
+  const BOX = "padding: 0.75pt; font-family: Arial, sans-serif; font-size: 11pt";
+  const CELL = (text) => `<td style="width: 100px; ${BOX};" width="100">${text}</td>`;
+  const TABLE = '<table style="border-collapse: collapse; width: 300px;" width="300" cellspacing="0" cellpadding="0" border="0"><tbody>'
+    + `<tr>${CELL("a1")}${CELL("b1")}${CELL("c1")}</tr><tr>${CELL("a2")}${CELL("b2")}${CELL("c2")}</tr></tbody></table>`;
+  const MESSAGE = `<p>before</p>${TABLE}<p>after</p>`;
+  const MERGED = MESSAGE.replace(CELL("a1") + CELL("b1"), `<td colspan="2" style="width: 200px; ${BOX};" width="200">a1</td>`);
+
+  // ---- what each group of actions has to give ----
+  const OPEN = '<table style="border-collapse: collapse; width: 300px;" width="300" cellspacing="0" cellpadding="0" border="0">';
+  const EXPECTED = Object.freeze({
+    "insert-rows": `<p>before</p>${OPEN}<tbody>`
+      + `<tr>${CELL("a1")}${CELL("b1")}${CELL("c1")}</tr>`
+      + `<tr><td style="width: 100px; ${BOX}" width="100"><br></td><td style="width: 100px; ${BOX}" width="100"><br></td><td style="width: 100px; ${BOX}" width="100"><br></td></tr>`
+      + `<tr>${CELL("a2")}${CELL("b2")}${CELL("c2")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "delete-rows": `<p>before</p>${OPEN}<tbody>`
+      + `<tr>${CELL("a1")}${CELL("b1")}${CELL("c1")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "insert-columns": `<p>before</p>${OPEN}<tbody>`
+      + `<tr><td style="width: 75px; ${BOX}" width="75">a1</td><td style="width: 75px; ${BOX}" width="75">b1</td><td style="width: 75px; ${BOX}" width="75"><br></td><td style="width: 75px; `
+      + `${BOX}" width="75">c1</td></tr>`
+      + `<tr><td style="width: 75px; ${BOX}" width="75">a2</td><td style="width: 75px; ${BOX}" width="75">b2</td><td style="width: 75px; ${BOX}" width="75"><br></td><td style="width: 75px; `
+      + `${BOX}" width="75">c2</td></tr>`
+      + `</tbody></table><p>after</p>`,
+    "delete-columns": `<p>before</p><table style="border-collapse: collapse; width: 200px" width="200" cellspacing="0" cellpadding="0" border="0"><tbody>`
+      + `<tr>${CELL("a1")}${CELL("b1")}</tr>`
+      + `<tr>${CELL("a2")}${CELL("b2")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "merge": `<p>before</p>${OPEN}<tbody>`
+      + `<tr><td style="width: 200px; ${BOX}" width="200" colspan="2"><div>a1</div><div>b1</div></td>${CELL("c1")}</tr>`
+      + `<tr>${CELL("a2")}${CELL("b2")}${CELL("c2")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "split": `<p>before</p>${OPEN}<tbody>`
+      + `<tr><td style="width: 100px; ${BOX}" width="100">a1</td><td style="width: 100px; ${BOX}" width="100"><br></td>${CELL("c1")}</tr>`
+      + `<tr>${CELL("a2")}${CELL("b2")}${CELL("c2")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "borders": `<p>before</p>${OPEN}<tbody>`
+      + `<tr><td style="width: 100px; ${BOX}; border: 1pt solid #000000" width="100">a1</td><td style="width: 100px; ${BOX}; border: 1pt solid #000000" width="100">b1</td><td style="width: 100px; `
+      + `${BOX}; border: 1pt solid #000000" width="100">c1</td></tr>`
+      + `<tr><td style="width: 100px; ${BOX}; border: 1pt solid #000000" width="100">a2</td><td style="width: 100px; ${BOX}; border: 1pt solid #000000" width="100">b2</td><td style="width: 100px; `
+      + `${BOX}; border: 1pt solid #000000" width="100">c2</td></tr>`
+      + `</tbody></table><p>after</p>`,
+    "shading": `<p>before</p>${OPEN}<tbody>`
+      + `<tr><td style="width: 100px; ${BOX}; background-color: #ffcc00" width="100" bgcolor="#ffcc00">a1</td>${CELL("b1")}${CELL("c1")}</tr>`
+      + `<tr>${CELL("a2")}${CELL("b2")}${CELL("c2")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "alignment": `<p>before</p>${OPEN}<tbody>`
+      + `<tr>${CELL("a1")}<td style="width: 100px; ${BOX}; text-align: center; vertical-align: middle" width="100" align="center" valign="middle">b1</td>${CELL("c1")}</tr>`
+      + `<tr>${CELL("a2")}${CELL("b2")}${CELL("c2")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "sizes": `<p>before</p><table style="border-collapse: collapse; width: 360px" width="360" cellspacing="0" cellpadding="0" border="0"><tbody>`
+      + `<tr><td style="width: 160px; ${BOX}; height: 38px" width="160" height="38">a1</td><td style="width: 100px; ${BOX}; height: 38px" width="100" height="38">b1</td><td style="width: 100px; `
+      + `${BOX}; height: 38px" width="100" height="38">c1</td></tr>`
+      + `<tr><td style="width: 160px; ${BOX}" width="160">a2</td>${CELL("b2")}${CELL("c2")}</tr>`
+      + `</tbody></table><p>after</p>`,
+    "table-style": `<p>before</p><table style="border-collapse: collapse; width: 300px;" width="300" cellspacing="0" cellpadding="0" border="0" data-cs-table-style="Grid"><tbody>`
+      + `<tr><td style="width: 100px; ${BOX}; border: 0.5pt solid #000000" width="100">a1</td><td style="width: 100px; ${BOX}; border: 0.5pt solid #000000" width="100">b1</td><td`
+      + ` style="width: 100px; ${BOX}; border: 0.5pt solid #000000" width="100">c1</td></tr>`
+      + `<tr><td style="width: 100px; ${BOX}; border: 0.5pt solid #000000" width="100">a2</td><td style="width: 100px; ${BOX}; border: 0.5pt solid #000000" width="100">b2</td><td`
+      + ` style="width: 100px; ${BOX}; border: 0.5pt solid #000000" width="100">c2</td></tr>`
+      + `</tbody></table><p>after</p>`,
+    "saved-table": `<p>before</p>${OPEN}<tbody>`
+      + `<tr>${CELL("a1")}${CELL("b1")}${CELL("c1")}</tr>`
+      + `<tr>${CELL("a2")}${CELL("b2")}${CELL("c2")}</tr>`
+      + `</tbody></table><p>after</p><table style="border-collapse: collapse; width: 300px" width="300" cellspacing="0" cellpadding="0"><tbody>`
+      + `<tr><td style="width: 100px; ${BOX}" width="100">a1</td><td style="width: 100px; ${BOX}" width="100">b1</td><td style="width: 100px; ${BOX}" width="100">c1</td></tr>`
+      + `<tr><td style="width: 100px; ${BOX}" width="100">a2</td><td style="width: 100px; ${BOX}" width="100">b2</td><td style="width: 100px; ${BOX}" width="100">c2</td></tr>`
+      + `</tbody></table><p><br></p>`,
+    "new-table": `<p>before</p><table cellspacing="0" cellpadding="4" style="border-collapse: collapse; width: {line}px" width="{line}"><tbody>`
+      + `<tr><td style="padding: 3pt; font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td><td style="padding: 3pt; `
+      + `font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td></tr>`
+      + `<tr><td style="padding: 3pt; font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td><td style="padding: 3pt; `
+      + `font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td></tr>`
+      + `</tbody></table><p><br></p><p>after</p>`,
+  });
+
+  // [name, message, what is done in the window]
+  const ACTIONS = [
+    ["insert-rows", MESSAGE, "pick(0); tab('layout'); click('tableWinInsertBelow');"],
+    ["delete-rows", MESSAGE, "pick(3); tab('layout'); click('tableWinDeleteRows');"],
+    ["insert-columns", MESSAGE, "pick(1); tab('layout'); click('tableWinInsertRight');"],
+    ["delete-columns", MESSAGE, "pick(2); tab('layout'); click('tableWinDeleteColumns');"],
+    ["merge", MESSAGE, "pick(0); pick(1, true); tab('layout'); click('tableWinMerge');"],
+    ["split", MERGED, "pick(0); tab('layout'); click('tableWinSplit');"],
+    ["borders", MESSAGE, "d.querySelector('.corner').click(); await rest(); tab('borders'); click('tableWinSideAll');"],
+    ["shading", MESSAGE, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');"],
+    ["alignment", MESSAGE, "pick(1); tab('cells'); click('tableWinAlignCenter'); await rest(); click('tableWinAlignMiddle');"],
+    ["sizes", MESSAGE, "pick(0); tab('size'); choose('column-width-unit', 'pt'); type('column-width', '120'); await rest(); type('row-height', '1');"],
+    ["table-style", MESSAGE, "tab('styles'); choose('style', optionOf('style', 'tableWinStyleGrid'));"],
+  ];
+
+  const exact = (name, got) => {
+    if (EXPECTED[name] === undefined) t.note("got " + name + " " + JSON.stringify(got));
+    t.ok(name + ": the message, exact", got === EXPECTED[name], sdiff(got, EXPECTED[name] || ""));
+  };
+
+  for (const [name, message, code] of ACTIONS) {
+    await step(name, async () => {
+      const win = await fixture(message);
+      const before = body(win);
+      const view = await openWindow(win);
+      await press(view, code);
+      await okay(view);
+      await sleep(200);
+      exact(name, body(win));
+      oneStep(name, win, before);
+      eml.push(await sendLaterTo(win, "tablewin-" + name));
+    });
+  }
+
+  await step("saved-table", async () => {
+    const win = await fixture(MESSAGE);
+    const before = body(win);
+    const view = await openWindow(win);
+    // saved tables of an earlier run go
+    await inView(view, "await content.wrappedJSObject.browser.storage.local.remove('tableModels');");
+    await sleep(500);
+    await press(view, "tab('styles'); d.getElementById('model-text').checked = true; d.getElementById('model-name').value = 'e2e'; click('tableWinModelSave');");
+    await waitFor(() => inView(view, "return [...d.getElementById('models').options].some((o) => o.textContent === 'e2e');"), "the saved table", 8000, 100);
+    t.ok("saved-table: saving leaves the message as it is", body(win) === before, sdiff(body(win), before));
+    await press(view, "choose('models', [...d.getElementById('models').options].find((o) => o.textContent === 'e2e').value); "
+      + "await rest(); click('tableWinModelInsert');");
+    await waitFor(() => editorDoc(win).querySelectorAll("table").length === 2, "the second table", 10000, 50);
+    await sleep(300);
+    exact("saved-table", body(win));
+    oneStep("saved-table", win, before);
+    // the window still serves the first table
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    await okay(view);
+    await sleep(200);
+    const found = [...editorDoc(win).querySelectorAll("table")].map((x) => x.outerHTML.includes("background-color"));
+    t.ok("saved-table: OK afterwards changes the first table", found[0] === true && found[1] === false, found);
+    eml.push(await sendLaterTo(win, "tablewin-saved-table"));
+  });
+
+  await step("new-table", async () => {
+    const win = await freshWin();
+    const d = editorDoc(win);
+    d.body.innerHTML = "<p>before</p><p><br></p><p>after</p>";
+    clearUndo(win);
+    d.defaultView.getSelection().collapse(d.querySelectorAll("p")[1], 0);
+    win.focus();
+    const before = body(win);
+    // the table takes the width of a line of this window
+    const line = (await csEval(win, "return CS.tableWin.send({cs: 'tableWin.read', fresh: true})")).lineWidthPx;
+    const view = await openWindow(win, { fresh: true });
+    await inView(view, "type('new-rows', '2'); type('new-cols', '2'); await rest(); content.setTimeout(() => d.getElementById('insert').click(), 0);");
+    await waitFor(() => d.querySelector("table"), "the new table", 15000, 50);
+    await waitFor(() => !tableViews().includes(view), "the window to close", 10000, 50);
+    await sleep(200);
+    exact("new-table", body(win).replaceAll(String(line), "{line}").replaceAll(String(line / 2), "{half}"));
+    oneStep("new-table", win, before);
+    eml.push(await sendLaterTo(win, "tablewin-new-table"));
+  });
+
+  await step("new table with a window open", async () => {
+    const win = await fixture(MESSAGE);
+    const view = await openWindow(win);
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    await csEval(win, "return CS.commands.run('table.window', {fresh: true})");
+    const said = await waitFor(async () => { const p = await page(view); return p.notice && p; }, "the window to say something", 8000, 100);
+    t.ok("new table, window open: with changes the window says that they come first", /changes first/.test(said.notice) && said.cells.length === 6 && tableViews().length === 1, said);
+    await inView(view, "const b = d.getElementById('apply'); content.setTimeout(() => b.click(), 0);");
+    await waitFor(async () => (await page(view)).apply, "the window to be done", 10000, 50);
+    const d = editorDoc(win);
+    win.focus();
+    d.defaultView.getSelection().collapse(d.querySelectorAll("p")[1].firstChild, 5);
+    await csEval(win, "return CS.commands.run('table.window', {fresh: true})");
+    await waitFor(() => inView(view, "return shown(d.getElementById('new-rows'));"), "the new-table form", 8000, 100);
+    await inView(view, "type('new-rows', '2'); type('new-cols', '2'); await rest(); content.setTimeout(() => d.getElementById('insert').click(), 0);");
+    await waitFor(() => d.querySelectorAll("table").length === 2, "the new table", 15000, 50);
+    t.ok("new table, window open: it goes in after the paragraph of the caret", d.querySelectorAll("p")[1].nextElementSibling?.nodeName === "TABLE", body(win).slice(-400));
+  });
+
+  // the caret, or the start of the selection, as the text of its cell or paragraph and the offset
+  const caretAtNow = (win) => {
+    const s = editorDoc(win).defaultView.getSelection(), n = s.anchorNode, el = n.nodeType === 1 ? n : n.parentElement;
+    return `${el.closest("td,p,li")?.textContent} ${s.anchorOffset} ${s.isCollapsed}`;
+  };
+  await step("caret after Apply", async () => {
+    const win = await fixture(MESSAGE);
+    const d = editorDoc(win), sel = d.defaultView.getSelection(), view = await openWindow(win);
+    const shadeWith = async (color) => {
+      await press(view, `pick(0); tab('cells'); type('shading-hex', '${color}');`);
+      await inView(view, "const b = d.getElementById('apply'); content.setTimeout(() => b.click(), 0);");
+      await waitFor(() => body(win).includes(color), "the change", 10000, 50);
+      await sleep(200);
+    };
+    sel.collapse(d.querySelectorAll("p")[1].firstChild, 3);
+    await shadeWith("#ffcc00");
+    t.ok("caret after Apply: outside the table it stays", caretAtNow(win) === "after 3 true", caretAtNow(win));
+    sel.setBaseAndExtent(d.querySelectorAll("p")[0].firstChild, 1, d.querySelectorAll("p")[0].firstChild, 4);
+    await shadeWith("#00aa55");
+    t.ok("caret after Apply: a selection outside the table stays", sel.toString() === "efo", sel.toString());
+    sel.collapse(d.querySelectorAll("td")[4].firstChild, 1);
+    await shadeWith("#3366ff");
+    t.ok("caret after Apply: in a cell it stays in the cell", caretAtNow(win).startsWith("b2 "), caretAtNow(win));
+  });
+
+  await step("new table in a list item", async () => {
+    const cases = [
+      ["the text of an item", "<ul><li>one</li><li>two</li></ul><p>after</p>", (d) => [d.querySelector("li").firstChild, 2], "<ul><li>one{T}</li><li>two</li></ul><p>after</p>"],
+      ["the first line of two", "<ol><li>one<br>more</li></ol><p>after</p>", (d) => [d.querySelector("li").firstChild, 1], "<ol><li>one<br>{T}more</li></ol><p>after</p>"],
+      ["an item with a list in it", "<ul><li>one<ul><li>in</li></ul></li></ul><p>after</p>", (d) => [d.querySelector("li").firstChild, 1], "<ul><li>one{T}<ul><li>in</li></ul></li></ul><p>after</p>"],
+      ["the inner item", "<ul><li>one<ul><li>in</li></ul></li></ul><p>after</p>", (d) => [d.querySelector("li li").firstChild, 1], "<ul><li>one<ul><li>in{T}</li></ul></li></ul><p>after</p>"],
+      ["a paragraph of an item", "<ul><li><p>one</p></li></ul><p>after</p>", (d) => [d.querySelector("li p").firstChild, 1], "<ul><li><p>one</p>{T}</li></ul><p>after</p>"],
+      ["an empty item", "<ul><li>one</li><li><br></li></ul><p>after</p>", (d) => [d.querySelectorAll("li")[1], 0], "<ul><li>one</li><li>{T}</li></ul><p>after</p>"],
+    ];
+    const NEW = '<table style="border-collapse: collapse; width: 100px;" width="100" cellspacing="0" cellpadding="0" border="0"><tbody><tr>' + CELL("new") + "</tr></tbody></table><p><br></p>";
+    for (const [name, html, place, want] of cases) {
+      const win = await fixture(html, "li");
+      const d = editorDoc(win), before = body(win);
+      d.defaultView.getSelection().collapse(...place(d));
+      const r = await csEval(win, "return CS.tableWin.send(arg)", { cs: "tableWin.insert", token: null, html: NEW });
+      const got = body(win).replace(NEW, "{T}");
+      t.ok("new table in a list item, " + name, r.ok === true && got === want, [r.error, got]);
+      oneStep("new table in a list item, " + name, win, before);
+      if (name === "the text of an item") eml.push(await sendLaterTo(win, "tablewin-list-item"));
+      await closeEverything();
+    }
+  });
+
+  await step("an insert of another form", async () => {
+    const win = await fixture(MESSAGE), before = body(win);
+    const T1 = "<table><tbody><tr><td>x</td></tr></tbody></table>";
+    for (const more of ["", "<p>tail</p>", "<p><br></p><div>more</div>", '<p class="a"><br></p>', "<p><br></p>" + T1, "text<p><br></p>"]) {
+      const r = await csEval(win, "return CS.tableWin.send(arg)", { cs: "tableWin.insert", token: null, html: T1 + more });
+      t.ok("an insert of another form is refused: " + more, r.ok === false && r.error === "not-applied" && body(win) === before, r);
+    }
+  });
+
+  await step("hidden rows", async () => {
+    const hidden = '<tr style="display: none;"><td class="x1" data-k="1">hidden  one<o:p></o:p></td><td style="mso-number-format: General;">two</td></tr>';
+    const win = await fixture('<table border="1"><tbody><tr><td>a</td><td>b</td></tr>' + hidden + "<tr><td>c</td><td>d</td></tr></tbody></table><p><br></p>");
+    const was = editorDoc(win).querySelectorAll("tr")[1].outerHTML;
+    const view = await openWindow(win);
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00'); await rest(); tab('layout'); click('tableWinInsertBelow');");
+    await okay(view);
+    await sleep(200);
+    const rows = [...editorDoc(win).querySelectorAll("tr")];
+    const now = rows.find((r) => r.style.display === "none");
+    t.ok("hidden rows: the row is kept byte-equal", !!now && now.outerHTML === was, [was, now?.outerHTML]);
+    t.ok("hidden rows: the other rows changed", rows.length === 4 && /ffcc00|rgb\(255, 204, 0\)/.test(body(win)), body(win));
+  });
+
+  await step("a cell that is not touched", async () => {
+    const shade = async (win, color) => {
+      const view = await openWindow(win);
+      await press(view, `pick(0); tab('cells'); type('shading-hex', '${color}');`);
+      await inView(view, "const b = d.getElementById('apply'); content.setTimeout(() => b.click(), 0);");
+      await waitFor(async () => { const p = await page(view); return p.notice && p; }, "the window to say something", 10000, 100);
+      const said = (await page(view)).notice;
+      await inView(view, "content.setTimeout(() => d.getElementById('cancel').click(), 0);");
+      await sleep(400);
+      return said;
+    };
+    const types = ["png", "svg+xml", "avif", "x-icon", "tiff", "bmp", "webp"];
+    const inner = types.map((x) => `<img src="data:image/${x};base64,AAAABGZ0eXA=" alt="${x}" width="10" height="10">`).join("")
+      + '<p>lines</p><pre></pre><form><input type="checkbox" checked="checked"> done</form><select><option>one</option></select>';
+    const win = await fixture(MESSAGE.replace("b1<", inner + "<"));
+    const cell = () => editorDoc(win).querySelectorAll("td")[1];
+    cell().querySelector("pre").textContent = "\n\n\n\n\n\ncode";
+    clearUndo(win);
+    const was = cell().cloneNode(true);
+    for (const color of ["#ffcc00", "#00aa55", "#3366ff"]) {
+      const said = await shade(win, color);
+      if (!said.includes("was changed")) throw new Error("the window says: " + said);
+    }
+    t.ok("not touched: pictures of every type, empty lines and controls are as they were after three applies",
+      body(win).includes("#3366ff") && cell().isEqualNode(was), cell().outerHTML);
+    const stored = await IOUtils.readUTF8(await sendLaterTo(win, "tablewin-untouched"));
+    t.ok("not touched: the stored message has every picture", types.every((x) => stored.includes(`image/${x}`))
+      && (stored.match(/cid:/g) ?? []).length === types.length, (stored.match(/^Content-Type.*/gm) ?? []).join(" "));
+    for (const [html, word] of [['<img src="javascript:x()" alt="Site plan">', "Site plan"], ["<svg><circle r=\"5\"></circle></svg>", "svg"],
+      ['<form action="https://example.org/">f</form>', "form"], ['<object data="x">text</object>', "object"]]) {
+      const other = await fixture(MESSAGE.replace("b1<", html + "<")), before = body(other);
+      const said = await shade(other, "#ffcc00");
+      t.ok("not touched: refused and named, " + word, said.includes(word) && body(other) === before, [said, sdiff(body(other), before)]);
+    }
+    // without the template the parser loses the last row of this table
+    const broken = await fixture("<table><tbody><tr><td>k0</td><td><math><mtext><table><mglyph><style>s</style></mglyph></table></mtext></math>k1</td></tr>"
+      + "<tr><td><template><b>x</b></template>k2</td><td>k3</td></tr></tbody></table><p>after</p>"), whole = body(broken);
+    const why = await shade(broken, "#ffcc00");
+    t.ok("not touched: a table with broken HTML is refused with the reason", why.includes("cannot be checked") && body(broken) === whole, [why, whole, sdiff(body(broken), whole)]);
+  });
+
+  await step("hostile table", async () => {
+    const win = await fixture('<table onclick="x()"><tbody><tr onmouseover="x()"><td onfocus="x()"><a href="javascript:x()">k0</a></td>'
+      + '<td><img src="x-none:1" onerror="x()">k1<iframe src="about:blank"></iframe></td></tr></tbody></table><p><br></p>');
+    const view = await openWindow(win);
+    await press(view, "pick(0); tab('layout'); click('tableWinInsertBelow');");
+    await okay(view);
+    await sleep(300);
+    const out = body(win);
+    t.ok("hostile table: nothing active is left after Apply", !/ on[a-z]+=|javascript:|<iframe|<script/i.test(out), out);
+    t.ok("hostile table: the text stays", /k0/.test(out) && /k1/.test(out) && editorDoc(win).querySelectorAll("tr").length === 2, out);
+  });
+
+  await step("changed meanwhile", async () => {
+    const win = await fixture(MESSAGE);
+    const view = await openWindow(win);
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    const d = editorDoc(win), cell = d.querySelectorAll("td")[5];
+    win.focus();
+    d.defaultView.getSelection().collapse(cell.firstChild, 2);
+    typeText(win, "X");
+    await sleep(200);
+    const typed = body(win);
+    await inView(view, "const b = d.getElementById('apply'); content.setTimeout(() => b.click(), 0);");
+    const asked = await waitFor(async () => (await page(view)).question, "the question", 10000, 100);
+    t.ok("changed meanwhile: the window asks, the message is not written", body(win) === typed && /changed/i.test(asked), [asked, sdiff(body(win), typed)]);
+    await inView(view, "content.setTimeout(() => byKey('tableWinApplyToNew').click(), 0);");
+    await waitFor(() => /ffcc00|rgb\(255, 204, 0\)/.test(body(win)), "the change on the new table", 10000, 50);
+    t.ok("changed meanwhile: apply to the new table keeps what was typed", /c2X/.test(body(win)), body(win));
+  });
+
+  await step("table gone", async () => {
+    const win = await fixture(MESSAGE);
+    const view = await openWindow(win);
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    const d = editorDoc(win), range = d.createRange();
+    range.selectNode(d.querySelector("table"));
+    d.defaultView.getSelection().removeAllRanges();
+    d.defaultView.getSelection().addRange(range);
+    win.focus();
+    win.goDoCommand("cmd_delete");
+    await waitFor(() => !d.querySelector("table"), "the table to be deleted", 5000, 50);
+    const left = body(win);
+    const seen = await waitFor(async () => { const p = await page(view); return p.notice && p; }, "the window to hear of it", 8000, 100);
+    t.ok("table gone: the window says so and has nothing to apply to", seen.apply === true && seen.notice.length > 0, seen);
+    t.note("table gone says: " + seen.notice);
+    t.ok("table gone: the message is not written", body(win) === left, sdiff(body(win), left));
+  });
+
+  await step("undone in the message", async () => {
+    const win = await fixture(MESSAGE);
+    const before = body(win);
+    const view = await openWindow(win);
+    const applyIt = async () => {
+      await inView(view, "const b = d.getElementById('apply'); if (b.disabled) throw new Error('Apply is disabled'); content.setTimeout(() => b.click(), 0);");
+      await waitFor(async () => (await page(view)).apply, "the window to be done", 10000, 50);
+      await sleep(200);
+    };
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    await applyIt();
+    const first = body(win);
+    win.focus();
+    cmd(win, "cmd_undo");
+    const said = await waitFor(async () => { const p = await page(view); return !p.apply && p; }, "Apply to be on again", 8000, 100);
+    t.ok("undone in the message: the window says that the table changed", /changed/.test(said.notice), said);
+    t.ok("undone in the message: the message is as it was", body(win) === before, sdiff(body(win), before));
+    await press(view, "pick(4); type('shading-hex', '#00aa55');");
+    await applyIt();
+    const both = body(win);
+    t.ok("undone in the message: Apply writes both changes", /ffcc00/.test(both) && /00aa55/.test(both), both);
+    win.focus();
+    cmd(win, "cmd_undo");
+    await sleep(300);
+    cmd(win, "cmd_redo");
+    await waitFor(async () => { const p = await page(view); return p.apply && !p.notice; }, "nothing to apply after the redo", 8000, 100);
+    t.ok("undone in the message: a redo gives the applied state again", body(win) === both && both !== first, sdiff(body(win), both));
+  });
+
+  await step("deleted and undone", async () => {
+    const win = await fixture(MESSAGE);
+    const before = body(win);
+    const view = await openWindow(win);
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    const d = editorDoc(win), range = d.createRange();
+    range.selectNode(d.querySelector("table"));
+    d.defaultView.getSelection().removeAllRanges();
+    d.defaultView.getSelection().addRange(range);
+    win.focus();
+    win.goDoCommand("cmd_delete");
+    await waitFor(async () => (await page(view)).apply, "Apply to be off", 8000, 100);
+    cmd(win, "cmd_undo");
+    const p = await waitFor(async () => { const q = await page(view); return !q.apply && q; }, "Apply to be on again", 8000, 100);
+    t.ok("deleted and undone: the table is back and the window says so", body(win) === before && p.notice.length > 0, [p.notice, sdiff(body(win), before)]);
+    await okay(view);
+    t.ok("deleted and undone: OK changes it", /ffcc00/.test(body(win)) && editorDoc(win).querySelectorAll("table").length === 1, body(win));
+  });
+
+  await step("states of a table", async () => {
+    // sent before the window can have heard of the undo
+    const win = await fixture(MESSAGE);
+    const r = await csEval(win, "const read = CS.tableWin.send({cs: 'tableWin.read'}); "
+      + "const one = CS.tableWin.send({cs: 'tableWin.apply', token: read.token, html: read.table.replace('a1', 'A1')}); document.execCommand('undo'); "
+      + "const html = read.table.replace('b1', 'B1'); const two = CS.tableWin.send({cs: 'tableWin.apply', token: one.token, html}); "
+      + "const again = CS.tableWin.send({cs: 'tableWin.read', token: one.token}); return {one: one.ok, two, was: again.was === read.token, same: again.table === read.table};");
+    t.ok("states of a table: an apply on an undone state is not written and the read names the state", r.one && r.two.error === "changed" && r.was && r.same
+      && body(win) === MESSAGE, [r, sdiff(body(win), MESSAGE)]);
+    // a command on a selection that holds the table puts equal nodes in its place
+    const other = await fixture(MESSAGE);
+    const o = await csEval(other, "const read = CS.tableWin.send({cs: 'tableWin.read'}); const old = document.querySelector('table'); "
+      + "CS.door.replace([document.querySelector('p'), old], (view) => { view.querySelector('p').className = 'x'; }); "
+      + "const fresh = document.querySelector('table') !== old; return {fresh, r: CS.tableWin.send({cs: 'tableWin.apply', token: read.token, html: read.table.replace('a1', 'A1')})};");
+    t.ok("states of a table: found by place and HTML when the nodes are others", o.fresh && o.r.ok === true && body(other) === MESSAGE.replace("a1", "A1").replace("<p>", '<p class="x">'), [o, body(other)]);
+  });
+
+  await step("the same table twice", async () => {
+    // one deleted: the other stands at its place with the same HTML and is not taken for it
+    const win = await fixture(`${TABLE}${TABLE}<p>after</p>`);
+    const d = editorDoc(win), view = await openWindow(win);
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    const range = d.createRange();
+    range.selectNode(d.querySelector("table"));
+    d.defaultView.getSelection().removeAllRanges();
+    d.defaultView.getSelection().addRange(range);
+    win.focus();
+    win.goDoCommand("cmd_delete");
+    await waitFor(() => d.querySelectorAll("table").length === 1, "one table to go", 5000, 50);
+    const left = body(win);
+    const p = await waitFor(async () => { const q = await page(view); return q.apply && q; }, "Apply to be off", 8000, 100);
+    t.ok("the same table twice: the other one is not taken for it", p.notice.length > 0 && body(win) === left, [p, body(win)]);
+  });
+
+  await step("quoted table", async () => {
+    const win = await freshWin({ reply: true });
+    const d = editorDoc(win);
+    const cell = d.querySelector("blockquote[type=cite] td");
+    t.ok("quoted table: the reply has one", !!cell, body(win).slice(0, 300));
+    d.defaultView.getSelection().collapse(cell, 0);
+    win.focus();
+    const before = body(win);
+    const read = await csEval(win, "return CS.tableWin.send({cs: 'tableWin.read'})");
+    t.ok("quoted table: refused as quoted text", read.ok === false && read.error === "fence", read);
+    t.ok("quoted table: the menu has no table properties", (await csEval(win, "return CS.tableWin.at()")).inTable === false);
+    const view = await openWindow(win);
+    const p = await page(view);
+    t.ok("quoted table: the window says why and shows no table", p.cells.length === 0 && p.notice.length > 0, p);
+    t.note("quoted table says: " + p.notice);
+    t.ok("quoted table: the message is as it was", body(win) === before, sdiff(body(win), before));
+  });
+
+  await step("two compose windows", async () => {
+    const first = await fixture(MESSAGE);
+    const one = await openWindow(first);
+    const second = await openCompose();
+    await commandsReady(second);
+    const d2 = editorDoc(second);
+    d2.body.innerHTML = MESSAGE.replace(/a1/, "z9");
+    clearUndo(second);
+    d2.defaultView.getSelection().collapse(d2.querySelector("td"), 0);
+    second.focus();
+    const two = await openWindow(second);
+    t.ok("two windows: one table window each", tableViews().length === 2 && (await page(one)).cells[0] === "a1" && (await page(two)).cells[0] === "z9",
+      [tableViews().length, (await page(one)).cells, (await page(two)).cells]);
+    await csEval(first, "return CS.commands.run('table.window')");
+    await sleep(1500);
+    t.ok("two windows: a second call opens no further window", tableViews().length === 2, tableViews().length);
+    t.ok("two windows: the second call brings the window to the front", Services.focus.activeWindow === chromeOf(one),
+      Services.focus.activeWindow?.document.title);
+    const h2 = body(second);
+    await press(one, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    await okay(one);
+    await sleep(200);
+    t.ok("two windows: Apply changes its own message only", /ffcc00|rgb\(255, 204, 0\)/.test(body(first)) && body(second) === h2, sdiff(body(second), h2));
+  });
+
+  await step("compose window closed", async () => {
+    const win = await fixture(MESSAGE);
+    const view = await openWindow(win);
+    closeNoSave(win);
+    await waitFor(() => !tableViews().includes(view), "the table window to close with it", 10000, 50).catch(() => null);
+    t.ok("compose closed: a window without changes closes", !tableViews().includes(view), tableViews().length);
+    const other = await fixture(MESSAGE);
+    const dirty = await openWindow(other);
+    await press(dirty, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    closeNoSave(other);
+    await sleep(1500);
+    const stays = tableViews().includes(dirty);
+    const p = stays ? await page(dirty) : null;
+    t.ok("compose closed: a window with unapplied changes stays and says so", stays && p.notice.length > 0 && p.apply === true, p);
+    t.note("compose closed says: " + p?.notice);
+  });
+
+  // ---- the ways in ----
+  const ours = (menu) => [...menu.querySelectorAll("menuitem")].filter((e) => /_table-(window|new)$/.test(e.id));
+  const openMenu = async (win, el) => {
+    const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");
+    win.focus();
+    win.document.getElementById("messageEditor").focus();
+    rightClick(d, el);
+    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
+    await sleep(500);
+    return menu;
+  };
+  const visible = (menu) => ours(menu).filter((e) => !e.hidden).map((e) => e.getAttribute("label"));
+
+  await step("context menu", async () => {
+    const win = await fixture(MESSAGE, "p");
+    const d = editorDoc(win);
+    let menu = await openMenu(win, d.querySelector("p"));
+    const off = visible(menu);
+    menu.hidePopup();
+    await sleep(300);
+    menu = await openMenu(win, d.querySelectorAll("td")[4]);
+    const on = visible(menu);
+    t.ok("menu: new table everywhere, table properties on a table only",
+      JSON.stringify(off) === '["New table…"]' && JSON.stringify(on) === '["Table properties…","New table…"]', [off, on]);
+    const before = new Set(tableViews());
+    ours(menu).find((e) => e.id.endsWith("_table-window")).doCommand();
+    menu.hidePopup();
+    const view = await waitFor(() => tableViews().find((v) => !before.has(v)), "the table window", 15000, 50);
+    await loaded(view);
+    const marked = await inView(view, "return cells().filter((c) => c.getAttribute('aria-selected') === 'true').map((c) => c.textContent);");
+    t.ok("menu: the window opens on the cell that was clicked", JSON.stringify(marked) === '["b2"]', marked);
+  });
+
+  await step("panel", async () => {
+    const win = await fixture(MESSAGE);
+    const button = win.document.querySelector("toolbarbutton[id*='composeAction'], button[id*='composeAction']")
+      || win.document.querySelector("[id*='composeAction']");
+    button.click();
+    const panel = await waitFor(() => views().find((v) => specOf(v).includes("/ui/panel/panel.html")), "the panel", 15000, 100);
+    await waitFor(() => inView(panel, "const e = d.getElementById('table-window'); return !!e && !e.disabled;"), "the button", 15000, 100);
+    await inView(panel, "const b = d.getElementById('table-window'); content.setTimeout(() => b.click(), 0);");
+    const view = await waitFor(() => tableViews()[0], "the table window", 15000, 50);
+    await loaded(view);
+    t.ok("panel: the button opens the window on the table", (await page(view)).cells.length === 6, await page(view));
+    await waitFor(() => !views().some((v) => specOf(v).includes("/ui/panel/panel.html")), "the panel to close", 5000, 100).catch(() => null);
+    t.ok("panel: the popup closes", !views().some((v) => specOf(v).includes("/ui/panel/panel.html")));
+  });
+
+  return t.result({ eml });
+}

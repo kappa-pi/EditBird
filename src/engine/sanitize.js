@@ -258,8 +258,142 @@
     return { html: result, removed: [...counts.values()] };
   }
 
+  // ---- the safety pass ----
+  // For HTML that is the writer's message already, a table of it as the table window sends it back.
+  // Only what can act is taken out: scripts and other active elements, event attributes and unsafe
+  // addresses. Hidden content, classes, styles, Office properties, comments and our own marks stay.
+  // What the reader of the message sees and what cannot stay is not dropped unsaid: `refused` names it.
+
+  // Gone with all that is in them: it runs, loads or embeds something, or is never shown.
+  const ACTIVE = new Set(["script", "iframe", "frame", "frameset", "object", "embed", "applet", "param",
+    "base", "meta", "link", "template", "noembed", "noframes", "portal", "source", "track", "svg"]);
+  // The element goes, its content stays.
+  const UNWRAPPED = new Set(["noscript", "audio", "video", "plaintext"]);
+  // Of these the ones that show something.
+  const SHOWN = new Set(["object", "embed", "applet", "svg", "audio", "video"]);
+  // Harmless as long as they have no address to send to or to load from.
+  const CONTROLS = new Set(["form", "input", "button", "select", "optgroup", "option", "textarea"]);
+  // Attributes that hold an address, under any namespace prefix (o:href, v:src).
+  const ADDRESS = /^(?:(?:[a-z0-9-]+:)?(?:href|src)|srcset|background|poster|cite|longdesc|usemap|action|formaction|ping|data|codebase|dynsrc|lowsrc|archive|classid|manifest|profile)$/;
+  // Any picture type: an image in <img> or behind a cell runs nothing and loads nothing more, also svg.
+  const PICTURE_DATA = /^data:image\/[a-z0-9.+-]+[;,]/i;
+  // On this computer: a picture that the writer put in, or a link. It may stay when it was there.
+  const HERE = /^(?:file|blob):/i;
+  const RUNS = /(?:javascript|vbscript):/i;
+
+  function safeAddress(tag, name, value, keep) {
+    const compact = value.replace(IGNORED, "");
+    if (((tag === "img" && name === "src") || name === "background") && PICTURE_DATA.test(compact)) return true;
+    if (keep.has(value)) {
+      if (((tag === "img" && name === "src") || name === "background" || name === "href") && HERE.test(compact)) return true;
+      if (tag === "img" && name === "srcset" && !RUNS.test(compact)) return true;
+    }
+    return addressAllowed(tag, name, value, keep);
+  }
+
+  // What the writer can tell a picture by.
+  function pictureName(el, address) {
+    const text = (el.getAttribute("alt") || el.getAttribute("title") || address).trim();
+    return text.length > 60 ? `${text.slice(0, 60)}\u2026` : text;
+  }
+
+  function takeOut(root, keep, report, refuse) {
+    // the list is taken first: unwrapping moves nodes, which stay in the list
+    for (const el of [...root.querySelectorAll("*")]) {
+      const tag = el.localName;
+      // one inside another that goes with it, as <embed> in <object>, is named by the outer one
+      if (SHOWN.has(tag) && root.contains(el)) refuse("content", tag);
+      if (ACTIVE.has(tag)) {
+        report("tag", tag);
+        el.remove();
+        continue;
+      }
+      for (const { name } of [...el.attributes]) {
+        const plain = name.toLowerCase();
+        if (/^on/.test(plain) || plain === "srcdoc" || plain === "http-equiv" || plain === "autofocus") {
+          report("attribute", plain);
+          el.removeAttribute(name);
+          continue;
+        }
+        if (!ADDRESS.test(plain)) continue;
+        const value = el.getAttribute(name), bare = plain.replace(/^.*:/, "");
+        const acts = CONTROLS.has(tag) && value.trim() !== "";
+        if (!acts && safeAddress(tag, bare, value, keep)) continue;
+        report("address", plain);
+        el.removeAttribute(name);
+        if (acts) refuse("content", tag);
+        else if (tag === "img" && (bare === "src" || bare === "srcset")) refuse("picture", pictureName(el, value));
+      }
+      if (UNWRAPPED.has(tag)) {
+        report("tag", tag);
+        el.replaceWith(...el.childNodes);
+      }
+    }
+  }
+
+  // The parser drops a line break that comes right after these start tags, and the HTML of a node may
+  // be written without a second one: each time it is written and read an empty line would go.
+  const DROPS_BREAK = "pre,textarea,listing";
+  const textStart = (el) => {
+    let n = el.firstChild;
+    while (n && n.nodeType === 3 && n.data === "") n = n.nextSibling;
+    return n && n.nodeType === 3 ? n : null;
+  };
+  const breaksOf = (root) => [...(root.matches?.(DROPS_BREAK) ? [root] : []), ...root.querySelectorAll(DROPS_BREAK)]
+    .map(textStart).filter((n) => n && n.data.startsWith("\n"));
+
+  // The HTML of an element, or with inner of what is in it, that gives the same nodes when it is parsed.
+  function markup(root, inner = false) {
+    let from = root;
+    if (breaksOf(root).length > 0) {
+      const probe = root.ownerDocument.createElement("pre");
+      probe.textContent = "\n";
+      if (probe.innerHTML === "\n" && probe.outerHTML === "<pre>\n</pre>") {
+        from = root.cloneNode(true);
+        for (const n of breaksOf(from)) n.data = `\n${n.data}`;
+      }
+    }
+    return inner ? from.innerHTML : from.outerHTML;
+  }
+
+  // The result is parsed again until nothing changes any more, so that what the editor parses is
+  // what was looked at. html is null when it never settles, or when
+  // rows or cells are lost on the way: broken HTML can do that. It is parsed in quirks mode, as the
+  // message is: there a paragraph can hold a table.
+  // refused: [{kind: "picture" | "content", name}], what was taken out and is seen in the message.
+  const CELLS = "tr,td,th";
+  function safe(html, options) {
+    const { window, keepUrls } = options || {};
+    if (!window) throw new TypeError("safe() needs a window");
+    const counts = new Map();
+    const report = (kind, name) => {
+      const key = `${kind} ${name}`;
+      if (!counts.has(key)) counts.set(key, { kind, name, count: 0 });
+      counts.get(key).count += 1;
+    };
+    const refused = [];
+    const refuse = (kind, name) => refused.push({ kind, name });
+    const keep = new Set(keepUrls || []);
+    const parser = new window.DOMParser();
+    let text = String(html ?? "");
+    let cells = null; // rows and cells that the next parse has to find again
+    for (let round = 0; round < 5; round += 1) {
+      const { body } = parser.parseFromString(`<body>${text}`, "text/html");
+      const read = body.querySelectorAll(CELLS).length;
+      if (cells !== null && read !== cells) break;
+      takeOut(body, keep, report, refuse);
+      cells = body.querySelectorAll(CELLS).length;
+      const next = markup(body, true);
+      if (next === text) return { html: next, removed: [...counts.values()], refused };
+      text = next;
+    }
+    return { html: null, removed: [...counts.values()], refused };
+  }
+
   CS.sanitize = {
     clean,
+    safe,
+    markup,
     styleProperties: () => [...STYLE_PROPERTIES],
   };
 })((globalThis.CS = globalThis.CS || {}));

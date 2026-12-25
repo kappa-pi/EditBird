@@ -1507,5 +1507,746 @@
   },
   "pictureEdit": {
     "message": "Edit picture…"
+  },
+  "tableWinAlignBottom": {
+    "message": "Bottom"
+  },
+  "tableWinAlignCenter": {
+    "message": "Centre"
+  },
+  "tableWinAlignJustify": {
+    "message": "Justify"
+  },
+  "tableWinAlignLeft": {
+    "message": "Left"
+  },
+  "tableWinAlignMiddle": {
+    "message": "Middle"
+  },
+  "tableWinAlignRight": {
+    "message": "Right"
+  },
+  "tableWinAlignTop": {
+    "message": "Top"
+  },
+  "tableWinAlignment": {
+    "message": "Alignment"
+  },
+  "tableWinAllColumns": {
+    "message": "All columns cannot be deleted; delete the table instead."
+  },
+  "tableWinAllRows": {
+    "message": "All rows cannot be deleted; delete the table instead."
+  },
+  "tableWinApplied": {
+    "message": "The table in the message was changed."
+  },
+  "tableWinApply": {
+    "message": "Apply"
+  },
+  "tableWinApplyAgain": {
+    "message": "Apply again"
+  },
+  "tableWinApplyToNew": {
+    "message": "Apply my changes to the new table"
+  },
+  "tableWinBadColor": {
+    "message": "Type a colour as #rrggbb."
+  },
+  "tableWinBadColumns": {
+    "message": "Columns: a whole number from 1 to 63."
+  },
+  "tableWinBadNumber": {
+    "message": "This is not a number that can be used here."
+  },
+  "tableWinBack": {
+    "message": "The table changed in the message; Apply writes the version shown here."
+  },
+  "tableWinBadRows": {
+    "message": "Rows: a whole number from 1 to 1000."
+  },
+  "tableWinBadWidth": {
+    "message": "Type a width: more than 0, at most 100 % or 264 cm."
+  },
+  "tableWinBandedRows": {
+    "message": "Banded rows"
+  },
+  "tableWinBorderPreview": {
+    "message": "Preview of the borders"
+  },
+  "tableWinCancel": {
+    "message": "Cancel"
+  },
+  "tableWinCells": {
+    "message": "Cells"
+  },
+  "tableWinClearStyle": {
+    "message": "Remove style"
+  },
+  "tableWinColorBlack": {
+    "message": "Black"
+  },
+  "tableWinColorBlue": {
+    "message": "Blue"
+  },
+  "tableWinColorDarkBlue": {
+    "message": "Dark blue"
+  },
+  "tableWinColorDarkRed": {
+    "message": "Dark red"
+  },
+  "tableWinColorGreen": {
+    "message": "Green"
+  },
+  "tableWinColorLightBlue": {
+    "message": "Light blue"
+  },
+  "tableWinColorLightGray": {
+    "message": "Light grey"
+  },
+  "tableWinColorLightGreen": {
+    "message": "Light green"
+  },
+  "tableWinColorOrange": {
+    "message": "Orange"
+  },
+  "tableWinColorPaleGray": {
+    "message": "Pale grey"
+  },
+  "tableWinColorPurple": {
+    "message": "Purple"
+  },
+  "tableWinColorRed": {
+    "message": "Red"
+  },
+  "tableWinColorWhite": {
+    "message": "White"
+  },
+  "tableWinColorYellow": {
+    "message": "Yellow"
+  },
+  "tableWinColumnHeads": {
+    "message": "Column headers"
+  },
+  "tableWinColumnNumber": {
+    "message": "Column $1"
+  },
+  "tableWinColumnWidth": {
+    "message": "Column width"
+  },
+  "tableWinColumns": {
+    "message": "Columns"
+  },
+  "tableWinDeleteColumns": {
+    "message": "Delete columns"
+  },
+  "tableWinDeleteIt": {
+    "message": "Delete"
+  },
+  "tableWinDeleteRows": {
+    "message": "Delete rows"
+  },
+  "tableWinDeleteTable": {
+    "message": "Delete table"
+  },
+  "tableWinDeleted": {
+    "message": "The table is deleted when you apply. Undo brings it back."
+  },
+  "tableWinDiscard": {
+    "message": "Discard the changes that are not in the message?"
+  },
+  "tableWinDiscardYes": {
+    "message": "Discard changes"
+  },
+  "tableWinDistributeColumns": {
+    "message": "Distribute columns"
+  },
+  "tableWinDistributeRows": {
+    "message": "Distribute rows"
+  },
+  "tableWinErrChanged": {
+    "message": "The message changed. Nothing was written."
+  },
+  "tableWinErrContent": {
+    "message": "The table holds a part that this window cannot write back safely ($1). The message is unchanged."
+  },
+  "tableWinErrPicture": {
+    "message": "The address of the picture “$1” is not a safe one, so the table cannot be written back. The message is unchanged."
+  },
+  "tableWinErrUnsettled": {
+    "message": "The HTML of this table is broken in a way that cannot be checked, so it cannot be written back. The message is unchanged."
+  },
+  "tableWinErrFence": {
+    "message": "Quoted text and signatures are not changed."
+  },
+  "tableWinErrGone": {
+    "message": "The table is no longer in the message."
+  },
+  "tableWinErrNoAnswer": {
+    "message": "The message did not answer in time. Look at the message before you try again."
+  },
+  "tableWinErrNotApplied": {
+    "message": "The change could not be made in the message; it is unchanged."
+  },
+  "tableWinErrNotReady": {
+    "message": "The message window does not answer."
+  },
+  "tableWinErrNotRestored": {
+    "message": "The change failed and could not be fully undone. Press Ctrl+Z in the message and check it."
+  },
+  "tableWinErrPlainText": {
+    "message": "This message is plain text; it cannot hold a table."
+  },
+  "tableWinErrTooDeep": {
+    "message": "The table is nested too deeply to be opened."
+  },
+  "tableWinErrTooLarge": {
+    "message": "The table is too large: at most 1000 rows, 63 columns and 5000 cells."
+  },
+  "tableWinFailed": {
+    "message": "This could not be done. The table is unchanged."
+  },
+  "tableWinFirstColumn": {
+    "message": "First column"
+  },
+  "tableWinFoot": {
+    "message": "Finish"
+  },
+  "tableWinFreshDirty": {
+    "message": "Apply or discard the changes first, then choose “New table…” again."
+  },
+  "tableWinGone": {
+    "message": "The table is no longer in the message."
+  },
+  "tableWinGrid": {
+    "message": "Cells of the table"
+  },
+  "tableWinHeaderCell": {
+    "message": "Header cell"
+  },
+  "tableWinHeaderRow": {
+    "message": "Header row"
+  },
+  "tableWinHeadings": {
+    "message": "Headings"
+  },
+  "tableWinHexColor": {
+    "message": "Colour as #rrggbb"
+  },
+  "tableWinHiddenNote": {
+    "message": "The hatched cells are hidden: the message does not show them. They stay as they are."
+  },
+  "tableWinHistory": {
+    "message": "Undo and redo"
+  },
+  "tableWinInsert": {
+    "message": "Insert"
+  },
+  "tableWinInsertAbove": {
+    "message": "Insert above"
+  },
+  "tableWinInsertBelow": {
+    "message": "Insert below"
+  },
+  "tableWinInsertLeft": {
+    "message": "Insert left"
+  },
+  "tableWinInsertRight": {
+    "message": "Insert right"
+  },
+  "tableWinInserted": {
+    "message": "The table was inserted into the message."
+  },
+  "tableWinKeepEditing": {
+    "message": "Keep editing"
+  },
+  "tableWinKeepIt": {
+    "message": "Keep it"
+  },
+  "tableWinLate": {
+    "message": "The message answered late: it has the change now."
+  },
+  "tableWinLineColor": {
+    "message": "Line colour"
+  },
+  "tableWinLineDashed": {
+    "message": "Dashed"
+  },
+  "tableWinLineDotted": {
+    "message": "Dotted"
+  },
+  "tableWinLineDouble": {
+    "message": "Double"
+  },
+  "tableWinLineSolid": {
+    "message": "Solid"
+  },
+  "tableWinLineStyle": {
+    "message": "Line style"
+  },
+  "tableWinLineWidth": {
+    "message": "Width"
+  },
+  "tableWinLostTable": {
+    "message": "The table is no longer in the message. Your changes stay here but cannot be applied."
+  },
+  "tableWinLostWindow": {
+    "message": "The message window was closed. Your changes stay here but cannot be applied."
+  },
+  "tableWinMerge": {
+    "message": "Merge cells"
+  },
+  "tableWinMergeHidden": {
+    "message": "Hidden and visible cells are not merged with each other."
+  },
+  "tableWinModelBad": {
+    "message": "This table cannot be kept or used as a saved table."
+  },
+  "tableWinModelConfirmDelete": {
+    "message": "Delete this saved table?"
+  },
+  "tableWinModelDelete": {
+    "message": "Delete"
+  },
+  "tableWinModelDeleted": {
+    "message": "The saved table was deleted."
+  },
+  "tableWinModelExists": {
+    "message": "There is already a saved table with this name."
+  },
+  "tableWinModelFont": {
+    "message": "This table cannot be kept: a font list is not complete."
+  },
+  "tableWinModelFull": {
+    "message": "No more tables can be saved. Delete one first."
+  },
+  "tableWinModelGone": {
+    "message": "This saved table was deleted or replaced in another window."
+  },
+  "tableWinModelInsert": {
+    "message": "Insert"
+  },
+  "tableWinModelInserted": {
+    "message": "The table was inserted into the message."
+  },
+  "tableWinModelName": {
+    "message": "Type a name."
+  },
+  "tableWinModelNameField": {
+    "message": "Name"
+  },
+  "tableWinModelRename": {
+    "message": "Rename"
+  },
+  "tableWinModelReplace": {
+    "message": "Replace the saved table of this name?"
+  },
+  "tableWinModelSave": {
+    "message": "Save this table"
+  },
+  "tableWinModelSaved": {
+    "message": "The table was saved."
+  },
+  "tableWinModelUnusable": {
+    "message": "cannot be used"
+  },
+  "tableWinModelWidth": {
+    "message": "This table cannot be saved: its columns have no widths."
+  },
+  "tableWinModelWithText": {
+    "message": "Keep the text"
+  },
+  "tableWinModels": {
+    "message": "Saved tables"
+  },
+  "tableWinModelsSkipped": {
+    "message": "Saved tables that cannot be read and are not shown: $1."
+  },
+  "tableWinNeedsMeasure": {
+    "message": "The widths of this table are not known well enough for this."
+  },
+  "tableWinNewColumns": {
+    "message": "Columns"
+  },
+  "tableWinNewRows": {
+    "message": "Rows"
+  },
+  "tableWinNewTable": {
+    "message": "New table"
+  },
+  "tableWinNewWidth": {
+    "message": "Width"
+  },
+  "tableWinNoColor": {
+    "message": "No colour"
+  },
+  "tableWinNoHeight": {
+    "message": "The height of the rows is not known."
+  },
+  "tableWinNoSelection": {
+    "message": "Select cells first."
+  },
+  "tableWinNoStyle": {
+    "message": "No style"
+  },
+  "tableWinNoStyleYet": {
+    "message": "Choose a table style first."
+  },
+  "tableWinNotRectangle": {
+    "message": "The selected cells do not form a rectangle."
+  },
+  "tableWinOk": {
+    "message": "OK"
+  },
+  "tableWinOneCell": {
+    "message": "Select one cell to split."
+  },
+  "tableWinOuter": {
+    "message": "Outer table"
+  },
+  "tableWinPadding": {
+    "message": "Cell margins"
+  },
+  "tableWinPicker": {
+    "message": "Size of the table"
+  },
+  "tableWinPosition": {
+    "message": "Position of the table"
+  },
+  "tableWinPresetBanded": {
+    "message": "Basic: banded rows"
+  },
+  "tableWinPresetGrid": {
+    "message": "Basic: grid"
+  },
+  "tableWinPresetHeader": {
+    "message": "Basic: header row"
+  },
+  "tableWinPresetNone": {
+    "message": "Basic: no borders"
+  },
+  "tableWinPresetPlain": {
+    "message": "Basic: no borders, spaced"
+  },
+  "tableWinPresetPrice": {
+    "message": "Basic: price list"
+  },
+  "tableWinReadAgain": {
+    "message": "Read the table again"
+  },
+  "tableWinRecentColor": {
+    "message": "Recent colour"
+  },
+  "tableWinRecentColors": {
+    "message": "Recent colours"
+  },
+  "tableWinRedo": {
+    "message": "Redo"
+  },
+  "tableWinRemoved": {
+    "message": "The table was removed from the message."
+  },
+  "tableWinReplace": {
+    "message": "Replace"
+  },
+  "tableWinReset": {
+    "message": "Reset"
+  },
+  "tableWinRetry": {
+    "message": "Try again"
+  },
+  "tableWinRowGroups": {
+    "message": "Header, body and footer rows cannot be merged together."
+  },
+  "tableWinRowHeads": {
+    "message": "Row headers"
+  },
+  "tableWinRowHeight": {
+    "message": "Row height"
+  },
+  "tableWinRowNumber": {
+    "message": "Row $1"
+  },
+  "tableWinRows": {
+    "message": "Rows"
+  },
+  "tableWinSelectAll": {
+    "message": "Select the whole table"
+  },
+  "tableWinShading": {
+    "message": "Shading"
+  },
+  "tableWinSideAll": {
+    "message": "All"
+  },
+  "tableWinSideBottom": {
+    "message": "Bottom"
+  },
+  "tableWinSideInsideH": {
+    "message": "Inside horizontal"
+  },
+  "tableWinSideInsideV": {
+    "message": "Inside vertical"
+  },
+  "tableWinSideLeft": {
+    "message": "Left"
+  },
+  "tableWinSideNone": {
+    "message": "No border"
+  },
+  "tableWinSideOutside": {
+    "message": "Outside"
+  },
+  "tableWinSideRight": {
+    "message": "Right"
+  },
+  "tableWinSideTop": {
+    "message": "Top"
+  },
+  "tableWinSides": {
+    "message": "Borders of the selection"
+  },
+  "tableWinSingleCell": {
+    "message": "Select at least two cells to merge."
+  },
+  "tableWinSizeOf": {
+    "message": "$1 rows, $2 columns"
+  },
+  "tableWinSplit": {
+    "message": "Split cell"
+  },
+  "tableWinSplitColumns": {
+    "message": "Columns of the split"
+  },
+  "tableWinSplitRows": {
+    "message": "Rows of the split"
+  },
+  "tableWinStale": {
+    "message": "The message changed since this window read the table."
+  },
+  "tableWinStaleNoReplay": {
+    "message": "The table changed in the message in a way your changes cannot be applied to."
+  },
+  "tableWinStartFrom": {
+    "message": "Start from"
+  },
+  "tableWinStoreFailed": {
+    "message": "The saved tables could not be written."
+  },
+  "tableWinStoreReadFailed": {
+    "message": "The settings and the saved tables could not be read."
+  },
+  "tableWinStyleAccent1": {
+    "message": "Accent 1"
+  },
+  "tableWinStyleAccent1Banded": {
+    "message": "Accent 1 banded"
+  },
+  "tableWinStyleAccent1List": {
+    "message": "Accent 1 list"
+  },
+  "tableWinStyleAccent2": {
+    "message": "Accent 2"
+  },
+  "tableWinStyleAccent3": {
+    "message": "Accent 3"
+  },
+  "tableWinStyleBanded": {
+    "message": "Banded"
+  },
+  "tableWinStyleBandedColumns": {
+    "message": "Banded columns"
+  },
+  "tableWinStyleGrid": {
+    "message": "Grid"
+  },
+  "tableWinStyleHeader": {
+    "message": "Header"
+  },
+  "tableWinStyleList": {
+    "message": "List"
+  },
+  "tableWinStylePlain": {
+    "message": "Plain"
+  },
+  "tableWinStyleSwitches": {
+    "message": "Style options"
+  },
+  "tableWinTabBorders": {
+    "message": "Borders"
+  },
+  "tableWinTabCells": {
+    "message": "Cells"
+  },
+  "tableWinTabLayout": {
+    "message": "Layout"
+  },
+  "tableWinTabSize": {
+    "message": "Size"
+  },
+  "tableWinTabStyles": {
+    "message": "Styles"
+  },
+  "tableWinTableStyle": {
+    "message": "Table style"
+  },
+  "tableWinTableWidth": {
+    "message": "Table width"
+  },
+  "tableWinTabs": {
+    "message": "Parts of the table format"
+  },
+  "tableWinTextHint": {
+    "message": "The text of the cells is not edited here; this window changes the layout and the format."
+  },
+  "tableWinTitle": {
+    "message": "Table"
+  },
+  "tableWinTooNarrow": {
+    "message": "The columns would become too narrow."
+  },
+  "tableWinTotalRow": {
+    "message": "Total row"
+  },
+  "tableWinUndo": {
+    "message": "Undo"
+  },
+  "tableWinUnit": {
+    "message": "Unit"
+  },
+  "tableWinUnitCm": {
+    "message": "cm"
+  },
+  "tableWinUnitPercent": {
+    "message": "%"
+  },
+  "tableWinUnitPt": {
+    "message": "pt"
+  },
+  "tableWinUnmerge": {
+    "message": "Unmerge"
+  },
+  "tableWinVertical": {
+    "message": "Vertical alignment"
+  },
+  "tableWinWidthFit": {
+    "message": "Fit the columns"
+  },
+  "tableWinWidthLine": {
+    "message": "Whole line"
+  },
+  "tableWinWidthTyped": {
+    "message": "Given width"
+  },
+  "tableWinWorking": {
+    "message": "Working…"
+  },
+  "tableWinSort": {
+    "message": "Sort…"
+  },
+  "tableWinSortAscending": {
+    "message": "Ascending"
+  },
+  "tableWinSortBy": {
+    "message": "Sort by"
+  },
+  "tableWinSortByLanguage": {
+    "message": "by the system language"
+  },
+  "tableWinSortByOption": {
+    "message": "as chosen"
+  },
+  "tableWinSortByValues": {
+    "message": "as the cells show"
+  },
+  "tableWinSortColumn": {
+    "message": "Column"
+  },
+  "tableWinSortComma": {
+    "message": "$1: numbers read with a decimal comma, $2."
+  },
+  "tableWinSortDescending": {
+    "message": "Descending"
+  },
+  "tableWinSortDone": {
+    "message": "Rows sorted: $1."
+  },
+  "tableWinSortFormat": {
+    "message": "Number format"
+  },
+  "tableWinSortNone": {
+    "message": "(none)"
+  },
+  "tableWinSortOrder": {
+    "message": "Order"
+  },
+  "tableWinSortPart": {
+    "message": "Only the selected rows are sorted."
+  },
+  "tableWinSortPoint": {
+    "message": "$1: numbers read with a decimal point, $2."
+  },
+  "tableWinSortThenBy": {
+    "message": "Then by"
+  },
+  "tableWinSortTitle": {
+    "message": "Sort"
+  },
+  "tableWinSortType": {
+    "message": "Type"
+  },
+  "tableWinSortTypeAuto": {
+    "message": "Automatic"
+  },
+  "tableWinSortTypeDate": {
+    "message": "Date"
+  },
+  "tableWinSortTypeNumber": {
+    "message": "Number"
+  },
+  "tableWinSortTypeText": {
+    "message": "Text"
+  },
+  "tableWinSortUnchanged": {
+    "message": "The rows are already in this order."
+  },
+  "tableWinStaleSorted": {
+    "message": "Your changes hold a sort, and the rows may have changed in the message meanwhile: they cannot be applied to the new table."
+  },
+  "tableWinSortAsDate": {
+    "message": "$1: read as dates."
+  },
+  "tableWinSortAsText": {
+    "message": "$1: read as text."
+  },
+  "groupTable": {
+    "message": "Table"
+  },
+  "tableWinOpen": {
+    "message": "Table properties…"
+  },
+  "tableWinOpenNew": {
+    "message": "New table…"
+  },
+  "tableSortValue": {
+    "message": "The table cannot be sorted like this. Choose one to three columns, each with a direction."
+  },
+  "tableSortNoColumn": {
+    "message": "The table has no such column."
+  },
+  "tableSortRowSpan": {
+    "message": "A merged cell spans more than one of the rows to be sorted. Split it first."
+  },
+  "tableSortNumberFormat": {
+    "message": "The column writes numbers both as 1.234,56 and as 1,234.56. Choose the number format."
+  },
+  "tableSortDateOrder": {
+    "message": "Some dates in the column have the month first. Sort it as text, or write the dates day first."
+  },
+  "tableSortHeader": {
+    "message": "The first row is a header"
+  },
+  "tableSortUnread": {
+    "message": "Cells that could not be read like the rest of the column: $1. They stand after the others."
   }
 }

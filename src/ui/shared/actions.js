@@ -65,6 +65,8 @@ export const ACTIONS = Object.freeze({
   "list-restart": ["list.restart"],
   "list-continue": ["list.continue"],
   "picture-window": ["picture.window"],
+  "table-window": ["table.window"],
+  "table-new": ["table.window", { fresh: true }],
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -93,6 +95,9 @@ export const MENU = Object.freeze([
     "style-quote", "style-code", "style-emphasis", "style-strong", "style-clear"] },
   // shown inside a list only (background.js)
   { title: "groupLists", items: ["list-indent", "list-outdent", "list-restart", "list-continue", "list-bullets", "list-numbers"] },
+  // the first shows on a table only (table-window-host.js)
+  "table-window",
+  "table-new",
 ]);
 
 export const TITLES = Object.freeze({
@@ -113,4 +118,5 @@ export const TITLES = Object.freeze({
   "list-bullets": "listBullets", "list-numbers": "listNumbers", "list-indent": "listIndent", "list-outdent": "listOutdent",
   "list-restart": "listRestart", "list-continue": "listContinue",
   "picture-window": "pictureEdit",
+  "table-window": "tableWinOpen", "table-new": "tableWinOpenNew",
 });
