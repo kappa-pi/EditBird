@@ -300,7 +300,11 @@ function sdiff(a, b) {
 }
 
 // ---- replies ----
-const quoteGuard = (d) => ({ prefix: d.querySelector(".moz-cite-prefix"), quote: d.querySelector("blockquote[type=cite]"), signature: d.querySelector(".moz-signature") });
+// The writer's own signature: the quote may hold one of its writer.
+const quoteGuard = (d) => ({
+  prefix: d.querySelector(".moz-cite-prefix"), quote: d.querySelector("blockquote[type=cite]"),
+  signature: [...d.querySelectorAll(".moz-signature")].findLast((e) => !e.closest("blockquote")) ?? null,
+});
 // Puts own HTML into a reply: "top" (instead of the empty first line), "between" (prefix and
 // quote) or "end" (above the signature).
 function ownText(d, html, where) {

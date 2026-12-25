@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// The event page's part of the Quick Parts window: opens it, one window in all, reads the persons and
-// the subject of a message, and fills a block for the short name key. Needs engine/fields.js and
+// The event page's part of the Quick Parts window: opens it, one window for each compose window, reads
+// the persons and the subject of a message, and fills a block for the short name key. Needs engine/fields.js and
 // engine/blocks.js loaded first.
 
 import { contactsOfVCard } from "../shared/mention.js";
@@ -12,28 +12,32 @@ import { insertContent, plan } from "./model.js";
 
 const SIZE = { width: 760, height: 560 };
 
-// ---- the window ----
-let created = null; // the last window made here: it may not answer yet
+// ---- the windows: one for each compose window ----
+const created = new Map(); // compose window id -> the window made here for it: it may not answer yet
 let queue = Promise.resolve();
 
-async function show(windowId, save) {
-  const there = await browser.runtime.sendMessage({ cs: "library?" }).catch(() => null);
+// compose: the id of the compose window. save: to save its selection. block: the id of a block to choose.
+async function show(compose, save, block) {
+  const there = await browser.runtime.sendMessage({ cs: "library?", compose }).catch(() => null);
   let id = there?.windowId;
-  if (id === undefined && created !== null && await browser.windows.get(created).catch(() => null)) id = created;
+  const made = created.get(compose);
+  if (id === undefined && made !== undefined && await browser.windows.get(made).catch(() => null)) id = made;
   if (id !== undefined) {
     await browser.windows.update(id, { focused: true });
-    if (save) await browser.runtime.sendMessage({ cs: "library.save" }).catch(() => {});
+    if (block) await browser.runtime.sendMessage({ cs: "library.show", compose, block }).catch(() => {});
+    if (save) await browser.runtime.sendMessage({ cs: "library.save", compose }).catch(() => {});
     return;
   }
-  const query = new URLSearchParams({ window: windowId ?? "" });
+  const query = new URLSearchParams({ window: compose });
   if (save) query.set("save", "1");
-  const made = await browser.windows.create({ type: "popup", url: `ui/library/library.html?${query}`, ...SIZE });
-  created = made.id;
+  if (block) query.set("block", block);
+  const opened = await browser.windows.create({ type: "popup", url: `ui/library/library.html?${query}`, ...SIZE });
+  created.set(compose, opened.id);
 }
 
 // Two requests run one after the other.
-export function openLibrary(windowId, save = false) {
-  queue = queue.then(() => show(windowId, save)).catch((e) => console.error(e));
+export function openLibrary(compose, save = false, block = null) {
+  queue = queue.then(() => show(compose, save, block)).catch((e) => console.error(e));
   return queue;
 }
 
@@ -86,7 +90,10 @@ const failed = (e) => {
 };
 browser.runtime.onMessage.addListener((message, sender) => {
   if (!sender.tab) return undefined;
-  if (message?.cs === "library.open") return openLibrary(sender.tab.windowId, message.save === true).then(() => true);
+  if (message?.cs === "library.open") {
+    const block = typeof message.block === "string" ? message.block : null;
+    return openLibrary(sender.tab.windowId, message.save === true, block).then(() => true);
+  }
   if (message?.cs === "block.details") return details(sender.tab.id).catch(failed);
   if (message?.cs === "block.expand") return expand(sender.tab.id, message.id).catch(failed);
   return undefined;

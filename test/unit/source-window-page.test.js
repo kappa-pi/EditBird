@@ -15,7 +15,7 @@ import { composeSide } from "../fixtures/source-window/compose.js";
 
 const url = (path) => new URL(path, import.meta.url);
 const read = (path) => readFileSync(url(path), "utf8");
-const en = JSON.parse(read("../fixtures/source-window/messages.en.json"));
+const en = JSON.parse(read("../../src/_locales/en/messages.json")); // some texts are those of the library window
 const PICTURE = `data:image/png;base64,${"iVBORw0KGgo".repeat(20)}`;
 const MESSAGE = `<p>own w1.</p>\n<p><img src="${PICTURE}" width="3" height="3"></p>\n`
   + '<div class="moz-cite-prefix">Someone wrote:<br></div>\n<blockquote type="cite"><p>quoted q1.</p></blockquote>';
@@ -35,7 +35,7 @@ for (const script of document.querySelectorAll("script:not([type])")) {
 const message = new window.DOMParser().parseFromString(`<!DOCTYPE html><body>${MESSAGE}`, "text/html").body;
 const side = composeSide({ CS: window.CS, window, body: message });
 const stored = {};
-let closed = 0;
+let closed = 0, subject = "Drawing";
 const listeners = [];
 const messenger = {
   i18n: {
@@ -44,7 +44,7 @@ const messenger = {
   },
   storage: { local: { get: async () => ({ ...stored }), set: async (values) => Object.assign(stored, values) } },
   tabs: { sendMessage: async (id, m) => (id === 5 ? side.send(m) : undefined), onRemoved: { addListener: (fn) => listeners.push(fn) } },
-  compose: { getComposeDetails: async () => ({ subject: "Drawing" }) },
+  compose: { getComposeDetails: async () => ({ subject }) },
   runtime: { onMessage: { addListener: (fn) => listeners.push(fn) }, getURL: (p) => p },
   windows: { getCurrent: async () => ({ id: 9, left: 1, top: 2, width: 760, height: 560 }) },
 };
@@ -79,6 +79,31 @@ test("the page loads the message and nothing fails", () => {
   assert.equal($("notice").textContent, "");
   assert.equal(document.activeElement, field);
   assert.equal($("gutter").textContent, "12");
+});
+
+test("the window says which message it is about, also after the subject changed", async () => {
+  assert.equal($("serves").textContent, "Message: Drawing");
+  for (const [now, line, title] of [["", "Message: (no subject)", "HTML source"], ["Drawing", "Message: Drawing", "Drawing - HTML source"]]) {
+    subject = now;
+    window.dispatchEvent(new window.Event("focus"));
+    await wait(20);
+    assert.deepEqual([$("serves").textContent, document.title], [line, title]);
+  }
+});
+
+test("own parts beside the edited one: one that is empty is not listed, another one says how to edit it", async () => {
+  const more = new window.DOMParser().parseFromString("<p><br></p><blockquote type='cite'><p>q2</p></blockquote><p>later</p>", "text/html");
+  const added = [...more.body.childNodes].map((n) => document.importNode(n, true));
+  message.append(...added);
+  $("read").click();
+  await wait(50);
+  const rows = [...$("parts-after").children].map((li) => li.textContent);
+  assert.equal(rows.length, 4);
+  assert.equal(rows[3], en.sourceWinPartOther.message.replace("$1", "later"));
+  for (const node of added) node.remove();
+  $("read").click();
+  await wait(50);
+  assert.equal($("parts-after").children.length, 2);
 });
 
 const controls = () => [...document.querySelectorAll("button, input, select, textarea")];

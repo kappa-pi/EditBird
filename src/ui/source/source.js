@@ -139,7 +139,7 @@ async function start() {
   }
   function lintRow(finding) {
     const { severity, rule, where } = lintText(finding);
-    return msg(severity, say(rule), where ? msg("sourceWinLintWhere", say(where)) : "");
+    return severity ? msg(severity, say(rule), where ? msg("sourceWinLintWhere", say(where)) : "") : say(rule);
   }
   function report({ problems, removed, lint }) {
     const rows = [];
@@ -155,7 +155,11 @@ async function start() {
         go: r.where ? () => goToEntry(r) : null,
       });
     }
-    for (const finding of lint) rows.push({ text: lintRow(finding), go: lintText(finding).where ? () => goToEntry(finding) : null });
+    for (const finding of lint) {
+      const { line, column, done } = finding;
+      const go = line && !done ? () => editor.goTo(line, column) : lintText(finding).where ? () => goToEntry(finding) : null;
+      rows.push({ text: lintRow(finding), go });
+    }
     $("reports").replaceChildren(...rows.slice(0, MAX_ROWS).map(({ text, go }) => {
       const item = element("li");
       if (!go) item.append(element("span", text));
@@ -193,8 +197,9 @@ async function start() {
       title = "sourceWinAskTitle";
       if (question.fence.length) {
         const names = [...new Set(question.fence)].map((kind) => msg(partName({ kind })));
-        texts.push(msg("sourceWinAskFence", names.join(", ")));
+        texts.push(msg("sourceWinAskFence", names.join(", ")), msg("sourceWinAskAnew"));
       }
+      if (question.steps > 1) texts.push(msg("sourceWinAskSteps", number(question.steps)));
       if (question.removed.length) texts.push(msg("sourceWinAskRemoved"));
       if (question.lint.length) texts.push(msg("sourceWinAskLint"));
       for (const r of question.removed.slice(0, MAX_ROWS)) items.push({ text: removedRow(r), entry: r });
@@ -264,12 +269,14 @@ async function start() {
     report,
     parts(list, scope) {
       const own = list.findIndex((p) => p.edited);
+      const isOwn = (part) => part.kind === "own" && !part.holds;
       const rows = (some) => some.map((part) => {
-        const text = msg("sourceWinPart", msg(partName(part)), part.excerpt ?? "");
+        const text = isOwn(part) ? msg("sourceWinPartOther", part.excerpt ?? "")
+          : msg("sourceWinPart", msg(partName(part)), part.excerpt ?? "");
         return element("li", text, { title: text });
       });
-      const before = scope === "own" ? list.slice(0, Math.max(0, own)) : [];
-      const after = scope === "own" ? list.slice(own + 1) : [];
+      const shown = (some) => (scope === "own" ? some.filter((part) => !(isOwn(part) && part.empty)) : []);
+      const before = shown(list.slice(0, Math.max(0, own))), after = shown(list.slice(own + 1));
       $("parts-before").replaceChildren(...rows(before));
       $("parts-after").replaceChildren(...rows(after));
       $("parts-before").hidden = !before.length;
@@ -430,6 +437,10 @@ async function start() {
   // edits that were not applied
   browser.runtime.onMessage.addListener((message) => (message?.cs === "source?" && message.tabId === tabId
     ? browser.windows.getCurrent().then((w) => ({ windowId: w.id, dirty: flow.dirty() })) : undefined));
+  // the background page held the message back because of the edits here
+  browser.runtime.onMessage.addListener((message) => {
+    if (message?.cs === "source.held" && message.tabId === tabId) ui.say([["sourceWinHeld"]]);
+  });
   // closed, or the message was sent
   browser.tabs.onRemoved.addListener((id) => {
     if (id === tabId) flow.composeGone();
@@ -445,8 +456,17 @@ async function start() {
     await browser.storage.local.set({ sourceBounds: { left, top, width, height } });
   }, 1000);
 
-  const details = await browser.compose.getComposeDetails(tabId).catch(() => null);
-  document.title = [details?.subject, msg("sourceWinTitle")].filter(Boolean).join(" - ");
+  // Which message this is about. Only the answer to the last question counts.
+  let served = 0;
+  async function serve() {
+    const own = served += 1;
+    const details = await browser.compose.getComposeDetails(tabId).catch(() => null);
+    if (own !== served) return;
+    document.title = [details?.subject, msg("sourceWinTitle")].filter(Boolean).join(" - ");
+    $("serves").textContent = details ? msg("libraryWinServes", details.subject || msg("libraryWinNoSubject")) : msg("libraryWinNoMessage");
+  }
+  window.addEventListener("focus", serve);
+  await serve();
   ui.ready(false);
   await flow.start();
   editor.focus();

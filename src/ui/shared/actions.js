@@ -70,6 +70,7 @@ export const ACTIONS = Object.freeze({
   "blocks-save": ["blocks.saveSelection"],
   "blocks-window": ["blocks.window"],
   "blocks-expand": ["blocks.expand"],
+  "source-window": ["source.window"],
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -126,4 +127,5 @@ export const TITLES = Object.freeze({
   "picture-window": "pictureEdit",
   "table-window": "tableWinOpen", "table-new": "tableWinOpenNew",
   "blocks-save": "blocksSaveSelection", "blocks-window": "blocksOpen", "blocks-expand": "blocksExpand",
+  "source-window": "sourceOpen",
 });

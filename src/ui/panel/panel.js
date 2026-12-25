@@ -409,6 +409,8 @@ const insertTab = () => [
       button("blocks-window", "blocksOpen", word("blocksOpen"), () => run("blocks.window"), { "data-any-mode": "" }),
       button("blocks-save", "blocksSaveSelection", word("blocksSaveSelection"), () => run("blocks.saveSelection")),
       button("blocks-expand", "blocksExpand", word("blocksExpand"), () => run("blocks.expand"), { "data-any-mode": "" }))),
+  h("fieldset", {}, h("legend", { "data-i18n": "sourceWinTitle" }),
+    row("sourceWinTitle", button("source-window", "sourceOpen", word("sourceOpen"), () => run("source.window")))),
   h("p", { "data-i18n": "insertNative" }),
   h("ul", {}, ...["nativeLink", "nativeSymbols", "nativeUnderline", "nativePage"].map((name) => h("li", { "data-i18n": name }))),
   tableGroup({ h, button, word, row, target }),

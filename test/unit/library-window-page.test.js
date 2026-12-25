@@ -46,9 +46,9 @@ const BLOCKS = [
 ];
 const stored = (blocks) => ({ quickParts: { version: 1, blocks: structuredClone(blocks) } });
 
-async function openPage({ data = stored(BLOCKS), ...more } = {}) {
+async function openPage({ data = stored(BLOCKS), query = "window=1", ...more } = {}) {
   const mail = fakeMail({ data: structuredClone(data), ...more });
-  const dom = new JSDOM(html, { url: "https://page.invalid/ui/library/library.html?window=1" });
+  const dom = new JSDOM(html, { url: `https://page.invalid/ui/library/library.html?${query}` });
   const { window } = dom;
   const page = { mail, window, document: window.document, closed: 0, blobs: [] };
   window.close = () => { page.closed += 1; };
@@ -106,7 +106,7 @@ test("an empty library says how a block is made", async () => {
   const page = await openPage({ data: {} });
   assert.equal(page.$("empty").textContent, LOCALES.en.libraryWinEmptyLibrary.message);
   assert.equal(page.$("insert").disabled, true);
-  assert.equal(page.$("serves").textContent, "Offer");
+  assert.equal(page.$("serves").textContent, "Message: Offer");
   assert.equal(page.document.title, "Quick Parts");
   checkControls(page);
   page.click("export");
@@ -393,10 +393,64 @@ test("the line of the message shows the answer to the last question", async () =
   page.window.dispatchEvent(new page.window.Event("focus"));
   await until(() => answers.length === 2, "two questions");
   answers[1]({ subject: "New" });
-  await until(() => page.$("serves").textContent === "New", "new");
+  await until(() => page.$("serves").textContent === "Message: New", "new");
   answers[0]({ subject: "Old" });
   await sleep(20);
-  assert.equal(page.$("serves").textContent, "New");
+  assert.equal(page.$("serves").textContent, "Message: New");
+});
+
+const TWO = [{ id: 1, type: "messageCompose", focused: false }, { id: 2, type: "messageCompose", focused: true }];
+
+test("the window serves the compose window it was opened from, and closes with it", async () => {
+  const page = await openPage({ windows: structuredClone(TWO) });
+  page.key("list", "End");
+  page.click("insert");
+  await until(() => page.mail.inserted.length === 1, "inserted");
+  assert.equal(page.mail.inserted[0].tabId, 10);
+  page.mail.messenger.windows.onRemoved.emit(2);
+  assert.equal(page.closed, 0);
+  page.mail.messenger.windows.onRemoved.emit(1);
+  assert.equal(page.closed, 1);
+  assert.deepEqual(errors, []);
+});
+
+test("a compose window that is gone already closes the window; without one nothing is served", async () => {
+  const gone = await openPage({ query: "window=7" });
+  assert.equal(gone.closed, 1);
+  const none = await openPage({ query: "window=", windows: structuredClone(TWO) });
+  assert.equal(none.closed, 0);
+  assert.equal(none.$("serves").textContent, LOCALES.en.libraryWinNoMessage.message);
+  none.key("list", "End");
+  none.click("insert");
+  await until(() => none.notice() === LOCALES.en.libraryWinMsgNotReady.message, "refused");
+  assert.equal(none.mail.sent.length, 0);
+  assert.deepEqual(errors, []);
+});
+
+test("a message without a subject, and a block asked for in the address", async () => {
+  const message = { token: "t1", to: [], cc: [], bcc: [], from: { name: "", email: "" }, subject: "" };
+  const page = await openPage({ query: "window=1&block=o", message });
+  assert.equal(page.$("serves").textContent, "Message: (no subject)");
+  assert.equal(page.chosen(), "Offer");
+  const other = await openPage({ query: "window=1&block=nothing" });
+  assert.equal(other.chosen(), "Greeting");
+  assert.deepEqual(errors, []);
+});
+
+test("asked by the event page, a window answers for its own compose window only", async () => {
+  const page = await openPage({ windows: structuredClone(TWO) });
+  const ask = async (message) => (await Promise.all(page.mail.messenger.runtime.onMessage.emit(message))).filter((a) => a !== undefined);
+  assert.deepEqual(await ask({ cs: "library?", compose: 1 }), [{ windowId: 99 }]);
+  assert.deepEqual(await ask({ cs: "library?", compose: 2 }), []);
+  assert.deepEqual(await ask({ cs: "library.show", compose: 2, block: "o" }), []);
+  assert.equal(page.chosen(), "Greeting");
+  assert.deepEqual(await ask({ cs: "library.show", compose: 1, block: "o" }), [true]);
+  assert.equal(page.chosen(), "Offer");
+  assert.deepEqual(await ask({ cs: "library.save", compose: 2 }), []);
+  assert.equal(page.view(), "view-main");
+  assert.deepEqual(await ask({ cs: "library.save", compose: 1 }), [true]);
+  await until(() => page.view() === "view-props", "the form of the new block");
+  assert.deepEqual(errors, []);
 });
 
 test("a field may have the name of what every object has", async () => {

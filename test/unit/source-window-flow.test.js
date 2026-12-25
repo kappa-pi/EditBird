@@ -133,6 +133,52 @@ test("whole message: an edit inside a fenced part is asked about before Apply", 
   assert.equal(w.side.sent("source.apply"), 1);
 });
 
+test("the question says how many steps of Undo a change of own text and a quote takes at least", async () => {
+  const w = windowOn(SIMPLE, ["back"]);
+  await w.flow.start();
+  await w.flow.setScope("whole");
+  w.type("own w1", "own W1");
+  w.type("quoted q1", "quoted Q1");
+  assert.equal(await w.flow.apply(), "back");
+  assert.deepEqual([w.seen.asked.at(-1).steps, w.seen.asked.at(-1).fence], [2, ["quote"]]);
+});
+
+test("a tag that is left open is closed at the end of its block, and said after Apply", async () => {
+  const w = windowOn("<p>own w1.</p>\n<p>own w2.</p>");
+  await w.flow.start();
+  w.type("own w1.", "own <b>w1.");
+  assert.equal(await w.flow.apply(), "applied");
+  assert.equal(w.message.innerHTML.replace(/\n/g, ""), "<p>own <b>w1.</b></p><p>own w2.</p>");
+  assert.deepEqual(w.seen.asked, []);
+  assert.deepEqual(w.seen.reports.at(-1).lint.map((f) => [f.rule, f.tag, f.line, f.column, f.done]), [["closed-tag", "b", 1, 8, true]]);
+});
+
+test("the mark of a quote typed into own text is asked about and does not get into the message", async () => {
+  const w = windowOn("<p>own w1.</p>");
+  await w.flow.start();
+  w.type("<p>own w1.</p>", '<blockquote type="cite"><p>own w1.</p></blockquote>');
+  assert.equal(await w.flow.apply(), "applied");
+  assert.deepEqual(w.seen.asked.at(-1).removed.map((r) => [r.kind, r.name]), [["mark", "type"]]);
+  assert.equal(w.message.innerHTML.replace(/\n/g, ""), "<blockquote><p>own w1.</p></blockquote>");
+});
+
+test("what cannot be written is named, with its place or its size", async () => {
+  const answers = [
+    [{ error: "not-applied", steps: 0, where: { kind: "quote", excerpt: "item" } }, "sourceWinErrorNotAppliedAt"],
+    [{ error: "not-applied", steps: 0, where: { kind: "own", excerpt: "" } }, "sourceWinErrorNotApplied"],
+    [{ error: "part-too-large", steps: 0, size: 30000, limit: 20000 }, "sourceWinErrorPartTooLarge"],
+    [{ error: "too-many-places", steps: 0, size: 101, limit: 100 }, "sourceWinErrorTooManyPlaces"],
+  ];
+  for (const [answer, name] of answers) {
+    const w = windowOn(SIMPLE, [], { send: (m, side) => (m.cs === "source.apply" ? Promise.resolve({ ok: false, ...answer }) : side.send(m)) });
+    await w.flow.start();
+    w.type("own w1", "own W1");
+    await w.flow.apply();
+    assert.deepEqual(w.said(), [name]);
+    assert.match(w.editor.getText(), /own W1/);
+  }
+});
+
 test("switching the scope asks first when there are edits", async () => {
   const w = windowOn(SIMPLE, ["keep", "discard"]);
   await w.flow.start();

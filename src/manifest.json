@@ -40,6 +40,7 @@
         "engine/paste/clean.js",
         "engine/paste/index.js",
         "engine/island.js",
+        "engine/source.js",
         "engine/char.js",
         "engine/para.js",
         "engine/style.js",
@@ -71,6 +72,7 @@
         "compose/own-window.js",
         "compose/table-window.js",
         "compose/library-window.js",
+        "compose/source-window.js",
         "compose/main.js",
         "compose/styles.js",
         "compose/style-keys.js",
@@ -103,6 +105,7 @@
       "engine/fields.js",
       "engine/blocks.js",
       "ui/library/background.js",
+      "ui/source/background.js",
       "background.js",
       "ui/picture/background.js"
     ],
@@ -175,6 +178,10 @@
     "style-heading3": {
       "suggested_key": { "default": "Alt+Shift+3" },
       "description": "__MSG_style_heading3__"
+    },
+    "source-window": {
+      "suggested_key": { "default": "Alt+Shift+U" },
+      "description": "__MSG_sourceOpen__"
     }
   },
   "permissions": [

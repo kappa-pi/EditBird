@@ -3,7 +3,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // The Quick Parts window in the running mail program: saving a selection, inserting with and without
-// fields, the short name key, hostile and imported blocks, quotes, two compose windows. The page is
+// fields, the short name key, hostile and imported blocks, quotes, two compose windows with a window
+// each, HTML sent straight to the compose tab. The page is
 // reached through its message manager; the file picker is replaced by one that answers by itself.
 /* eslint-disable no-undef, no-unused-vars */
 async function suite() {
@@ -42,11 +43,17 @@ async function suite() {
   }
   const stored = async () => (await background("return JSON.stringify(await b.storage.local.get(null))").then(JSON.parse));
   const store = (values) => background("await b.storage.local.set(clone(arg))", values);
-  const block = (id, name, html, more = {}) => ({
-    id, name, shortName: "", key: "", category: "", html, text: "", pictures: [], ...more,
-  });
+  const used = []; // every block of the suite
+  const block = (id, name, html, more = {}) => {
+    const made = { id, name, shortName: "", key: "", category: "", html, text: "", pictures: [], ...more };
+    used.push(made);
+    return made;
+  };
   const library = (...blocks) => store({ quickParts: { version: 1, blocks }, quickPartsUsed: {}, quickPartsValues: {} });
-  const tabOf = (win) => background("return (await b.tabs.query({windowId: arg}))[0].id", extension().windowManager.getWrapper(win).id);
+  const winId = (win) => extension().windowManager.getWrapper(win).id;
+  const tabOf = (win) => background("return (await b.tabs.query({windowId: arg}))[0].id", winId(win));
+  // the library window of a compose window
+  const libOf = (win) => libViews().find((v) => new URL(specOf(v)).searchParams.get("window") === String(winId(win)));
   const ask = async (win, message) => JSON.parse(await background(
     "return JSON.stringify(await b.tabs.sendMessage(arg.tab, clone(arg.message)))", { tab: await tabOf(win), message }));
 
@@ -211,6 +218,7 @@ async function suite() {
     await press(view, "props-save");
     await until(async () => (await shown(view)) === "view-main", "the block to be saved");
     const saved = (await stored()).quickParts.blocks[0];
+    used.push(saved);
     same("save: the stored HTML", saved.html, "<b>this part</b> for");
     same("save: name, short name, category and text", [saved.name, saved.shortName, saved.category, saved.text], ["Kept words", "kw", "Tests", "this part for"]);
     await fill(view, { search: "kept" });
@@ -228,6 +236,7 @@ async function suite() {
     await fill(view, { name: "One word" });
     await press(view, "props-save");
     await until(async () => (await shown(view)) === "view-main", "the second block to be saved");
+    used.push((await stored()).quickParts.blocks[1]);
 
     await fixture(win, "<p>Start end</p>");
     await caret(win, "Start end", 6);
@@ -289,8 +298,10 @@ async function suite() {
     const win = await freshWin({ to: '"Γιώργος <i>Π</i>" <giorgos@example.test>', subject: "<b>Offer</b> & {{date}}" });
     const view = await openLib(win);
     const context = await ask(win, { cs: "block.context" });
+    const me = win.gCurrentIdentity;
+    t.ok("context: the identity of the profile has a name and an address", !!me.fullName && !!me.email);
     same("context: persons as {name, email}", context.to, [{ name: "Γιώργος <i>Π</i>", email: "giorgos@example.test" }]);
-    same("context: the sender and the subject", [context.from.name, context.from.email.startsWith("lab@"), context.subject], ["Lab Plain", true, "<b>Offer</b> & {{date}}"]);
+    same("context: the sender and the subject", [context.from.name, context.from.email, context.subject], [me.fullName, me.email, "<b>Offer</b> & {{date}}"]);
     t.ok("context: typing does not change the token", await (async () => {
       typeText(win, "q");
       return (await ask(win, { cs: "block.context" })).token === context.token;
@@ -298,7 +309,7 @@ async function suite() {
     await fixture(win, "<p><br></p>");
     await insertFrom(view, "Letter");
     same("fields: filled from the message, markup in names inserted as text", html(win),
-      "<p>Dear Γιώργος (Γιώργος &lt;i&gt;Π&lt;/i&gt;), about &lt;b&gt;Offer&lt;/b&gt; &amp; {{date}}, Lab Plain</p>");
+      `<p>Dear Γιώργος (Γιώργος &lt;i&gt;Π&lt;/i&gt;), about &lt;b&gt;Offer&lt;/b&gt; &amp; {{date}}, ${me.fullName}</p>`);
     t.ok("fields: nothing of a name became an element", !editorDoc(win).querySelector("b, i"));
 
     await fixture(win, "<p><br></p>");
@@ -367,9 +378,21 @@ async function suite() {
     await fixture(win, "<p>ask1</p>");
     await caret(win, "ask1", 4);
     pressKey(win, "F3");
-    await libView();
+    const view = await libView().catch(async (e) => {
+      t.note("F3 result: " + await background("return JSON.stringify(await b.storage.session.get(null))")
+        + " taken " + String(taken) + " message " + html(win));
+      throw e;
+    });
+    const chosenName = () => inView(view, "return d.querySelector('#list [aria-selected=true] .name')?.textContent ?? null");
     same("F3 on a block with a field to ask for opens the window", libViews().length, 1);
+    await until(async () => (await chosenName()) === "Asks", "the block of the short name to be chosen");
+    t.ok("F3 on a block with a field to ask for: the window opens on that block", true);
     same("F3 on a block with a field to ask for changes nothing", html(win), "<p>ask1</p>");
+    await choose(view, "Greeting");
+    await caret(win, "ask1", 4);
+    pressKey(win, "F3");
+    await until(async () => (await chosenName()) === "Asks", "the block to be chosen in the open window");
+    same("F3 again: the same window, on that block", libViews().length, 1);
     W.removeEventListener("keydown", spy);
   });
 
@@ -405,6 +428,23 @@ async function suite() {
       t.ok("the window says why", /quote|signature/i.test(said.notice), said.notice);
     }
     same("quote: no undo step", countUndo(win).n, 0);
+  });
+
+  // ---- HTML that did not come through the window ----
+  await step("html sent to the compose tab", async () => {
+    await closeLib().catch(() => {});
+    const win = await freshWin();
+    await fixture(win, "<p>ab</p>");
+    await caret(win, "ab", 1);
+    const before = bodyHTML(win);
+    const { token } = await ask(win, { cs: "block.context" });
+    const hostile = '<p onclick="alert(1)" style="position:fixed;background:url(https://example.test/bg.png)">h<script>window.x=1</script>'
+      + '<a href="javascript:alert(2)">j</a><iframe src="https://example.test/frame"></iframe><svg onload="alert(4)"></svg></p>';
+    same("direct insert: answered", await ask(win, { cs: "block.insert", html: hostile, text: "h", token }), { ok: true, steps: 1 });
+    same("direct insert: sanitised on the compose side", html(win), "<p>a</p><p>h<a>j</a></p><p>b</p>");
+    oneStep(win, "direct insert", before);
+    same("direct insert: nothing left after sanitising is refused",
+      await ask(win, { cs: "block.insert", html: "<script>window.x=1</script>", text: "", token }), { ok: false, error: "bad-argument" });
   });
 
   // ---- import and export ----
@@ -485,41 +525,72 @@ async function suite() {
       '<p>logo <img src="https://example.test/logo.png" width="20" height="10"></p>');
   });
 
-  // ---- two compose windows, and none ----
+  // ---- two compose windows, each with its library window ----
   await step("two compose windows", async () => {
     await closeLib().catch(() => {});
     await library(block("w1", "Mark", "<b>mark</b>"));
     await closeAll();
     await sleep(300);
-    const one = await openCompose({ subject: "first window" }), two = await openCompose({ subject: "second window" });
+    const one = await openCompose({ subject: "first window" }), two = await openCompose();
     await commandsReady(one);
     await commandsReady(two);
+    const subject = two.document.getElementById("msgSubject");
+    subject.value = "";
+    subject.dispatchEvent(new two.Event("input", { bubbles: true }));
     await fixture(one, "<p>one </p>");
     await fixture(two, "<p>two </p>");
     await caret(one, "one ", 4);
     await caret(two, "two ", 4);
-    one.focus();
-    await sleep(300);
-    const view = await openLib(one);
-    await until(async () => (await el(view, "serves")) === "first window", "the first window to be served");
-    await insertFrom(view, "Mark");
-    same("two windows: the insert goes into the one it was opened from", [html(one), html(two)], ["<p>one <b>mark</b></p>", "<p>two </p>"]);
-    two.focus();
-    await until(async () => (await el(view, "serves")) === "second window", "the second window to be served");
+    const open = async (win) => {
+      await run(win, "blocks.window");
+      const view = await waitFor(() => libOf(win), "the library window of the compose window", 20000, 50);
+      await ready(view);
+      return view;
+    };
+    const first = await open(one), second = await open(two);
+    same("two windows: one library window each", libViews().length, 2);
+    same("two windows: each names its message", [await el(first, "serves"), await el(second, "serves")],
+      ["Message: first window", "Message: (no subject)"]);
+    const windowOf = (view) => inView(view, "return (await content.wrappedJSObject.browser.windows.getCurrent()).id");
+    const front = async (view) => background("return (await b.windows.get(arg)).focused", await windowOf(view));
+    const where = () => Services.focus.activeWindow?.document.title;
     await run(two, "blocks.window");
-    await sleep(600);
-    same("two windows: still one Quick Parts window", libViews().length, 1);
-    await insertFrom(view, "Mark");
-    same("two windows: it follows the focus", [html(one), html(two)], ["<p>one <b>mark</b></p>", "<p>two <b>mark</b></p>"]);
+    await until(() => front(second), "the window of the second message in front").catch(() => {});
+    const secondInFront = await front(second);
+    t.ok("two windows: a second request brings the own window to the front", secondInFront, where());
+    await run(one, "blocks.window");
+    await until(() => front(first), "the window of the first message in front").catch(() => {});
+    const firstInFront = await front(first);
+    t.ok("two windows: and the other one its own", firstInFront, where());
+    await sleep(400);
+    same("two windows: a second call keeps one window each", libViews().length, 2);
+    await insertFrom(second, "Mark");
+    same("two windows: the block lands in the message of its own window", [html(one), html(two)],
+      ["<p>one </p>", "<p>two <b>mark</b></p>"]);
+    await insertFrom(first, "Mark");
+    same("two windows: and the other one in its own", [html(one), html(two)], ["<p>one <b>mark</b></p>", "<p>two <b>mark</b></p>"]);
+
+    // both write the library at the same moment: nothing is lost
+    await library(block("w1", "Mark", "<b>mark</b>"));
+    await sleep(500);
+    t.ok("two windows: the pages have the lock they share", await inView(first, "return !!content.wrappedJSObject.navigator.locks"));
+    for (let i = 0; i < 5; i += 1) {
+      for (const view of [first, second]) await inView(view, "d.getElementById('notice').textContent = ''");
+      await Promise.all([press(first, "duplicate"), press(second, "duplicate")]);
+      // both have written
+      await until(async () => (await notice(first)) && (await notice(second)), "both copies");
+    }
+    same("two windows: five pairs of writes at the same moment keep every block", (await stored()).quickParts.blocks.length, 11);
+
     closeNoSave(two);
-    await until(async () => (await el(view, "serves")) === "first window", "the first window again");
-    t.ok("compose window closed: the window serves the other one", true);
+    await until(() => libViews().length === 1, "the library window of the closed compose window to close");
+    t.ok("compose window closed: its library window closes, the other one stays", !!libOf(one));
+    await select(one, ["one ", 0], ["one ", 3]);
+    await run(one, "blocks.saveSelection");
+    await until(async () => (await shown(first)) === "view-props", "the form of the new block");
     closeNoSave(one);
-    await until(async () => (await el(view, "serves")) !== "first window", "no message left");
-    t.note("without a message the window says: " + await el(view, "serves"));
-    const said = await insertFrom(view, "Mark");
-    t.ok("compose window closed: the insert is refused with a sentence", said.view === "view-main" && said.notice.length > 10, said);
-    t.ok("compose window closed: the window stays", libViews().length === 1);
+    await until(() => libViews().length === 0, "the last library window to close");
+    t.ok("compose window closed with a form open: its library window closes", true);
   });
 
   // ---- the context menu, a plain-text message, an address that stays in the sanitised HTML ----
@@ -643,6 +714,7 @@ async function suite() {
     await press(view, "props-save");
     await until(async () => (await shown(view)) === "view-main", "the block to be saved");
     const saved = (await stored()).quickParts.blocks[0];
+    used.push(saved);
     t.ok("round trip: the picture is kept in the block's list", saved.pictures.length === 1 && saved.pictures[0].data === PNG
       && saved.html.includes("cid:" + saved.pictures[0].cid), { html: saved.html, pictures: saved.pictures.length });
     t.note("round trip, stored HTML: " + saved.html);
@@ -658,6 +730,16 @@ async function suite() {
       /^<p>Text <b>bold<\/b><\/p><table[^>]*>.*cell.*<\/table><ul[^>]*><li[^>]*>item<\/li><\/ul><p><img /.test(html(win)), html(win));
     await closeLib();
     eml.push(await sendLaterTo(win, "quick-part"));
+  });
+
+  // ---- what is clean already is not changed by the compose side ----
+  await step("sanitising twice", async () => {
+    const win = await freshWin();
+    const got = await csEval(win, "return arg.map((b) => { const made = CS.blocks.toInsert(b, {}, {window}); "
+      + "return {name: b.name, ok: made.ok, same: made.ok && CS.sanitize.clean(made.html, {window}).html === made.html}; })", used);
+    const changed = got.filter((one) => !one.ok || !one.same);
+    t.note("blocks of the suite looked at: " + got.length);
+    t.ok("every block of the suite comes out of the second sanitising unchanged", got.length === used.length && got.length > 15 && changed.length === 0, changed);
   });
 
   await closeLib().catch(() => {});

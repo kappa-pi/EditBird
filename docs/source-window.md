@@ -34,14 +34,28 @@ with `textContent` or into the field.
   appear as read-only lines above and below. It opens with the part that holds the caret; to edit another
   one, put the caret there and press "Read again". "Whole message" shows everything, with a warning. A
   message without own text opens with it. A change of scope asks first when there are changes not applied.
+  An own part with nothing in it is not listed. The first line says which message the window is about; it
+  follows the subject when the window gets the focus.
 - **Apply.** An unchanged text sends nothing. Otherwise the text is prepared in the page; when
   something will be removed from what was edited, a part that is not the writer's was changed, or the
   edit brings in errors of the output check, the window asks, lists each entry and offers "go to". What
   the output check finds in a block from before the edit is only in the list under the field. The output
   check never blocks. When all that is new would be removed again, nothing is sent.
+- **Parts that others wrote.** Only the smallest run of elements that was changed is written anew: the text
+  of one cell, one paragraph, one list, a table when its rows or cells were changed. Everything else in the
+  quote, header or signature stays byte for byte, in the stored message too. The part that is written anew
+  gets the form of the mail program: an empty cell in it gets a `<br>`, and what HTML text cannot say, such as a
+  paragraph inside a paragraph, is split. The question before Apply says so. What the mail program
+  does not take is named with its place, and the message stays as it was.
+- **A tag left open.** An inline tag such as `<b>` without its end tag is closed at the end of the block it
+  was typed in, not at the end of the message; the list under the field says which one, also after Apply.
+- **Marks of other parts.** What makes a quote, a reply line, a forwarded message or a signature
+  (`type="cite"`, the classes `moz-signature`, `moz-cite-prefix`, `moz-forward-container`) is taken away from
+  text that is new in an own part, and listed. The element and its content stay. A part that has its mark
+  keeps it. A block from the library is treated the same way.
 - **Apply, OK, Cancel, Read again.** OK applies and closes. Cancel, Escape and "Read again" ask first
   when there are changes not applied. While the window waits for an answer, Cancel and Escape end the wait
-  and nothing else. The wait ends by itself after 30 seconds.
+  and nothing else. The wait ends by itself after 2 minutes.
 - **No edit is lost without a word.** An edited text that cannot be applied stays in the field, or goes to
   a read-only field below it, to copy from, when the message is read again. Its folded values get
   stand-ins with numbers from 1000001 on, so a piece copied from it brings the value it had. When the
@@ -104,14 +118,14 @@ Answer:
 | Field | Content |
 |---|---|
 | `text`, `folds` | from `CS.source.toText` of the run. The folds come back with Apply, with those of a text that was kept added: the compose side keeps none |
-| `parts` | one per entry of `CS.source.parts`: `{kind, readOnly, holds?, blocks, excerpt, edited}`; `excerpt` is up to 80 characters of its text without style sheets, scripts and comments, `edited` is true for the part in `text` (scope `own`) |
+| `parts` | one per entry of `CS.source.parts`: `{kind, readOnly, holds?, blocks, excerpt, edited, empty?}`; `empty: true` for a part without text, picture, line and table; `excerpt` is up to 80 characters of its text without style sheets, scripts and comments, `edited` is true for the part in `text` (scope `own`) |
 | `token` | opaque to the page, never null here |
 | `part` | only when a token was sent: `same-part` or `other`. It is never found by comparing texts |
 | `addresses` | `CS.source.known` of the body, without those already in `folds` |
 
 Errors, as `{ok: false, error}`: `too-large` (with `problems`; `toText` gave no text), `no-own` (scope
 `own`, `startRun` gave null and the body is not empty), `plain-text`, `not-ready` (the message is not
-ready to be changed yet), `bad-argument` (a wrong type, or a scope that is not the token's),
+ready to be changed yet), `bad-argument` (a wrong type, also of the token, or a scope that is not the token's),
 `command-failed` (an exception).
 
 ### `source.apply`
@@ -130,11 +144,19 @@ The compose side, in this order:
 4. A removal without `agreed.removed` gives `removed`; an entry of kind `fence` without `agreed.fence`
    gives `fence`.
 5. No change: success with `steps: 0`.
-6. Applies the entries (`own`, `fence`: replace `first` to `last`; `insert`: at `anchor`) in the order of
-   the list, each as **one undo step** of the editor. One edit in the own text is one step; own text and
-   quote edited together are two. `steps` says how many, and the window tells the writer.
+6. Checks step 2 again, since the writer may have typed in a pause: `changed`.
+7. Counts what the editor would take out and put in: more than 40,000 elements gives `part-too-large`, more
+   than 50 places `too-many-places`, both with `size` and `limit`.
+8. Applies the places of the entries (`own`, `fence`: its `spots`; `insert`: at `anchor`) from the last to
+   the first, each as **one undo step** of the editor. One edit in the own text is one step; own text and
+   quote edited together are two, since the editor has no way to join two changes. `steps` says how many,
+   the question before Apply and the window tell the writer.
 
-Steps 1 to 5 change nothing. `refused` is for a change that the door does not start.
+Steps 1 to 7 change nothing. `refused` is for a change that the door does not start.
+
+The mail program warns about a script that runs for 5 seconds. Steps 3 and what follows step 8 are done in
+slices of 100 ms with a pause between them (`prepareSteps`); step 6 to 8 are one piece, and step 7 keeps it
+short. Calls are answered one after the other.
 
 Answer: `{ok: true, steps, scope, text, folds, parts, token, addresses}` with the fields of a fresh
 read of the same part. When the part has no nodes left and the body is not empty: `text: ""` and
@@ -148,7 +170,8 @@ read of the same part. When the part has no nodes left and the body is not empty
 | `removed` | something would be removed, not agreed | `removed`: as from `prepare` |
 | `refused` | the door does not start the change; nothing applied | |
 | `too-large` | beyond the engine's limits | `problems` |
-| `not-applied` | the editor did not take it; the message is as before | |
+| `part-too-large`, `too-many-places` | more than one call of the editor may do; nothing applied | `size`, `limit` |
+| `not-applied` | the editor did not take it; the message is as before | `where`: `{kind, excerpt}` of the place |
 | `not-restored` | the editor took part of it and it could not be taken back | `steps` |
 | `plain-text`, `not-ready`, `bad-argument`, `command-failed` | as for `source.read` | `steps` when an exception came after a step |
 
@@ -163,42 +186,47 @@ answer without `part` counts as `other`. Nothing is overwritten without a choice
 **An answer that comes too late** is not used. The change may be in the message all the same: the token
 then does not fit any more, so a second Apply gives `changed` and is not applied twice.
 
-### What the door has to offer first
+### What the door does for it
 
-`CS.door.replace` changes a run of own blocks. An Apply needs three more things from it, each one undo step
-and each with the check of the result that `replace` has:
+`src/compose/source-window.js` turns each entry into one call of the door, each one undo step with the
+check of the result:
 
-| Entry | Missing |
+| Entry | Call |
 |---|---|
-| `insert` | a place before or after a fenced part, or in an empty body |
-| `fence` | a run that is or holds a fenced part, allowed only by an option that is set after `agreed.fence` |
-| `own` or `fence` without `nodes` | taking a run away |
+| `own` | `CS.door.replace` of each of its `spots`; without `nodes` the run is taken away |
+| `fence` | the same with the option `fence: true`, only after `agreed.fence`, with a check that what stands beside the place is as it was |
+| `insert` | `CS.door.insert(parent, index, nodes)`: new nodes at a place where no block is replaced |
 
-Until the door has a call, its entries give `refused` before the first step, so no part of an edit goes in
-alone.
+The places are read as paths before the first step. When one fails, the ones done before it are taken back
+with `CS.door.undo`; if that is not possible the answer is `not-restored` with `steps`.
 
-When a later entry fails, the ones before it are undone; if that is not possible the answer is
-`not-restored` with `steps`.
+The editor does not take every place: not a paragraph right behind a comment, nor one that is alone in its
+parent but for blanks. The same change is then tried with the element before it, with the one behind it, and
+with the parent, as long as the editor leaves what is taken in as it is. A run with `<meta>`, `<link>`,
+`<style>`, `<title>` or `<base>` at its top is never given to the door: the editor would do it but could not
+undo it.
 
-## What the wiring has to do
+## The compose side and the background page
 
-- Add `engine/source.js` to the compose scripts and write the handler of the two messages there.
-- Open the window from the background page: `ui/source/source.html?tab=<compose tab id>`, type
+- `engine/source.js` is a compose script; the two messages are answered by `src/compose/source-window.js`.
+  The command `source.window` (panel, Insert tab; Alt+Shift+U) asks the background page to open the window.
+  In a plain-text message it answers `plain-text` and opens nothing.
+- `src/ui/source/background.js` opens the window: `ui/source/source.html?tab=<compose tab id>`, type
   `popup`, at the stored `sourceBounds` (`validBounds` of `model.js`, usual size 760 x 560), one per
-  compose window. To find an open one, send `{cs: "source?", tabId}` with `runtime.sendMessage`: the
-  window of that tab answers `{windowId, dirty}`, and the background focuses it. No answer is a
-  rejected or undefined reply.
-- **Before sending:** in `compose.onBeforeSend` send `{cs: "source?", tabId}`. `dirty: true` means that the
-  window holds edits that are not in the message: hold the sending and ask the writer; "go back" cancels it
-  and focuses the window `windowId`. No answer: there is nothing to ask.
-- **The keyboard.** After Apply it stays in the window. After OK and Cancel the window closes: the background
-  page then focuses the compose window and sends its tab `{cs: "focus"}`, so that typing goes on in the
-  message.
+  compose window; a second call brings it to the front. Which window belongs to which tab is kept in
+  `storage.session`, so it is not lost when the event page sleeps.
+- **Before sending:** in `compose.onBeforeSend` it sends `{cs: "source?", tabId}` with
+  `runtime.sendMessage`; the window of that tab answers `{windowId, dirty}`. With `dirty: true` the send is
+  cancelled, the window comes to the front and `{cs: "source.held", tabId}` makes it say why. No answer:
+  there is nothing to ask. The mail program fires `onBeforeSend` for Send, Send Later, Ctrl+Enter and
+  sending in the background; saving a draft or a template and auto-save do not fire it and are not stopped.
+- **Closing.** The close button of the window asks the page as a browser tab does: with edits that are
+  not applied the mail program asks whether to leave the page, and only that answer drops them.
+- **The keyboard.** After Apply it stays in the window. After OK and Cancel the window closes: the
+  background page then focuses the compose window and sends its tab `{cs: "focus"}`, so that typing goes on
+  in the message.
 - **Permissions.** Nothing new: `compose` and `storage` are enough for the page, and the window is opened
   with `windows.create`, which needs none.
-- Offer the command (menu entry or button) only for a message written as HTML.
-- Add the `sourceWin...` texts to `_locales`.
-- Add the files of `ui/source/` to the lists of the test that checks texts and unsafe calls.
 
 Stored by the page in `storage.local`: `sourceView` `{fontSize, wrap}` and `sourceBounds`
 `{left, top, width, height}`. When its compose tab is closed the window closes itself, unless it holds edits.

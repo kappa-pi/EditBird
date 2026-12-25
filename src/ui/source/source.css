@@ -43,6 +43,7 @@ main { display: flex; flex-direction: column; gap: 0.25rem; box-sizing: border-b
 .bar { gap: 0.25rem 0.75rem; }
 .pair { flex-wrap: nowrap; }
 .bar.end { justify-content: flex-end; }
+#serves { color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
 .replacing[hidden] { display: none !important; }
 
 button, input, select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--edge); border-radius: 0.2rem; min-height: 1.5rem; box-sizing: border-box; }
@@ -93,6 +94,7 @@ ul.parts li { color: var(--quiet); border: 1px dashed var(--line); border-radius
 #ask p { margin: 0; }
 #ask-list { overflow: auto; min-height: 0; }
 #ask-list:empty { display: none; }
+#ask-list button { flex: none; white-space: nowrap; }
 #ask-list li { display: flex; gap: 0.5rem; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding: 0.15rem 0; overflow-wrap: anywhere; }
 #ask-buttons { justify-content: flex-end; }
 

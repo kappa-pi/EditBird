@@ -13,6 +13,8 @@ Make a folder for the profile once and reuse it. Put a `user.js` in it that sets
 - two identities: `id1`, and `id2` with "compose in HTML" and an HTML signature,
 - `offline.send.unsent_messages` = 2, so that "Send later" only stores the message.
 
+Give both identities a name and an address: the suites read them from the compose window.
+
 Start it with a separate instance, never your everyday profile:
 
 ```
@@ -65,6 +67,7 @@ and asks in a dialog; on a hidden desktop nobody answers it, and the program han
 | `listcmds.js` | the `list.*` and `legal.*` commands, the keys in lists, the mail program's own list buttons, a list pasted from Word, the stored messages, the menu entries and the panel page; needs `CS_E2E_OUT` |
 | `picturewin.js` | the picture window: how it opens, crop, turn, size, caption, link, placing, a remote and a quoted picture, a changed and a removed one, two compose windows, the stored message; needs `CS_E2E_OUT` for the last |
 | `tablewin.js` | the table window: one action of each group with apply, undo and redo, the stored message, a saved and a new table, hidden rows, a hostile table, changes behind its back, a quoted table, undo in the message after an apply, a table deleted and undone, the caret after an apply, new tables in list items and with a window open, two compose windows, closing, the menu and panel entries; needs `CS_E2E_OUT` |
+| `sourcewin.js` | the HTML source window: opening at the caret, Apply with exact HTML and undo, what is removed, a message that changed meanwhile, the whole message with a quote, the close button, sending with edits not applied, two compose windows; needs `CS_E2E_OUT` |
 | `library.js` | the Quick Parts window: saving a selection (text, cells, list items, pictures), inserting with and without fields, undo and redo, F3 with a short name, hostile and imported blocks, quotes, two compose windows, plain text, the context menu, the stored message. The file picker is replaced by one that answers by itself; needs `CS_E2E_OUT` |
 | `checkwin.js` | the window "Check for Outlook": a clean message, every kind of finding with "Show" and "Fix", one undo step each, "Fix all" in one run and in several runs between quotes, the text beside an inline fix, quoted and signature text, the answers about what has no fix, what came in since and what is too large, a message changed behind the window, two compose windows, closing, a saved draft, the stored message, plain text, a small window; needs `CS_E2E_OUT` |
 | `settingsio.js` | export and import on the options page: into an empty state byte for byte, over a changed state, refused entries, broken, large and hostile files, the language; the page's buttons are clicked and the file is put into its field, so no file dialog opens |

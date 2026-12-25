@@ -13,11 +13,16 @@
 //             It may return an element of the copy, or [node, offset]: the caret goes there, also when
 //             nothing else has changed. false: nothing to do.
 //     opts    content: true    the target is one block; try with its content alone first
+//             fence: true      the run is or holds a part the writer did not write, and he agreed to
+//                              have it changed
 //             units: true      the engine splits and wraps text: keep the ends of the selection by
 //                              counting characters, not by node
 //   report: ok, unchanged (nothing to do, nothing inserted), error ("fence", "changed", "not-applied",
 //           "not-restored", "exception"), diff, edge, island, normalised, filledCells, inputEvents,
 //           undone, messageRestored
+//   CS.door.insert(parent, index, nodes) -> report: puts new nodes between two children, one undo
+//           step, for a place where no node can be replaced; the nodes beside it stay as they are
+//   CS.door.undo(isBack, least, most): takes steps back until isBack() holds
 (function (CS) {
   "use strict";
   const indexOf = (n) => Array.prototype.indexOf.call(n.parentNode.childNodes, n);
@@ -224,9 +229,9 @@
 
   // Calls undo until isBack() says the message is as it was; `least` steps at the least. An undo with
   // nothing left to undo sends no event. Returns what the report says about it.
-  function takeBack(isBack, least) {
+  function takeBack(isBack, least, most = 6) {
     let undone = 0, back = !least && isBack();
-    while (!back && undone < 6) {
+    while (!back && undone < most) {
       const seen = revision;
       document.execCommand("undo");
       if (revision === seen) break;
@@ -258,7 +263,7 @@
   function replace(target, engine, opts = {}) {
     const [first, last] = Array.isArray(target) ? target : [target, target];
     if (!CS.island.run(first, last) || !first.parentNode) throw new Error("the target is not a run of siblings");
-    if (CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
+    if (!opts.fence && CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
     const ways = first === document.body ? ["content"] : opts.content ? ["content", "island", "lines", "newline"] : ["island", "lines", "newline"];
     let rep = null, failed = null;
     for (const way of ways) {
@@ -284,7 +289,7 @@
       ({ first, last } = all);
       edge = { lines: true };
     }
-    if (CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
+    if (!opts.fence && CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
     if (way === "newline") edge.addNl = true;
     rep.edge = edge;
 
@@ -499,8 +504,61 @@
     return before ? edgeOf(before, true) : [parent, start];
   }
 
+  // New nodes between two children of parent. A node beside the place that the editor changes, or
+  // anything else it does not take as given, is undone.
+  function insert(parent, index, nodes) {
+    const holder = document.createElement("div");
+    holder.append(...nodes);
+    fillCells(holder);
+    joinText(holder, []);
+    normalise(holder);
+    if (!holder.hasChildNodes()) return { ok: true, unchanged: true, error: null };
+    const end = lastBr(holder);
+    if (end && !end.padding) holder.append("\n");
+    const intended = [...holder.childNodes];
+    const pad = end && end.padding ? end.br : null, padParent = pad && pad.parentNode;
+    if (pad) pad.remove();
+    const html = holder.innerHTML;
+    if (pad) padParent.append(pad);
+
+    const countBefore = parent.childNodes.length, htmlBefore = parent.innerHTML;
+    const prev = parent.childNodes[index - 1] || null, next = parent.childNodes[index] || null;
+    const asIs = (n) => (!n ? "" : n.nodeType === 1 ? n.outerHTML : n.data);
+    const prevWas = asIs(prev), nextWas = asIs(next);
+    const sel = CS.sel.read(), sx = scrollX, sy = scrollY, s = getSelection(), r = document.createRange();
+    r.setStart(parent, index);
+    r.collapse(true);
+    s.removeAllRanges();
+    s.addRange(r);
+    const inserting = revision;
+    const giveUp = (error, diff) => {
+      const rep = { ok: false, diff, ...takeBack(() => parent.innerHTML === htmlBefore, revision !== inserting ? 1 : 0) };
+      rep.error = rep.messageRestored ? error : "not-restored";
+      CS.sel.set(sel.ranges, sel.back);
+      keepScroll(sx, sy);
+      return rep;
+    };
+    try {
+      document.execCommand("insertHTML", false, html);
+      const kids = [...parent.childNodes], count = intended.length;
+      let d = firstDiff(intended, kids.slice(index, index + count));
+      if (!d && kids.length !== countBefore + count) d = { at: "count", want: String(countBefore + count), got: String(kids.length) };
+      if (!d && ((kids[index - 1] || null) !== prev || asIs(prev) !== prevWas)) d = { at: "previous sibling", want: describe(prev), got: describe(kids[index - 1]) };
+      if (!d && ((kids[index + count] || null) !== next || asIs(next) !== nextWas)) d = { at: "next sibling", want: describe(next), got: describe(kids[index + count]) };
+      if (d) return giveUp("not-applied", d);
+      const point = endOf(parent, index, count);
+      CS.sel.set([[...point, ...point]], false);
+      remember(null, parent.childNodes[index], sel, CS.sel.read());
+      keepScroll(sx, sy);
+      return { ok: true, error: null };
+    } catch (e) {
+      console.error(e);
+      return giveUp("exception");
+    }
+  }
+
   CS.door = {
-    replace, native, normalise, fillCells, firstDiff, dropUnseen,
+    replace, insert, undo: takeBack, native, normalise, fillCells, firstDiff, dropUnseen,
     get revision() { return revision; },
   };
 })((globalThis.CS = globalThis.CS || {}));
