@@ -63,6 +63,7 @@ const ERRORS = {
   "bad-argument": "errorBadArgument", "command-failed": "errorCommandFailed", "not-restored": "errorNotRestored",
   "no-selection": "errorNoSelection", "no-block": "errorNoBlock", "no-clip": "errorNoClip",
   "not-pasted": "errorNotPasted",
+  "no-short-name": "errorNoShortName", "needs-window": "errorBlockNeedsWindow", "block-refused": "errorBlockRefused",
 };
 
 // The sentences for an answer {ok, steps, notice, error}, or for a list of warnings, as

@@ -80,3 +80,4 @@
 - The panel shows the mode chosen for the next paste; a second click takes it back.
 - Bold, italic, underline, strikethrough, subscript and superscript inside quotes and signatures are left to the mail program.
 - The mark on the button appears only when something failed or is missing.
+- Quick Parts window: saved blocks with categories, search and preview, inserting with fields, export and import.

@@ -52,6 +52,7 @@
     const command = registry.get(id);
     if (!command) return fail("unknown-command");
     if (plainText === null) return fail("not-ready");
+    if (command.anyMode) return command.run(args); // one that also serves a plain-text message
     if (plainText) return fail("plain-text");
     let steps = 0;
     try {

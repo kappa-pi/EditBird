@@ -19,6 +19,9 @@ const en = JSON.parse(read("_locales/en/messages.json"));
 const el = JSON.parse(read("_locales/el/messages.json"));
 const UI = ["background.js", "ui/panel/panel.js", "ui/options/options.js",
   ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
+// The Quick Parts window. model.js reads the HTML of documents that load nothing, so for these the
+// check is that none of them writes HTML.
+const LIBRARY = ["ui/library/library.js", "ui/library/model.js", "ui/library/link.js", "ui/library/background.js"];
 
 test("settings are checked when read", () => {
   assert.deepEqual(validSettings(undefined), DEFAULTS);
@@ -122,6 +125,7 @@ const commands = () => {
   const context = vm.createContext({ CS: {} });
   vm.runInContext(read("compose/commands.js"), context);
   vm.runInContext(read("compose/paste-hook.js"), context);
+  vm.runInContext(read("compose/library-window.js"), context);
   return context.CS.commands;
 };
 
@@ -167,10 +171,10 @@ test("both languages have the same texts, and every text that is named exists", 
       assert.ok(value.message.trim(), name);
     }
   }
-  const pages = read("ui/options/options.html");
+  const pages = read("ui/options/options.html") + read("ui/library/library.html");
   const named = new Set([...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g),
     ...pages.matchAll(/data-i18n="(\w+)"/g)].map((m) => m[1]));
-  const code = UI.map(read).join("\n");
+  const code = [...UI, ...LIBRARY].map(read).join("\n");
   for (const m of code.matchAll(/(?:msg\(|word\(|"data-i18n": )"(\w+)"/g)) named.add(m[1]);
   for (const name of named) assert.ok(en[name], name);
   // no text that nothing names: the whole name stands in a source file, or its stem does
@@ -189,4 +193,5 @@ test("lists of the panel are those of the commands", () => {
 
 test("no unsafe way to build a page", () => {
   for (const path of UI) assert.doesNotMatch(read(path), /innerHTML|insertAdjacentHTML|outerHTML|new Function|\beval\(/, path);
+  for (const path of LIBRARY) assert.doesNotMatch(read(path), /(inner|outer)HTML\s*\+?=[^=]|insertAdjacentHTML|new Function|\beval\(/, path);
 });

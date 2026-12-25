@@ -742,5 +742,437 @@
   },
   "mentionFieldNone": {
     "message": "Do not add"
+  },
+  "libraryWinTitle": {
+    "message": "Quick Parts"
+  },
+  "libraryWinSearch": {
+    "message": "Search"
+  },
+  "libraryWinSort": {
+    "message": "Sort by"
+  },
+  "libraryWinSortName": {
+    "message": "Name"
+  },
+  "libraryWinSortUsed": {
+    "message": "Last used"
+  },
+  "libraryWinLibraryActions": {
+    "message": "Library"
+  },
+  "libraryWinSaveSelection": {
+    "message": "Save selection as Quick Part…"
+  },
+  "libraryWinImport": {
+    "message": "Import from file…"
+  },
+  "libraryWinExport": {
+    "message": "Export to file…"
+  },
+  "libraryWinImportFile": {
+    "message": "File to import"
+  },
+  "libraryWinUndoDelete": {
+    "message": "Undo delete"
+  },
+  "libraryWinUndoReplace": {
+    "message": "Undo replace"
+  },
+  "libraryWinWorking": {
+    "message": "Working…"
+  },
+  "libraryWinCategories": {
+    "message": "Categories"
+  },
+  "libraryWinBlocks": {
+    "message": "Quick Parts"
+  },
+  "libraryWinBlockActions": {
+    "message": "Selected Quick Part"
+  },
+  "libraryWinInsert": {
+    "message": "Insert"
+  },
+  "libraryWinInsertClose": {
+    "message": "Insert and close"
+  },
+  "libraryWinEdit": {
+    "message": "Properties…"
+  },
+  "libraryWinReplaceContent": {
+    "message": "Replace with selection"
+  },
+  "libraryWinDuplicate": {
+    "message": "Duplicate"
+  },
+  "libraryWinDelete": {
+    "message": "Delete"
+  },
+  "libraryWinPreview": {
+    "message": "Preview"
+  },
+  "libraryWinName": {
+    "message": "Name"
+  },
+  "libraryWinShortName": {
+    "message": "Short name"
+  },
+  "libraryWinShortHint": {
+    "message": "One word. It stands for the block when typed in a message."
+  },
+  "libraryWinCategory": {
+    "message": "Category"
+  },
+  "libraryWinKey": {
+    "message": "Shortcut key"
+  },
+  "libraryWinKeyHint": {
+    "message": "For example Ctrl+Shift+1 or Alt+Shift+G. May be left empty."
+  },
+  "libraryWinDialogActions": {
+    "message": "Actions"
+  },
+  "libraryWinSave": {
+    "message": "Save"
+  },
+  "libraryWinCancel": {
+    "message": "Cancel"
+  },
+  "libraryWinImportTitle": {
+    "message": "Import Quick Parts"
+  },
+  "libraryWinForAll": {
+    "message": "For all that are already there"
+  },
+  "libraryWinChooseEach": {
+    "message": "Choose for each"
+  },
+  "libraryWinReplace": {
+    "message": "Replace"
+  },
+  "libraryWinKeepBoth": {
+    "message": "Keep both"
+  },
+  "libraryWinSkip": {
+    "message": "Leave out"
+  },
+  "libraryWinImportApply": {
+    "message": "Import"
+  },
+  "libraryWinExportTitle": {
+    "message": "Export Quick Parts"
+  },
+  "libraryWinExportAll": {
+    "message": "All"
+  },
+  "libraryWinExportSave": {
+    "message": "Save file"
+  },
+  "libraryWinAllBlocks": {
+    "message": "All"
+  },
+  "libraryWinNoCategory": {
+    "message": "Without category"
+  },
+  "libraryWinNoMatch": {
+    "message": "Nothing matches."
+  },
+  "libraryWinEmptyLibrary": {
+    "message": "There are no Quick Parts yet. To make one, select text or pictures in your message and choose “Save selection as Quick Part”."
+  },
+  "libraryWinPicture": {
+    "message": "Picture"
+  },
+  "libraryWinFields": {
+    "message": "Fields: $1"
+  },
+  "libraryWinLoads": {
+    "message": "Loaded from the internet when the message is read:"
+  },
+  "libraryWinNoMessage": {
+    "message": "No message is being written."
+  },
+  "libraryWinNoSubject": {
+    "message": "(no subject)"
+  },
+  "libraryWinNewTitle": {
+    "message": "New Quick Part"
+  },
+  "libraryWinPropertiesTitle": {
+    "message": "Quick Part properties"
+  },
+  "libraryWinSaved": {
+    "message": "“$1” was saved."
+  },
+  "libraryWinAskDiscard": {
+    "message": "Discard the changes?"
+  },
+  "libraryWinDiscard": {
+    "message": "Discard"
+  },
+  "libraryWinKeepEditing": {
+    "message": "Keep editing"
+  },
+  "libraryWinAskReplace": {
+    "message": "Replace the content of “$1” with the selection?"
+  },
+  "libraryWinCopyName": {
+    "message": "$1 (copy)"
+  },
+  "libraryWinAskDelete": {
+    "message": "Delete “$1”?"
+  },
+  "libraryWinDeleted": {
+    "message": "“$1” was deleted."
+  },
+  "libraryWinRestored": {
+    "message": "“$1” is back."
+  },
+  "libraryWinRestoredWithout": {
+    "message": "Its short name or shortcut key is now used elsewhere and was left out."
+  },
+  "libraryWinInserted": {
+    "message": "“$1” was inserted."
+  },
+  "libraryWinAskUnknown": {
+    "message": "These fields cannot be filled and stay as written: $1"
+  },
+  "libraryWinInsertAnyway": {
+    "message": "Insert anyway"
+  },
+  "libraryWinBack": {
+    "message": "Back"
+  },
+  "libraryWinAskChanged": {
+    "message": "The message changed after the fields were filled."
+  },
+  "libraryWinInsertNew": {
+    "message": "Insert with the new values"
+  },
+  "libraryWinReadAgain": {
+    "message": "Read again"
+  },
+  "libraryWinReadDone": {
+    "message": "The message was read again. Nothing was inserted."
+  },
+  "libraryWinFieldsTitle": {
+    "message": "Fields of “$1”"
+  },
+  "libraryWinFieldDate": {
+    "message": "Date"
+  },
+  "libraryWinFieldTime": {
+    "message": "Time"
+  },
+  "libraryWinFieldToFirst": {
+    "message": "First name of the recipient"
+  },
+  "libraryWinFieldToFull": {
+    "message": "Full name of the recipient"
+  },
+  "libraryWinFieldToAddress": {
+    "message": "Address of the recipient"
+  },
+  "libraryWinFieldToAll": {
+    "message": "All recipients"
+  },
+  "libraryWinFieldSender": {
+    "message": "Name of the sender"
+  },
+  "libraryWinFieldSubject": {
+    "message": "Subject"
+  },
+  "libraryWinAskEmpty": {
+    "message": "These fields are empty: $1"
+  },
+  "libraryWinInsertEmpty": {
+    "message": "Insert without them"
+  },
+  "libraryWinImportSummary": {
+    "message": "New: $1. Already there: $2. Cannot be imported: $3."
+  },
+  "libraryWinImportOmitted": {
+    "message": "$1 more entries of the file are not listed and are not imported."
+  },
+  "libraryWinImportAdd": {
+    "message": "will be added"
+  },
+  "libraryWinImportRefused": {
+    "message": "left out. $1"
+  },
+  "libraryWinImportSameShort": {
+    "message": "has the same short name as “$1”"
+  },
+  "libraryWinImportSameBlock": {
+    "message": "is a newer version of “$1”"
+  },
+  "libraryWinImportOlderBlock": {
+    "message": "is not newer than “$1”"
+  },
+  "libraryWinImportNoName": {
+    "message": "(no name)"
+  },
+  "libraryWinImportNameMissing": {
+    "message": "It has no name."
+  },
+  "libraryWinNoteShort": {
+    "message": "Without its short name, which is used elsewhere."
+  },
+  "libraryWinNoteKey": {
+    "message": "Without its shortcut key, which cannot be used."
+  },
+  "libraryWinImportRefusedCount": {
+    "message": "Entries that cannot be read: $1."
+  },
+  "libraryWinImported": {
+    "message": "Added: $1. Replaced: $2."
+  },
+  "libraryWinImportLeft": {
+    "message": "Left out: $1"
+  },
+  "libraryWinExportNothing": {
+    "message": "There is nothing to export yet."
+  },
+  "libraryWinExported": {
+    "message": "Quick Parts exported: $1."
+  },
+  "libraryWinDamaged": {
+    "message": "Part of the stored library cannot be read. A copy of it is kept before anything is changed."
+  },
+  "libraryWinErrNewerStore": {
+    "message": "The library was saved by a newer version of the add-on. This version leaves it as it is."
+  },
+  "libraryWinPictureLost": {
+    "message": "A picture could not be taken along."
+  },
+  "libraryWinMsgNotReady": {
+    "message": "The message window does not answer."
+  },
+  "libraryWinMsgNoAnswer": {
+    "message": "The message window did not answer in time. Look in the message whether the text was inserted before you try again."
+  },
+  "libraryWinMsgNoSelection": {
+    "message": "Select something in the message first."
+  },
+  "libraryWinMsgPlainText": {
+    "message": "This cannot be done in a plain text message."
+  },
+  "libraryWinMsgFence": {
+    "message": "Quotes, forwarded messages and signatures are not changed. Put the cursor in your own text."
+  },
+  "libraryWinMsgNotApplied": {
+    "message": "It could not be inserted. The message is unchanged."
+  },
+  "libraryWinMsgNotRestored": {
+    "message": "It could not be inserted and the message could not be restored. Check the message."
+  },
+  "libraryWinMsgFailed": {
+    "message": "That did not work."
+  },
+  "libraryWinErrNameMissing": {
+    "message": "Give it a name."
+  },
+  "libraryWinErrNameLong": {
+    "message": "The name is too long (at most 100 characters)."
+  },
+  "libraryWinErrShortSpace": {
+    "message": "A short name has no spaces."
+  },
+  "libraryWinErrShortLong": {
+    "message": "The short name is too long (at most 40 characters)."
+  },
+  "libraryWinErrShortTaken": {
+    "message": "Another Quick Part has this short name."
+  },
+  "libraryWinErrKeyBad": {
+    "message": "This shortcut key cannot be used."
+  },
+  "libraryWinErrKeyTaken": {
+    "message": "Another Quick Part has this shortcut key."
+  },
+  "libraryWinErrCategoryLong": {
+    "message": "The category is too long (at most 60 characters)."
+  },
+  "libraryWinErrTooBig": {
+    "message": "The content is too big."
+  },
+  "libraryWinErrTooDeep": {
+    "message": "The content is nested too deeply."
+  },
+  "libraryWinErrEmpty": {
+    "message": "The content is empty."
+  },
+  "libraryWinErrRules": {
+    "message": "The content has formatting that other mail programs cannot show and that could not be converted."
+  },
+  "libraryWinErrPictureSize": {
+    "message": "A linked picture has no size."
+  },
+  "libraryWinErrHiddenAddress": {
+    "message": "It loads a background picture, or a second version of a picture, from the internet. Such pictures cannot be kept."
+  },
+  "libraryWinErrPictures": {
+    "message": "It has more than 20 pictures."
+  },
+  "libraryWinErrPictureBig": {
+    "message": "A picture is too big (at most 8 MB)."
+  },
+  "libraryWinErrPictureBad": {
+    "message": "A picture cannot be read."
+  },
+  "libraryWinErrFull": {
+    "message": "The library is full (500 Quick Parts, 25 MB)."
+  },
+  "libraryWinErrTwice": {
+    "message": "It is in the file twice."
+  },
+  "libraryWinErrSame": {
+    "message": "It is already there."
+  },
+  "libraryWinErrGone": {
+    "message": "This Quick Part is no longer there."
+  },
+  "libraryWinErrOther": {
+    "message": "It cannot be kept."
+  },
+  "libraryWinFileTooLarge": {
+    "message": "The file is too large to be a file of Quick Parts."
+  },
+  "libraryWinFileNotJson": {
+    "message": "The file is damaged or is not a file of Quick Parts."
+  },
+  "libraryWinFileNotBlocks": {
+    "message": "This is not a file of Quick Parts."
+  },
+  "libraryWinFileVersion": {
+    "message": "The file comes from a newer version and cannot be read."
+  },
+  "libraryWinFileNothing": {
+    "message": "Nothing in the file can be used."
+  },
+  "libraryWinFileEmpty": {
+    "message": "There are no Quick Parts in the file."
+  },
+  "groupQuickParts": {
+    "message": "Quick Parts"
+  },
+  "blocksOpen": {
+    "message": "Quick Parts…"
+  },
+  "blocksSaveSelection": {
+    "message": "Save selection to Quick Parts"
+  },
+  "blocksExpand": {
+    "message": "Insert by short name (F3)"
+  },
+  "errorNoShortName": {
+    "message": "No short name of a Quick Part stands before the cursor."
+  },
+  "errorBlockNeedsWindow": {
+    "message": "This Quick Part has fields that the message cannot fill. Insert it from the Quick Parts window."
+  },
+  "errorBlockRefused": {
+    "message": "This Quick Part cannot be inserted as it is stored."
   }
 }

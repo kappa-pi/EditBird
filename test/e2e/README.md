@@ -54,6 +54,7 @@ as one check.
 | `reading.js` | `winmail.dat` in a shown message: body, pictures, files, Save and Open, cards, limits, hostile content, reply and forward, the settings. It builds its messages, stores them in Local Folders/TestReading and needs `CS_E2E_OUT` |
 | `replyheader.js` | the reply header in compose windows: reply, reply all and forward, the header's HTML, original and signature byte-equal, caret, undo and redo, the options, windows left alone, the stored message. It stores its messages in Local Folders/TestHeader and needs `CS_E2E_OUT` |
 | `mentions.js` | the list behind `@`: keys and click, the link, undo and redo, the recipient, Backspace, Greek names, places with no list, plain text, drafts and sent messages taken while it is open, hostile and long names, a low window, the option, 5,000 contacts. Makes the address books MentionsTest, MentionsOdd and MentionsBig in the test profile; needs `CS_E2E_OUT` |
+| `library.js` | the Quick Parts window: saving a selection (text, cells, list items, pictures), inserting with and without fields, undo and redo, F3 with a short name, hostile and imported blocks, quotes, two compose windows, plain text, the context menu, the stored message. The file picker is replaced by one that answers by itself; needs `CS_E2E_OUT` |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not

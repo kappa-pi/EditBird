@@ -39,15 +39,23 @@ function setUp() {
   return ready;
 }
 
+// Saving a selection as a Quick Part is offered on a selection only.
+async function offerSave(info, plain) {
+  await browser.menus.update("blocks-save", { visible: !plain && !!info.selectionText });
+  await browser.menus.refresh();
+}
+
 // In a plain-text message the menu has no entries of the add-on.
 async function fitMenu(info, tab) {
   if (!tab || !info.contexts.includes("compose_body")) return;
   await ready;
   const plain = (await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false)) === true;
+  await offerSave(info, plain);
   if (plain === hidden) return;
   hidden = plain;
   for (const entry of MENU) await browser.menus.update(idOf(entry), { visible: !plain });
   await browser.menus.refresh();
+  await offerSave(info, plain);
 }
 
 // ---- compose windows that were open before the add-on was installed, updated or switched on ----

@@ -39,6 +39,9 @@ export const ACTIONS = Object.freeze({
   "paste-again-keep": again("keep"),
   "paste-again-merge": again("merge"),
   "paste-again-text": again("text"),
+  "blocks-save": ["blocks.saveSelection"],
+  "blocks-window": ["blocks.window"],
+  "blocks-expand": ["blocks.expand"],
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -58,6 +61,9 @@ export const MENU = Object.freeze([
   { title: "groupPaste", items: ["paste-next-keep", "paste-next-merge", "paste-next-text", "paste-again-keep",
     "paste-again-merge", "paste-again-text"] },
   PIN,
+  "blocks-save",
+  "blocks-window",
+  "blocks-expand",
 ]);
 
 export const TITLES = Object.freeze({
@@ -70,4 +76,5 @@ export const TITLES = Object.freeze({
   "hr": "horizontalLine", [PIN]: "openPinned",
   "paste-next-keep": "pasteNextKeep", "paste-next-merge": "pasteNextMerge", "paste-next-text": "pasteNextText",
   "paste-again-keep": "pasteAgainKeep", "paste-again-merge": "pasteAgainMerge", "paste-again-text": "pasteAgainText",
+  "blocks-save": "blocksSaveSelection", "blocks-window": "blocksOpen", "blocks-expand": "blocksExpand",
 });

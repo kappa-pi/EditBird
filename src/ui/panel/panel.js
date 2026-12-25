@@ -379,6 +379,11 @@ const insertTab = () => [
   h("fieldset", {}, h("legend", { "data-i18n": "groupPaste" }),
     pasteRow("paste-next", "paste.next", "pasteNextLabel", (next) => next),
     pasteRow("paste-again", "paste.again", "pasteAgainLabel", (next, again) => again)),
+  h("fieldset", {}, h("legend", { "data-i18n": "groupQuickParts" }),
+    row("groupQuickParts",
+      button("blocks-window", "blocksOpen", word("blocksOpen"), () => run("blocks.window"), { "data-any-mode": "" }),
+      button("blocks-save", "blocksSaveSelection", word("blocksSaveSelection"), () => run("blocks.saveSelection")),
+      button("blocks-expand", "blocksExpand", word("blocksExpand"), () => run("blocks.expand"), { "data-any-mode": "" }))),
   h("p", { "data-i18n": "insertNative" }),
   h("ul", {}, ...["nativeLink", "nativeSymbols", "nativeUnderline", "nativePage"].map((name) => h("li", { "data-i18n": name }))),
 ];
@@ -440,6 +445,8 @@ function show(state) {
   shown = key;
   const plain = state?.plainText === true;
   for (const control of document.querySelectorAll("main button, main input, main select")) control.disabled = plain || !state;
+  // Quick Parts also serve a plain-text message.
+  for (const control of document.querySelectorAll("main [data-any-mode]")) control.disabled = !state;
   const condition = document.getElementById("condition"), now = !state ? msg("errorNotReady")
     : plain ? msg("errorPlainText") : state.inFence ? msg("conditionFence") : "";
   // a notice hides the condition, so a new condition ends an old notice
