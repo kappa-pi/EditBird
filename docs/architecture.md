@@ -12,7 +12,7 @@ the message document; everything with fields lives in extension pages.
 | `src/reading/` | extension pages or message display, and Node.js for tests | decodes winmail.dat; pure functions, see `docs/reading.md` |
 | `src/compose/` | compose window (compose scripts) | reads the selection, listens, applies results |
 | `src/background.js` | event page (module) | context menu, shortcuts, the pinned window; holds no state that matters |
-| `src/ui/` | extension pages | panel, pinned window, options (`docs/ui.md`) |
+| `src/ui/` | extension pages | panel, pinned window, options (`docs/ui.md`), picture window (`docs/picture-window.md`) |
 | `src/vendor/` | compose window | unmodified third-party files, see `VENDOR.md` |
 
 ## The message changes only through `execCommand`
@@ -270,3 +270,9 @@ window counts as "not modified" afterwards only when nothing but that insert cha
 `src/compose/mention.js` lists address book matches behind `@` in the writer's own text and asks the
 event page (`src/ui/mention/background.js`) for them and for the recipient changes. The list is drawn
 by an adopted style sheet and is no part of the document. See [mentions.md](mentions.md).
+
+## Picture window
+
+`src/compose/picture-window.js` answers the two messages of the page (`picture-read`, `picture-apply`) and registers
+`picture.window`; one apply is one `insertHTML` through the door. `src/ui/picture/background.js` opens one window for
+each compose window and closes it with that window. See [picture-window.md](picture-window.md).

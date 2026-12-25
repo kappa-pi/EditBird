@@ -1123,5 +1123,389 @@
   },
   "errorLevel": {
     "message": "Η αρίθμηση δεν έχει τέτοιο επίπεδο."
+  },
+  "pictureWinTitle": {
+    "message": "Επεξεργασία εικόνας"
+  },
+  "pictureWinWorking": {
+    "message": "Γίνεται επεξεργασία…"
+  },
+  "pictureWinPreview": {
+    "message": "Η εικόνα"
+  },
+  "pictureWinFrame": {
+    "message": "Πλαίσιο περικοπής"
+  },
+  "pictureWinHandleNW": {
+    "message": "Λαβή περικοπής επάνω αριστερά"
+  },
+  "pictureWinHandleN": {
+    "message": "Λαβή περικοπής επάνω"
+  },
+  "pictureWinHandleNE": {
+    "message": "Λαβή περικοπής επάνω δεξιά"
+  },
+  "pictureWinHandleE": {
+    "message": "Λαβή περικοπής δεξιά"
+  },
+  "pictureWinHandleSE": {
+    "message": "Λαβή περικοπής κάτω δεξιά"
+  },
+  "pictureWinHandleS": {
+    "message": "Λαβή περικοπής κάτω"
+  },
+  "pictureWinHandleSW": {
+    "message": "Λαβή περικοπής κάτω αριστερά"
+  },
+  "pictureWinHandleW": {
+    "message": "Λαβή περικοπής αριστερά"
+  },
+  "pictureWinRemote": {
+    "message": "Εικόνα $1 × $2 px που δεν φορτώνεται σε αυτό το παράθυρο."
+  },
+  "pictureWinRemoteNoSize": {
+    "message": "Εικόνα που δεν φορτώνεται σε αυτό το παράθυρο."
+  },
+  "pictureWinResult": {
+    "message": "Όπως θα σταλεί"
+  },
+  "pictureWinCrop": {
+    "message": "Περικοπή και περιστροφή"
+  },
+  "pictureWinRatio": {
+    "message": "Αναλογίες"
+  },
+  "pictureWinRatioFree": {
+    "message": "Ελεύθερες"
+  },
+  "pictureWinRatioOriginal": {
+    "message": "Αρχικές"
+  },
+  "pictureWinCropX": {
+    "message": "Από αριστερά (px)"
+  },
+  "pictureWinCropY": {
+    "message": "Από επάνω (px)"
+  },
+  "pictureWinCropW": {
+    "message": "Πλάτος περικοπής (px)"
+  },
+  "pictureWinCropH": {
+    "message": "Ύψος περικοπής (px)"
+  },
+  "pictureWinRowTurn": {
+    "message": "Περιστροφή και αναστροφή"
+  },
+  "pictureWinTurnLeft": {
+    "message": "Περιστροφή αριστερά κατά 90°"
+  },
+  "pictureWinTurnRight": {
+    "message": "Περιστροφή δεξιά κατά 90°"
+  },
+  "pictureWinMirrorH": {
+    "message": "Οριζόντια αναστροφή"
+  },
+  "pictureWinMirrorV": {
+    "message": "Κατακόρυφη αναστροφή"
+  },
+  "pictureWinRowHistory": {
+    "message": "Αναίρεση και επαναφορά"
+  },
+  "pictureWinUndo": {
+    "message": "Αναίρεση"
+  },
+  "pictureWinRedo": {
+    "message": "Ακύρωση αναίρεσης"
+  },
+  "pictureWinReset": {
+    "message": "Επαναφορά εικόνας"
+  },
+  "pictureWinSize": {
+    "message": "Μέγεθος"
+  },
+  "pictureWinWidth": {
+    "message": "Πλάτος"
+  },
+  "pictureWinHeight": {
+    "message": "Ύψος"
+  },
+  "pictureWinUnit": {
+    "message": "Μονάδα"
+  },
+  "pictureWinUnitPx": {
+    "message": "px"
+  },
+  "pictureWinUnitCm": {
+    "message": "εκ."
+  },
+  "pictureWinPercent": {
+    "message": "Κλίμακα (% του αρχικού)"
+  },
+  "pictureWinLock": {
+    "message": "Κλείδωμα αναλογιών"
+  },
+  "pictureWinEnlarge": {
+    "message": "Να επιτρέπεται μέγεθος μεγαλύτερο από το αρχικό"
+  },
+  "pictureWinWeight": {
+    "message": "Συμπίεση"
+  },
+  "pictureWinPreset": {
+    "message": "Ανάλυση"
+  },
+  "pictureWinPresetAll": {
+    "message": "Διατήρηση όλων των εικονοστοιχείων"
+  },
+  "pictureWinPreset192": {
+    "message": "Οθόνες υψηλής ανάλυσης (192 ppi)"
+  },
+  "pictureWinPreset96": {
+    "message": "Ηλεκτρονικό ταχυδρομείο (96 ppi), μικρότερο"
+  },
+  "pictureWinFormat": {
+    "message": "Μορφή αρχείου"
+  },
+  "pictureWinFormatKeep": {
+    "message": "Όπως είναι"
+  },
+  "pictureWinFormatPng": {
+    "message": "PNG"
+  },
+  "pictureWinFormatJpeg": {
+    "message": "JPEG"
+  },
+  "pictureWinQuality": {
+    "message": "Ποιότητα JPEG (1 έως 100)"
+  },
+  "pictureWinBytes": {
+    "message": "Μέγεθος στο μήνυμα:"
+  },
+  "pictureWinKB": {
+    "message": "$1 KB"
+  },
+  "pictureWinMB": {
+    "message": "$1 MB"
+  },
+  "pictureWinPixels": {
+    "message": "$1 × $2 px"
+  },
+  "pictureWinUnknown": {
+    "message": "άγνωστο"
+  },
+  "pictureWinWarnHeavy": {
+    "message": "Η εικόνα είναι βαριά για μήνυμα ηλεκτρονικού ταχυδρομείου. Μικρότερη ανάλυση ή JPEG τη μικραίνει."
+  },
+  "pictureWinWarnLimit": {
+    "message": "Καμία πλευρά εικόνας δεν μπορεί να ξεπερνά τα 10.000 px."
+  },
+  "pictureWinWarnGif": {
+    "message": "Μια εικόνα GIF που αλλάζει χάνει την κίνησή της."
+  },
+  "pictureWinWarnAlpha": {
+    "message": "Το JPEG δεν έχει διαφάνεια: οι διαφανείς περιοχές γίνονται λευκές."
+  },
+  "pictureWinWarnBurn": {
+    "message": "Τα εφέ που σχεδιάζονται μέσα στην εικόνα δεν αφαιρούνται μετά την εφαρμογή."
+  },
+  "pictureWinPlace": {
+    "message": "Θέση και αναδίπλωση κειμένου"
+  },
+  "pictureWinAlign": {
+    "message": "Στοίχιση"
+  },
+  "pictureWinAlignInline": {
+    "message": "Σε ευθυγράμμιση με το κείμενο"
+  },
+  "pictureWinAlignLeft": {
+    "message": "Αριστερά"
+  },
+  "pictureWinAlignCenter": {
+    "message": "Στο κέντρο"
+  },
+  "pictureWinAlignRight": {
+    "message": "Δεξιά"
+  },
+  "pictureWinWrap": {
+    "message": "Αναδίπλωση κειμένου γύρω από την εικόνα"
+  },
+  "pictureWinHSpace": {
+    "message": "Απόσταση αριστερά και δεξιά (px)"
+  },
+  "pictureWinVSpace": {
+    "message": "Απόσταση επάνω και κάτω (px)"
+  },
+  "pictureWinStyle": {
+    "message": "Περίγραμμα και εφέ"
+  },
+  "pictureWinBorderWidth": {
+    "message": "Πάχος περιγράμματος (στ.)"
+  },
+  "pictureWinBorderStyle": {
+    "message": "Γραμμή περιγράμματος"
+  },
+  "pictureWinBorderSolid": {
+    "message": "Συμπαγής"
+  },
+  "pictureWinBorderDashed": {
+    "message": "Διακεκομμένη"
+  },
+  "pictureWinBorderDotted": {
+    "message": "Διάστικτη"
+  },
+  "pictureWinBorderDouble": {
+    "message": "Διπλή"
+  },
+  "pictureWinBorderColor": {
+    "message": "Χρώμα περιγράμματος"
+  },
+  "pictureWinShadow": {
+    "message": "Σκιά"
+  },
+  "pictureWinRadius": {
+    "message": "Στρογγυλεμένες γωνίες (px)"
+  },
+  "pictureWinEffect": {
+    "message": "Σκιά και γωνίες"
+  },
+  "pictureWinEffectBurn": {
+    "message": "Σχεδιασμένες μέσα στην εικόνα"
+  },
+  "pictureWinEffectStyle": {
+    "message": "Ως στυλ (δεν εμφανίζονται στο κλασικό Outlook)"
+  },
+  "pictureWinText": {
+    "message": "Κείμενο και σύνδεσμος"
+  },
+  "pictureWinAltText": {
+    "message": "Εναλλακτικό κείμενο"
+  },
+  "pictureWinCaption": {
+    "message": "Λεζάντα"
+  },
+  "pictureWinLink": {
+    "message": "Σύνδεσμος"
+  },
+  "pictureWinRowButtons": {
+    "message": "Κουμπιά παραθύρου"
+  },
+  "pictureWinApply": {
+    "message": "Εφαρμογή"
+  },
+  "pictureWinOk": {
+    "message": "OK"
+  },
+  "pictureWinCancel": {
+    "message": "Άκυρο"
+  },
+  "pictureWinApplied": {
+    "message": "Εφαρμόστηκε στο μήνυμα."
+  },
+  "pictureWinNoPixels": {
+    "message": "Αυτό το παράθυρο δεν έχει την ίδια την εικόνα: μπορούν να αλλάξουν μόνο το μέγεθος, η στοίχιση και το κείμενο."
+  },
+  "pictureWinQuoted": {
+    "message": "Η εικόνα βρίσκεται σε παρατιθέμενο μήνυμα ή σε υπογραφή. Δεν αλλάζει."
+  },
+  "pictureWinRowQuestion": {
+    "message": "Απαντήσεις"
+  },
+  "pictureWinAskDiscard": {
+    "message": "Οι αλλαγές σας δεν έχουν εφαρμοστεί. Να κλείσει το παράθυρο χωρίς αυτές;"
+  },
+  "pictureWinAskChanged": {
+    "message": "Το μήνυμα άλλαξε από τότε που το παράθυρο διάβασε την εικόνα."
+  },
+  "pictureWinAskGone": {
+    "message": "Η εικόνα δεν βρίσκεται πια στη θέση της στο μήνυμα."
+  },
+  "pictureWinApplyAnyway": {
+    "message": "Εφαρμογή στην εικόνα όπως είναι τώρα"
+  },
+  "pictureWinReread": {
+    "message": "Νέα ανάγνωση της εικόνας (χάνονται οι αλλαγές μου)"
+  },
+  "pictureWinDiscard": {
+    "message": "Κλείσιμο χωρίς εφαρμογή"
+  },
+  "pictureWinKeep": {
+    "message": "Επιστροφή στο παράθυρο"
+  },
+  "pictureWinErrNoPicture": {
+    "message": "Δεν υπάρχει εικόνα για επεξεργασία. Κάντε δεξί κλικ σε μια εικόνα του μηνύματος και ανοίξτε ξανά το παράθυρο."
+  },
+  "pictureWinErrGone": {
+    "message": "Η εικόνα δεν υπάρχει πια στο μήνυμα."
+  },
+  "pictureWinErrChanged": {
+    "message": "Το μήνυμα άλλαξε. Δεν εφαρμόστηκε τίποτα."
+  },
+  "pictureWinErrFence": {
+    "message": "Το παρατιθέμενο κείμενο και οι υπογραφές δεν αλλάζουν."
+  },
+  "pictureWinErrPlainText": {
+    "message": "Ένα μήνυμα απλού κειμένου δεν έχει εικόνες για επεξεργασία."
+  },
+  "pictureWinErrNotReady": {
+    "message": "Το παράθυρο του μηνύματος δεν αποκρίνεται."
+  },
+  "pictureWinErrNotApplied": {
+    "message": "Η αλλαγή δεν μπόρεσε να εφαρμοστεί. Το μήνυμα έμεινε όπως ήταν."
+  },
+  "pictureWinErrNotRestored": {
+    "message": "Η αλλαγή απέτυχε και το μήνυμα δεν μπόρεσε να επανέλθει. Χρησιμοποιήστε την Αναίρεση στο μήνυμα."
+  },
+  "pictureWinErrBadArgument": {
+    "message": "Αυτή η τιμή δεν γίνεται δεκτή."
+  },
+  "pictureWinErrUnknown": {
+    "message": "Παρουσιάστηκε πρόβλημα. Δεν εφαρμόστηκε τίποτα."
+  },
+  "pictureWinErrDecode": {
+    "message": "Η εικόνα δεν μπορεί να ανοίξει εδώ (κατεστραμμένη ή πολύ μεγάλη): μπορούν να αλλάξουν μόνο το μέγεθος, η στοίχιση και το κείμενο."
+  },
+  "pictureWinErrEncode": {
+    "message": "Η νέα εικόνα δεν μπορεί να δημιουργηθεί, πιθανώς επειδή είναι πολύ μεγάλη. Δοκιμάστε μικρότερη ανάλυση ή μικρότερη περικοπή."
+  },
+  "pictureWinErrLink": {
+    "message": "Ο σύνδεσμος δεν είναι διεύθυνση: χρησιμοποιήστε https://, http://, mailto:, tel: ή #όνομα."
+  },
+  "pictureWinFrameHint": {
+    "message": "Στο πλαίσιο: τα βέλη το μετακινούν, Shift και βέλη αλλάζουν το μέγεθός του, το πλήκτρο διαστήματος πηγαίνει στην επόμενη λαβή, με Ctrl ανά 10 px."
+  },
+  "pictureWinWarnWebp": {
+    "message": "Το κλασικό Outlook δεν εμφανίζει εικόνες WebP. Επιλέξτε μορφή PNG ή JPEG."
+  },
+  "pictureWinWarnShadowGround": {
+    "message": "Η σχεδιασμένη σκιά βάζει λευκό πίσω από τις διαφανείς περιοχές της εικόνας."
+  },
+  "pictureWinOther": {
+    "message": "Ζητήσατε άλλη εικόνα. Εφαρμόστε ή αναιρέστε πρώτα τις αλλαγές εδώ και ζητήστε την ξανά."
+  },
+  "pictureWinCut": {
+    "message": "Κρατήθηκαν μόνο οι πρώτοι $1 χαρακτήρες."
+  },
+  "pictureWinErrLong": {
+    "message": "Ο κώδικας αυτής της εικόνας είναι πολύ μεγάλος για επεξεργασία εδώ."
+  },
+  "pictureWinErrCaptionSize": {
+    "message": "Το μέγεθος αυτής της εικόνας δεν είναι γνωστό, γι’ αυτό δεν μπορεί να πάρει λεζάντα."
+  },
+  "pictureWinErrNumber": {
+    "message": "Πληκτρολογήστε έναν αριθμό, για παράδειγμα $1."
+  },
+  "pictureWinErrRange": {
+    "message": "Πληκτρολογήστε μια τιμή από $1 έως $2."
+  },
+  "pictureWinErrUnit": {
+    "message": "Αυτό το πεδίο δέχεται τις μονάδες: $1."
+  },
+  "pictureWinErrWhole": {
+    "message": "Πληκτρολογήστε έναν ακέραιο αριθμό."
+  },
+  "pictureWinErrLinkLong": {
+    "message": "Ο σύνδεσμος ξεπερνά τους $1 χαρακτήρες και δεν έγινε δεκτός."
+  },
+  "pictureEdit": {
+    "message": "Επεξεργασία εικόνας…"
   }
 }

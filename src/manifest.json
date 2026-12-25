@@ -69,7 +69,8 @@
         "compose/styles.js",
         "compose/style-keys.js",
         "compose/lists.js",
-        "compose/list-keys.js"
+        "compose/list-keys.js",
+        "compose/picture-window.js"
       ]
     }
   ],
@@ -92,7 +93,8 @@
       "ui/reply-header/background.js",
       "engine/mention.js",
       "ui/mention/background.js",
-      "background.js"
+      "background.js",
+      "ui/picture/background.js"
     ],
     "type": "module"
   },

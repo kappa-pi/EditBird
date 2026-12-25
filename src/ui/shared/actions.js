@@ -64,6 +64,7 @@ export const ACTIONS = Object.freeze({
   "list-outdent": ["list.outdent"],
   "list-restart": ["list.restart"],
   "list-continue": ["list.continue"],
+  "picture-window": ["picture.window"],
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -84,7 +85,7 @@ export const MENU = Object.freeze([
   "painter-apply",
   "hr",
   { title: "groupPicture", items: ["picture-border", "picture-border-none", "picture-shadow", "picture-corners",
-    "picture-size-original"] },
+    "picture-size-original", "picture-window"] },
   { title: "groupPaste", items: ["paste-next-keep", "paste-next-merge", "paste-next-text", "paste-again-keep",
     "paste-again-merge", "paste-again-text"] },
   PIN,
@@ -111,4 +112,5 @@ export const TITLES = Object.freeze({
   "style-quote": "style_quote", "style-code": "style_code", "style-emphasis": "style_emphasis", "style-strong": "style_strong", "style-clear": "styleClear",
   "list-bullets": "listBullets", "list-numbers": "listNumbers", "list-indent": "listIndent", "list-outdent": "listOutdent",
   "list-restart": "listRestart", "list-continue": "listContinue",
+  "picture-window": "pictureEdit",
 });

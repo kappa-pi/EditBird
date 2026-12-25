@@ -19,6 +19,10 @@ const en = JSON.parse(read("_locales/en/messages.json"));
 const el = JSON.parse(read("_locales/el/messages.json"));
 const UI = ["background.js", "ui/panel/panel.js", "ui/panel/styles-tab.js", "ui/panel/lists-tab.js", "ui/options/options.js", "ui/send/send.js",
   ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
+// The picture window. form.js reads the outerHTML of an element it hands to the sanitiser, so it is not
+// among the files that must not name it; its texts are checked with the others.
+const PICTURE = readdirSync(new URL("../../src/ui/picture/", import.meta.url)).filter((f) => f.endsWith(".js")).map((f) => `ui/picture/${f}`);
+UI.push(...PICTURE.filter((path) => path !== "ui/picture/form.js"));
 
 test("settings are checked when read", () => {
   assert.deepEqual(validSettings(undefined), DEFAULTS);
@@ -124,6 +128,7 @@ const commands = () => {
   vm.runInContext(read("compose/paste-hook.js"), context);
   vm.runInContext(read("compose/painter.js"), context);
   vm.runInContext(read("compose/picture.js"), context);
+  vm.runInContext(read("compose/picture-window.js"), context);
   vm.runInContext(read("compose/styles.js"), context);
   vm.runInContext(read("compose/lists.js"), context);
   return context.CS.commands;
@@ -172,10 +177,10 @@ test("both languages have the same texts, and every text that is named exists", 
       assert.ok(value.message.trim(), name);
     }
   }
-  const pages = read("ui/options/options.html") + read("ui/send/send.html");
+  const pages = read("ui/options/options.html") + read("ui/send/send.html") + read("ui/picture/picture.html");
   const named = new Set([...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g),
     ...pages.matchAll(/data-i18n="(\w+)"/g)].map((m) => m[1]));
-  const code = UI.map(read).join("\n");
+  const code = [...UI, "ui/picture/form.js"].map(read).join("\n");
   for (const m of code.matchAll(/(?:msg\(|word\(|"data-i18n": )"(\w+)"/g)) named.add(m[1]);
   for (const name of named) assert.ok(en[name], name);
   // no text that nothing names: the whole name stands in a source file, or its stem does

@@ -63,6 +63,7 @@ and asks in a dialog; on a hidden desktop nobody answers it, and the program han
 | `mentions.js` | the list behind `@`: keys and click, the link, undo and redo, the recipient, Backspace, Greek names, places with no list, plain text, drafts and sent messages taken while it is open, hostile and long names, a low window, the option, 5,000 contacts. Makes the address books MentionsTest, MentionsOdd and MentionsBig in the test profile; needs `CS_E2E_OUT` |
 | `styles.js` | styles and paragraph boxes: every built-in style, own styles, boxes, the keyboard repairs, the quote, the stored messages, their shortcuts, menu entries and the panel page; needs `CS_E2E_OUT` |
 | `listcmds.js` | the `list.*` and `legal.*` commands, the keys in lists, the mail program's own list buttons, a list pasted from Word, the stored messages, the menu entries and the panel page; needs `CS_E2E_OUT` |
+| `picturewin.js` | the picture window: how it opens, crop, turn, size, caption, link, placing, a remote and a quoted picture, a changed and a removed one, two compose windows, the stored message; needs `CS_E2E_OUT` for the last |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not

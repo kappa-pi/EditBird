@@ -110,3 +110,5 @@
 - Mentions: `@` and letters list address book matches at the caret; the chosen name is written as a mail link and the
   person is added to To or Cc, and taken off again with the mention. Backspace cuts a name to the first name. The
   options page switches them off. New permission: `addressBooks`.
+- Picture window: crop, turn and mirror, size and compression, alignment and wrap, border, shadow and rounded corners,
+  alternative text, caption and link.

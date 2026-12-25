@@ -117,6 +117,7 @@ Checked against the compose window of the 153 series:
 | `borderStyles` | the saved borders of pictures, see `docs/pictures.md` |
 | `toolBounds` | `{left, top, width, height}` of the pinned window |
 | `recentColors` | up to eight `#rrggbb`, the last used first |
+| `pictureWindow` | `{unit: "px" \| "cm"}` of the picture window |
 
 Every value is checked when it is read; a wrong one is replaced by the default.
 
@@ -228,3 +229,9 @@ Keys, each one undo step:
 A key whose command is not there stays the editor's.
 
 Test: `test/e2e/listcmds.js`.
+
+## Picture window
+
+One picture of a message: crop, size, placing and text. It opens from "Edit picture…" on the panel's picture page and in
+the "Picture" group of the context menu (command `picture.window`), for the picture that is selected or stands at the
+caret. See `docs/picture-window.md`.

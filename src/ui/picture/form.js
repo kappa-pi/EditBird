@@ -15,8 +15,8 @@ const SHADOW_STYLE = "2pt 2pt 4pt #808080";
 // jsdom, 16,384 take 2.3 s.
 export const MAX_HTML = 8192;
 const DATA_BYTES = /"data:[^"<>]*"/gi;
-// The form of a picture address that the sanitiser keeps.
-const DATA_PICTURE = /^data:(image\/(?:png|jpeg|jpg|gif|bmp|webp))(?:;[a-z0-9=._-]+)*,/i;
+// The form of a raster picture address. The mail program puts the file's name in it, percent-encoded.
+const DATA_PICTURE = /^data:(image\/(?:png|jpeg|jpg|gif|bmp|webp))(?:;[a-z0-9=._%'()!*~-]+)*,/i;
 const MAX_ADDRESS = 500;
 // The largest side the engine takes for a picture.
 const MAX_SIDE = 1000000;

@@ -475,6 +475,9 @@ function pictureTab() {
       h("div", { class: "row" },
         labelled("pictureLock", h("input", { id: "picture-lock", type: "checkbox", checked: "" })),
         button("picture-original", "pictureOriginal", word("pictureOriginal"), () => run("picture.size", { original: true })))),
+    h("div", { class: "row" },
+      // the keyboard stays with the window that opens
+      button("picture-edit", "pictureEdit", word("pictureEdit"), () => run("picture.window", undefined, { left: true })))
   ];
 }
 function showPicture(found, open) {

@@ -1123,5 +1123,389 @@
   },
   "errorLevel": {
     "message": "This numbering has no such level."
+  },
+  "pictureWinTitle": {
+    "message": "Edit picture"
+  },
+  "pictureWinWorking": {
+    "message": "Working…"
+  },
+  "pictureWinPreview": {
+    "message": "The picture"
+  },
+  "pictureWinFrame": {
+    "message": "Crop frame"
+  },
+  "pictureWinHandleNW": {
+    "message": "Top left crop handle"
+  },
+  "pictureWinHandleN": {
+    "message": "Top crop handle"
+  },
+  "pictureWinHandleNE": {
+    "message": "Top right crop handle"
+  },
+  "pictureWinHandleE": {
+    "message": "Right crop handle"
+  },
+  "pictureWinHandleSE": {
+    "message": "Bottom right crop handle"
+  },
+  "pictureWinHandleS": {
+    "message": "Bottom crop handle"
+  },
+  "pictureWinHandleSW": {
+    "message": "Bottom left crop handle"
+  },
+  "pictureWinHandleW": {
+    "message": "Left crop handle"
+  },
+  "pictureWinRemote": {
+    "message": "Picture of $1 × $2 px that this window does not load."
+  },
+  "pictureWinRemoteNoSize": {
+    "message": "A picture that this window does not load."
+  },
+  "pictureWinResult": {
+    "message": "As it will be sent"
+  },
+  "pictureWinCrop": {
+    "message": "Crop and rotate"
+  },
+  "pictureWinRatio": {
+    "message": "Aspect ratio"
+  },
+  "pictureWinRatioFree": {
+    "message": "Free"
+  },
+  "pictureWinRatioOriginal": {
+    "message": "Original"
+  },
+  "pictureWinCropX": {
+    "message": "Left (px)"
+  },
+  "pictureWinCropY": {
+    "message": "Top (px)"
+  },
+  "pictureWinCropW": {
+    "message": "Crop width (px)"
+  },
+  "pictureWinCropH": {
+    "message": "Crop height (px)"
+  },
+  "pictureWinRowTurn": {
+    "message": "Rotate and flip"
+  },
+  "pictureWinTurnLeft": {
+    "message": "Rotate left 90°"
+  },
+  "pictureWinTurnRight": {
+    "message": "Rotate right 90°"
+  },
+  "pictureWinMirrorH": {
+    "message": "Flip horizontal"
+  },
+  "pictureWinMirrorV": {
+    "message": "Flip vertical"
+  },
+  "pictureWinRowHistory": {
+    "message": "Undo and reset"
+  },
+  "pictureWinUndo": {
+    "message": "Undo"
+  },
+  "pictureWinRedo": {
+    "message": "Redo"
+  },
+  "pictureWinReset": {
+    "message": "Reset picture"
+  },
+  "pictureWinSize": {
+    "message": "Size"
+  },
+  "pictureWinWidth": {
+    "message": "Width"
+  },
+  "pictureWinHeight": {
+    "message": "Height"
+  },
+  "pictureWinUnit": {
+    "message": "Unit"
+  },
+  "pictureWinUnitPx": {
+    "message": "px"
+  },
+  "pictureWinUnitCm": {
+    "message": "cm"
+  },
+  "pictureWinPercent": {
+    "message": "Scale (% of original)"
+  },
+  "pictureWinLock": {
+    "message": "Lock aspect ratio"
+  },
+  "pictureWinEnlarge": {
+    "message": "Allow larger than the original"
+  },
+  "pictureWinWeight": {
+    "message": "Compression"
+  },
+  "pictureWinPreset": {
+    "message": "Resolution"
+  },
+  "pictureWinPresetAll": {
+    "message": "Keep all pixels"
+  },
+  "pictureWinPreset192": {
+    "message": "Sharp screens (192 ppi)"
+  },
+  "pictureWinPreset96": {
+    "message": "E-mail (96 ppi), smallest"
+  },
+  "pictureWinFormat": {
+    "message": "Format"
+  },
+  "pictureWinFormatKeep": {
+    "message": "As it is"
+  },
+  "pictureWinFormatPng": {
+    "message": "PNG"
+  },
+  "pictureWinFormatJpeg": {
+    "message": "JPEG"
+  },
+  "pictureWinQuality": {
+    "message": "JPEG quality (1 to 100)"
+  },
+  "pictureWinBytes": {
+    "message": "Size in the message:"
+  },
+  "pictureWinKB": {
+    "message": "$1 KB"
+  },
+  "pictureWinMB": {
+    "message": "$1 MB"
+  },
+  "pictureWinPixels": {
+    "message": "$1 × $2 px"
+  },
+  "pictureWinUnknown": {
+    "message": "unknown"
+  },
+  "pictureWinWarnHeavy": {
+    "message": "This picture is heavy for an e-mail. A lower resolution or JPEG makes it smaller."
+  },
+  "pictureWinWarnLimit": {
+    "message": "No side of a picture can be more than 10,000 px."
+  },
+  "pictureWinWarnGif": {
+    "message": "A changed GIF picture loses its animation."
+  },
+  "pictureWinWarnAlpha": {
+    "message": "JPEG has no transparency: transparent areas become white."
+  },
+  "pictureWinWarnBurn": {
+    "message": "Effects drawn into the picture cannot be taken out after you apply."
+  },
+  "pictureWinPlace": {
+    "message": "Position and text wrapping"
+  },
+  "pictureWinAlign": {
+    "message": "Alignment"
+  },
+  "pictureWinAlignInline": {
+    "message": "In line with text"
+  },
+  "pictureWinAlignLeft": {
+    "message": "Left"
+  },
+  "pictureWinAlignCenter": {
+    "message": "Center"
+  },
+  "pictureWinAlignRight": {
+    "message": "Right"
+  },
+  "pictureWinWrap": {
+    "message": "Wrap text around the picture"
+  },
+  "pictureWinHSpace": {
+    "message": "Distance left and right (px)"
+  },
+  "pictureWinVSpace": {
+    "message": "Distance above and below (px)"
+  },
+  "pictureWinStyle": {
+    "message": "Border and effects"
+  },
+  "pictureWinBorderWidth": {
+    "message": "Border width (pt)"
+  },
+  "pictureWinBorderStyle": {
+    "message": "Border line"
+  },
+  "pictureWinBorderSolid": {
+    "message": "Solid"
+  },
+  "pictureWinBorderDashed": {
+    "message": "Dashed"
+  },
+  "pictureWinBorderDotted": {
+    "message": "Dotted"
+  },
+  "pictureWinBorderDouble": {
+    "message": "Double"
+  },
+  "pictureWinBorderColor": {
+    "message": "Border color"
+  },
+  "pictureWinShadow": {
+    "message": "Shadow"
+  },
+  "pictureWinRadius": {
+    "message": "Rounded corners (px)"
+  },
+  "pictureWinEffect": {
+    "message": "Shadow and corners"
+  },
+  "pictureWinEffectBurn": {
+    "message": "Drawn into the picture"
+  },
+  "pictureWinEffectStyle": {
+    "message": "As style (not shown by classic Outlook)"
+  },
+  "pictureWinText": {
+    "message": "Text and link"
+  },
+  "pictureWinAltText": {
+    "message": "Alt text"
+  },
+  "pictureWinCaption": {
+    "message": "Caption"
+  },
+  "pictureWinLink": {
+    "message": "Link"
+  },
+  "pictureWinRowButtons": {
+    "message": "Window buttons"
+  },
+  "pictureWinApply": {
+    "message": "Apply"
+  },
+  "pictureWinOk": {
+    "message": "OK"
+  },
+  "pictureWinCancel": {
+    "message": "Cancel"
+  },
+  "pictureWinApplied": {
+    "message": "Applied to the message."
+  },
+  "pictureWinNoPixels": {
+    "message": "This window does not have the picture itself: only size, alignment and text can be changed."
+  },
+  "pictureWinQuoted": {
+    "message": "This picture is in a quoted message or a signature. It is not changed."
+  },
+  "pictureWinRowQuestion": {
+    "message": "Answers"
+  },
+  "pictureWinAskDiscard": {
+    "message": "Your changes are not applied. Close without them?"
+  },
+  "pictureWinAskChanged": {
+    "message": "The message changed since this window read the picture."
+  },
+  "pictureWinAskGone": {
+    "message": "The picture is no longer where it was in the message."
+  },
+  "pictureWinApplyAnyway": {
+    "message": "Apply to the picture as it is now"
+  },
+  "pictureWinReread": {
+    "message": "Read the picture again (my changes are lost)"
+  },
+  "pictureWinDiscard": {
+    "message": "Close without applying"
+  },
+  "pictureWinKeep": {
+    "message": "Back to the window"
+  },
+  "pictureWinErrNoPicture": {
+    "message": "There is no picture to edit. Right-click a picture in the message and open this window again."
+  },
+  "pictureWinErrGone": {
+    "message": "The picture is no longer in the message."
+  },
+  "pictureWinErrChanged": {
+    "message": "The message changed. Nothing was applied."
+  },
+  "pictureWinErrFence": {
+    "message": "Quoted text and signatures are not changed."
+  },
+  "pictureWinErrPlainText": {
+    "message": "A plain text message has no pictures to edit."
+  },
+  "pictureWinErrNotReady": {
+    "message": "The message window does not answer."
+  },
+  "pictureWinErrNotApplied": {
+    "message": "The change could not be applied. The message is as it was."
+  },
+  "pictureWinErrNotRestored": {
+    "message": "The change failed and the message could not be put back. Use Undo in the message."
+  },
+  "pictureWinErrBadArgument": {
+    "message": "This value is not accepted."
+  },
+  "pictureWinErrUnknown": {
+    "message": "Something went wrong. Nothing was applied."
+  },
+  "pictureWinErrDecode": {
+    "message": "This picture cannot be opened here (damaged or too large): only size, alignment and text can be changed."
+  },
+  "pictureWinErrEncode": {
+    "message": "The new picture cannot be written, probably because it is too large. Try a lower resolution or a smaller crop."
+  },
+  "pictureWinErrLink": {
+    "message": "The link is not an address: use https://, http://, mailto:, tel: or #name."
+  },
+  "pictureWinFrameHint": {
+    "message": "In the frame: arrows move it, Shift and arrows resize it, Space goes to the next handle, Ctrl takes 10 px at a time."
+  },
+  "pictureWinWarnWebp": {
+    "message": "Classic Outlook does not show WebP pictures. Choose PNG or JPEG as the format."
+  },
+  "pictureWinWarnShadowGround": {
+    "message": "The drawn shadow puts white behind the transparent areas of the picture."
+  },
+  "pictureWinOther": {
+    "message": "You asked for another picture. Apply or undo the changes here first, then ask again."
+  },
+  "pictureWinCut": {
+    "message": "Only the first $1 characters were kept."
+  },
+  "pictureWinErrLong": {
+    "message": "The code of this picture is too long to be edited here."
+  },
+  "pictureWinErrCaptionSize": {
+    "message": "The size of this picture is not known, so it cannot get a caption."
+  },
+  "pictureWinErrNumber": {
+    "message": "Type a number, such as $1."
+  },
+  "pictureWinErrRange": {
+    "message": "Type a value from $1 to $2."
+  },
+  "pictureWinErrUnit": {
+    "message": "This field takes these units: $1."
+  },
+  "pictureWinErrWhole": {
+    "message": "Type a whole number."
+  },
+  "pictureWinErrLinkLong": {
+    "message": "The link is longer than $1 characters and was not taken."
+  },
+  "pictureEdit": {
+    "message": "Edit picture…"
   }
 }
