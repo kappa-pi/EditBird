@@ -330,14 +330,17 @@ async function suite() {
       await sleep(100);
       t.ok("Ctrl+" + key + " at a caret: the text typed next has the format", html(win) === "<p>alpha be" + open + "Qw" + close + "ta gamma</p>", html(win));
     }
-    // inside a quote or a signature the mail program's own bold, italic and underline run as they are
+    // inside a fenced part the mail program's own commands run as they are
     const FENCED = [
       ["a quote", "<p>mine</p><blockquote type=\"cite\"><p>beta gamma</p></blockquote>"],
       ["a signature", "<p>mine</p><div class=\"moz-signature\">beta gamma</div>"],
+      ["a reply line", "<p>mine</p><div class=\"moz-cite-prefix\">beta gamma</div>"],
+      ["a forwarded message", "<p>mine</p><div class=\"moz-forward-container\"><p>beta gamma</p></div>"],
     ];
     const OWN_THERE = [
       ["Ctrl+B", () => pressKey(win, "b", { Control: true }), "b"], ["italic button", () => button("italicButton"), "i"],
-      ["menu underline", () => item("cmd_underline"), "u"],
+      ["menu underline", () => item("cmd_underline"), "u"], ["menu strikethrough", () => item("cmd_strikethrough"), "strike"],
+      ["menu superscript", () => item("cmd_superscript"), "sup"], ["menu subscript", () => item("cmd_subscript"), "sub"],
     ];
     for (const [where, source] of FENCED) {
       for (const [name, go, tag] of OWN_THERE) {
@@ -352,6 +355,20 @@ async function suite() {
         t.ok(name + " in " + where + ": the mail program's own, one step, no mark",
           h1 === source.replace("beta", "<" + tag + ">beta</" + tag + ">") && n === 1 && badge !== "!", { h1, n, badge });
       }
+    }
+    // the reply line and the quote behind it: two fenced parts, no own text
+    const both = "<p>mine</p><div class=\"moz-cite-prefix\">beta</div><blockquote type=\"cite\"><p>gamma</p></blockquote>";
+    for (const [name, go, tag] of OWN_THERE) {
+      await fixture(win, both);
+      selText(editorDoc(win), "beta", "gamma");
+      focusEditor(win);
+      await sleep(300);
+      go();
+      const h1 = await changed(win, both), n = countUndo(win).n;
+      await sleep(400);
+      const badge = actionButton(win).getAttribute("badge");
+      t.ok(name + " in a reply line and its quote: the mail program's own, one step, no mark",
+        h1 === both.replace("beta", `<${tag}>beta</${tag}>`).replace("gamma", `<${tag}>gamma</${tag}>`) && n === 1 && badge !== "!", { h1, n, badge });
     }
     // a selection that reaches out of the quote is for the add-on: it changes the writer's own text only
     const across = "<p>mine</p><blockquote type=\"cite\"><p>beta</p></blockquote>";

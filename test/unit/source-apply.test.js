@@ -112,13 +112,13 @@ test("the block number in the list counts blocks, not comments", () => {
   assert.match(result.removed[0].where, /^block 2: p/);
 });
 
-test("an edited quote is cleaned and reported", () => {
+test("in an edited quote only the edit is cleaned and reported", () => {
   const root = body(reply);
   const made = textOf(root);
-  const result = prepare(made.text.replace("Dear all", "Hello"), made.folds, { root, run: whole(root) });
+  const result = prepare(made.text.replace("Dear all", '<b onclick="x()">Hello</b>'), made.folds, { root, run: whole(root) });
   assert.deepEqual(result.change.map((e) => [e.kind, e.part]), [["fence", "quote"]]);
-  assert.ok(found(result, "tag", "style").length);
-  assert.doesNotMatch(html(result.nodes), /<style/);
+  assert.deepEqual(result.removed.map((r) => [r.kind, r.name]), [["attribute", "onclick"]]);
+  assert.match(html(result.nodes), /<style/);
 });
 
 test("lint is the output rules of the cleaned result", () => {

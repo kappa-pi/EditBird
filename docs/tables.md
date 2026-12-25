@@ -193,6 +193,7 @@ writer and is never changed by a style, with one exception below.
 | Text colour and bold of the cells | the style's; none where it sets none | as above | none; header cells bold |
 | First row, style with a header | `th`, bold, centred | `th`, bold; an alignment set since stays | stays a header |
 | First row, style without one | data cells | stays as it is | stays as it is |
+| Alignment of the header cells | centred only where the cell has none; one the writer set stays | stays | stays |
 | Alignment of other cells | stays | stays | stays |
 | Formats inside the cells | stay, except text colours where the style sets one | the same | stay |
 
@@ -221,6 +222,12 @@ the elements that only give a look. `save` works on a copy in the one form of `n
 model inserted again gives exactly that HTML. Lengths are kept in pt, widths and heights in px or
 %, colours as `#rrggbb` and lines up to 6 pt; `save` converts other forms, `validate` refuses
 them.
+
+Two more rules make a model fit for every program: every cell has a width (a table without widths
+needs `measured`), and every font stack ends in a generic family and has its names with spaces in
+quotes. `save` writes the stacks so; `validate` refuses a model that breaks a rule.
+`reason(errors)` names the first of them as `"font"`, `"width"` or `"other"`, and
+`fontStack(text)` gives one stack in that form.
 
 With `text: true` a picture is kept when its data is in the table itself (`data:` with PNG, JPEG
 or GIF in base64) and it has `width` and `height`.

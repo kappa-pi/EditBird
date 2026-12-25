@@ -21,6 +21,7 @@ Only the Python standard library is used.
 """
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -88,7 +89,8 @@ def read(path):
 
 
 def main():
-    sys.stdout.reconfigure(encoding="utf-8")
+    # a page can hold half of a surrogate pair, which UTF-8 has no bytes for
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     if len(sys.argv) < 3:
         print(__doc__)
         return 2
@@ -120,7 +122,7 @@ def main():
     result = run_script(port, script, arg, seconds)
     name = os.path.splitext(os.path.basename(test))[0]
     if out_dir:
-        with open(os.path.join(out_dir, name + ".json"), "w", encoding="utf-8") as f:
+        with open(os.path.join(out_dir, name + ".json"), "w", encoding="utf-8", errors="backslashreplace") as f:
             json.dump(result, f, ensure_ascii=False, indent=1)
     if not result.get("ok"):
         print("SCRIPT ERROR", result.get("e"), "\n", (result.get("stack") or "")[:1500])
@@ -130,12 +132,17 @@ def main():
         print(json.dumps(value, ensure_ascii=False, indent=1))
         return 0
     print("\n".join(value["lines"]))
-    for path in value.get("eml", []):
+    for entry in value.get("eml", []):
+        # a path, or {path, errors}: the rules this message is known to break, no more and no fewer
+        path, known = (entry["path"], sorted(entry["errors"])) if isinstance(entry, dict) else (entry, [])
         lint = subprocess.run(["node", os.path.join(REPO, "tools", "lint-output.mjs"), path],
                               capture_output=True, text=True, encoding="utf-8")
-        verdict = "PASS" if lint.returncode == 0 else "FAIL"
-        value["passed" if lint.returncode == 0 else "failed"] += 1
-        print(verdict + " lint-output " + os.path.basename(path) + ", exit " + str(lint.returncode))
+        broken = sorted(set(re.findall(r": error \[([\w-]+)\]", lint.stdout)))
+        good = broken == known and lint.returncode == (1 if known else 0)
+        verdict = "PASS" if good else "FAIL"
+        value["passed" if good else "failed"] += 1
+        print(verdict + " lint-output " + os.path.basename(path) + ", exit " + str(lint.returncode)
+              + (", known: " + " ".join(known) if known else ""))
         print("\n".join("  " + line.replace(path, os.path.basename(path)) for line in lint.stdout.splitlines()))
     print(name + ": PASS " + str(value.get("passed", "?")) + " / FAIL " + str(value.get("failed", "?")))
     return 1 if value.get("failed") else 0

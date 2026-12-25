@@ -309,3 +309,22 @@ test("the mark of a table style survives copy and paste when it can be read", ()
     assert.equal(pasted().hasAttribute("data-cs-table-style"), false, text.slice(0, 20));
   }
 });
+
+test("a fallback keeps to the closed list and brings no mark of a fence", () => {
+  const html = '<style>p {color: red}</style><section>one<nobr>two</nobr></section><blockquote type="cite" cite="mid:a@x"><dl><dt>three</dt></dl></blockquote>'
+    + '<p><img src="cid:a@x"></p>';
+  const parts = [[CS.paste.clean, "boxes"], [CS.paste.officeCss, "createStyles"]];
+  for (const [owner, name] of parts) {
+    const kept = owner[name];
+    owner[name] = () => { throw new Error("broken on purpose"); };
+    try {
+      const result = run({ html, plain: "" });
+      assert.ok(result.warnings.some((w) => w.id === "fallback"), name);
+      assert.doesNotMatch(result.html, /<(?:section|nobr|dl|dt)|type=|cite=|cid:/, name);
+      assert.match(result.html, /one/);
+      assert.match(result.html, /three/);
+    } finally {
+      owner[name] = kept;
+    }
+  }
+});

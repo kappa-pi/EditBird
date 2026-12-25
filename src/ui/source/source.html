@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title data-i18n="sourceWinTitle"></title>
+    <link rel="stylesheet" href="source.css">
+    <script src="../../vendor/purify.min.js"></script>
+    <script src="../../engine/css-text.js"></script>
+    <script src="../../engine/sanitize.js"></script>
+    <script src="../../engine/output-rules.js"></script>
+    <script src="../../engine/island.js"></script>
+    <script src="../../engine/source.js"></script>
+    <script type="module" src="source.js"></script>
+  </head>
+  <body>
+    <main id="main">
+      <div class="bar">
+        <label class="pair"><span data-i18n="sourceWinScope"></span>
+          <select id="scope">
+            <option value="own" data-i18n="sourceWinScopeOwn"></option>
+            <option value="whole" data-i18n="sourceWinScopeWhole"></option>
+          </select>
+        </label>
+        <label class="pair"><input type="checkbox" id="wrap"><span data-i18n="sourceWinWrap"></span></label>
+        <div role="toolbar" class="row" data-i18n-label="sourceWinTools">
+          <button type="button" id="smaller" data-i18n-title="sourceWinSmaller">A&#8722;</button>
+          <button type="button" id="larger" data-i18n-title="sourceWinLarger">A+</button>
+          <button type="button" id="open-find" data-i18n="sourceWinFind"></button>
+          <button type="button" id="open-replace" data-i18n="sourceWinReplaceOpen"></button>
+          <button type="button" id="open-line" data-i18n="sourceWinGoToOpen"></button>
+        </div>
+      </div>
+
+      <div id="notice" role="status"></div>
+      <p id="warning" data-i18n="sourceWinWholeWarning" hidden></p>
+
+      <div id="find-bar" class="bar" role="search" data-i18n-label="sourceWinFind" hidden>
+        <label class="pair"><span data-i18n="sourceWinFindLabel"></span>
+          <input type="text" id="query" autocomplete="off" spellcheck="false"></label>
+        <label class="pair replacing"><span data-i18n="sourceWinReplaceLabel"></span>
+          <input type="text" id="replacement" autocomplete="off" spellcheck="false"></label>
+        <label class="pair"><input type="checkbox" id="match-case"><span data-i18n="sourceWinMatchCase"></span></label>
+        <div role="toolbar" class="row" data-i18n-label="sourceWinFind">
+          <button type="button" id="next" data-i18n="sourceWinNext"></button>
+          <button type="button" id="previous" data-i18n="sourceWinPrevious"></button>
+          <button type="button" id="replace" class="replacing" data-i18n="sourceWinReplace"></button>
+          <button type="button" id="replace-all" class="replacing" data-i18n="sourceWinReplaceAll"></button>
+          <button type="button" id="close-find" data-i18n="sourceWinClose"></button>
+        </div>
+        <span id="found" role="status"></span>
+      </div>
+
+      <div id="line-bar" class="bar" hidden>
+        <label class="pair"><span data-i18n="sourceWinLine"></span>
+          <input type="text" id="line" class="number" inputmode="numeric" autocomplete="off"></label>
+        <div role="toolbar" class="row" data-i18n-label="sourceWinGoToOpen">
+          <button type="button" id="go" data-i18n="sourceWinGo"></button>
+          <button type="button" id="close-line" data-i18n="sourceWinClose"></button>
+        </div>
+        <span id="line-note" role="status"></span>
+      </div>
+
+      <ul id="parts-before" class="parts" data-i18n-label="sourceWinBefore" hidden></ul>
+      <div id="editor">
+        <div id="gutter" aria-hidden="true"><div></div></div>
+        <div id="field">
+          <div id="band" aria-hidden="true" hidden></div>
+          <textarea id="source" wrap="soft" spellcheck="false" autocomplete="off" autocapitalize="off" dir="ltr"
+                    data-i18n-label="sourceWinEditor" aria-describedby="hint"></textarea>
+          <div id="mirror" aria-hidden="true"></div>
+        </div>
+      </div>
+      <ul id="parts-after" class="parts" data-i18n-label="sourceWinAfter" hidden></ul>
+
+      <section id="kept" data-i18n-label="sourceWinKept" hidden>
+        <div class="bar"><span data-i18n="sourceWinKept"></span>
+          <button type="button" id="kept-drop" data-i18n="sourceWinKeptDrop"></button></div>
+        <textarea id="kept-text" readonly rows="4" spellcheck="false" dir="ltr" data-i18n-label="sourceWinKept"></textarea>
+      </section>
+
+      <section id="pane" data-i18n-label="sourceWinReports">
+        <div id="summary" role="status"></div>
+        <ul id="reports" data-i18n-label="sourceWinReports"></ul>
+      </section>
+
+      <div id="status">
+        <span id="position"></span>
+        <span id="counts"></span>
+        <span id="hint" data-i18n="sourceWinTabHint"></span>
+        <span id="working" role="status" hidden data-i18n="sourceWinWorking"></span>
+      </div>
+
+      <div class="bar end">
+        <div role="toolbar" class="row" data-i18n-label="sourceWinActions">
+          <button type="button" id="read" data-i18n="sourceWinRead"></button>
+          <button type="button" id="check" data-i18n="sourceWinCheck"></button>
+          <button type="button" id="apply" data-i18n="sourceWinApply"></button>
+          <button type="button" id="ok" class="default" data-i18n="sourceWinOk"></button>
+          <button type="button" id="cancel" data-i18n="sourceWinCancel"></button>
+        </div>
+      </div>
+    </main>
+
+    <div id="ask" hidden>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text">
+        <h2 id="ask-title"></h2>
+        <p id="ask-text"></p>
+        <ul id="ask-list" aria-labelledby="ask-title"></ul>
+        <div role="toolbar" class="row" id="ask-buttons" data-i18n-label="sourceWinActions"></div>
+      </div>
+    </div>
+  </body>
+</html>

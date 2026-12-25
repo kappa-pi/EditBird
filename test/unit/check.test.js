@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { performance } from "node:perf_hooks";
 import { JSDOM } from "jsdom";
 import "../../src/engine/css-text.js";
 import "../../src/engine/output-rules.js";
@@ -147,6 +148,18 @@ test("a root that is no body is checked itself", () => {
   const table = body("<table><tr><td></td></tr></table>").querySelector("table");
   const found = CS.check.run(table);
   assert.deepEqual(found.find((f) => f.id === "table-width").path, []);
+});
+
+test("thousands of findings side by side have their places, in time that grows with the message", () => {
+  const root = body(`<p>${"a<span style=\"font-size: 12px\">b</span><!-- c -->".repeat(8000)}</p>`);
+  const start = performance.now();
+  const found = CS.check.run(root).filter((f) => f.id === "pt-sizes");
+  const ms = performance.now() - start;
+  assert.equal(found.length, 8000);
+  assert.deepEqual([found[0].path, found[7999].path], [[0, 1], [0, 23998]]);
+  assert.ok(ms < 3000, `${ms} ms`);
+  const pathOf = CS.check.pathsFrom(root);
+  assert.deepEqual([pathOf(root), pathOf(root.firstChild), pathOf(root.firstChild.lastChild)], [[], [0], [0, 23999]]);
 });
 
 test("what the paste engine gives has no finding", () => {

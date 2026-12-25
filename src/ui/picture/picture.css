@@ -1,0 +1,102 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The picture window. Sizes are in rem or in shares of the window. */
+
+:root {
+  color-scheme: light dark;
+  --back: #f9f9fb;
+  --field: #ffffff;
+  --text: #15141a;
+  --quiet: #52525c;
+  --line: #8a8a96;
+  --hover: #e8e8ee;
+  --on: #cfe0fb;
+  --accent: #1f5fbf;
+  --note: #fff3c4;
+  --error: #ffdede;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back: #23222b;
+    --field: #2f2e39;
+    --text: #fbfbfe;
+    --quiet: #bfbfc9;
+    --line: #8d8c99;
+    --hover: #3d3c48;
+    --on: #2d4a7c;
+    --accent: #8ab4f8;
+    --note: #4d431c;
+    --error: #5c2525;
+  }
+}
+
+body { margin: 0; padding: 0.5rem; background: var(--back); color: var(--text); font: message-box; }
+[hidden] { display: none !important; }
+
+main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem; }
+#stage { flex: 1 1 18rem; min-width: 0; text-align: center; position: sticky; top: 0; }
+#controls { flex: 1 1 18rem; min-width: 0; }
+
+#view { display: inline-block; position: relative; max-width: 100%; overflow: hidden; line-height: 0; margin: 0.5rem; }
+#preview { display: block; max-width: 100%; max-height: 60vh; touch-action: none; }
+#frame {
+  position: absolute; box-sizing: border-box; border: 0.125rem solid #ffffff; outline: 0.0625rem solid #000000;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); cursor: move; touch-action: none;
+}
+.handle { position: absolute; width: 0.75rem; height: 0.75rem; min-height: 0; min-width: 0; padding: 0; background: #ffffff; border: 0.0625rem solid #000000; touch-action: none; }
+.handle[data-handle^="n"] { top: -0.0625rem; }
+.handle[data-handle^="s"] { bottom: -0.0625rem; }
+.handle[data-handle$="w"] { left: -0.0625rem; }
+.handle[data-handle$="e"] { right: -0.0625rem; }
+.handle[data-handle="n"], .handle[data-handle="s"] { left: calc(50% - 0.375rem); cursor: ns-resize; }
+.handle[data-handle="e"], .handle[data-handle="w"] { top: calc(50% - 0.375rem); cursor: ew-resize; }
+.handle[data-handle="nw"], .handle[data-handle="se"] { cursor: nwse-resize; }
+.handle[data-handle="ne"], .handle[data-handle="sw"] { cursor: nesw-resize; }
+
+#remote { border: 0.125rem dashed var(--line); padding: 1rem; overflow-wrap: anywhere; }
+#result-box { margin: 0.5rem 0; }
+#result { max-width: 100%; max-height: 20vh; box-sizing: border-box; }
+
+fieldset { border: 1px solid var(--line); border-radius: 0.25rem; margin: 0 0 0.5rem; padding: 0.25rem 0.5rem 0.5rem; min-width: 0; }
+legend { color: var(--quiet); padding: 0 0.25rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-top: 0.25rem; }
+[role="toolbar"].row { gap: 0.25rem; }
+label.wide { display: flex; flex-direction: column; margin-top: 0.25rem; }
+p { margin: 0.25rem 0; }
+ul { margin: 0.25rem 0; padding-left: 1.25rem; }
+
+button, input, select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 0.2rem; min-height: 1.75rem; box-sizing: border-box; }
+input[type="checkbox"] { min-height: 0; }
+input.number { width: 5rem; }
+input[type="color"] { width: 3rem; padding: 0; }
+button { padding: 0 0.75rem; }
+button:hover:not(:disabled) { background: var(--hover); }
+button[aria-pressed="true"] { background: var(--on); border-color: var(--accent); }
+button:disabled, input:disabled, select:disabled { opacity: 0.55; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#frame:focus-visible { outline: 0.1875rem solid var(--accent); }
+
+#notice:not(:empty), #busy, #error:not(:empty) { background: var(--note); border-radius: 0.25rem; padding: 0.25rem 0.5rem; margin-bottom: 0.25rem; }
+#error:not(:empty) { background: var(--error); }
+
+.note:not(:empty) { color: var(--quiet); }
+
+/* What the window says stays in view with its buttons, whatever is scrolled. */
+#bar { position: sticky; bottom: 0; z-index: 2; max-height: 45vh; overflow: auto; background: var(--back); padding: 0.25rem 0; }
+footer.row { justify-content: flex-end; }
+
+/* One column (a small window, or a large one at 200 %): the picture stays in view above the fields. */
+@media (max-width: 40rem) {
+  html { scroll-padding: 32vh 0 6rem; }
+  main { display: block; }
+  #stage { z-index: 1; display: flex; justify-content: center; gap: 0.5rem; background: var(--back); }
+  #view { margin: 0.25rem; }
+  #preview { max-height: 26vh; }
+  #result-box { margin: 0.25rem 0; }
+  #result { max-height: 18vh; }
+}
+
+#question { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); padding: 1rem; }
+#question > div { background: var(--back); border: 1px solid var(--line); border-radius: 0.5rem; padding: 1rem; max-width: 30rem; }

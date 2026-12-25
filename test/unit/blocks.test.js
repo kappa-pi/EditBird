@@ -292,6 +292,25 @@ test("a selection keeps no id without a link and names the lost pictures", () =>
   assert.deepEqual([many.lost.length, many.lost[0].length], [20, 200]);
 });
 
+test("a block has no mark of a quote, a forwarded message or a signature", () => {
+  const html = "<div class=\"moz-cite-prefix\">On Monday:</div>"
+    + "<blockquote type=\"cite\" cite=\"mid:x@example.com\" style=\"margin-left: 6pt\"><p>quoted</p></blockquote>"
+    + "<div class=\"moz-forward-container\">f</div><pre class=\"a MOZ-Signature b\">-- \nname</pre>";
+  const clean = "<div>On Monday:</div><blockquote style=\"margin-left: 6pt\"><p>quoted</p></blockquote>"
+    + "<div>f</div><pre class=\"a b\">-- \nname</pre>";
+  assert.equal(B.fromSelection(html, { window }).block.html, clean);
+  assert.equal(B.fromSelection("<p action=\"https://example.com\" formaction=\"https://example.com\">x</p>", { window }).block.html, "<p>x</p>");
+  // one that was stored with the marks is inserted without them
+  assert.equal(CS.blocks.toInsert({ id: "q", name: "q", html }, {}, { window }).html, clean);
+});
+
+test("the plain text of the HTML of a block", () => {
+  const { html, text } = CS.blocks.fromSelection("<p>Dear {{to.<b>firstName</b>}},</p><ul><li>a</li><li>b</li></ul>", { window }).block;
+  assert.equal(text, "Dear {{to.firstName}},\na\nb");
+  assert.equal(B.plainText(html, { window }), text);
+  assert.equal(B.plainText("<div>".repeat(600), { window }), "");
+});
+
 test("braces of a selection are fields, or text when the caller says so", () => {
   const html = "<p>Write {{subject}} and \\{{x}}</p>";
   assert.equal(B.fromSelection(html, { window }).block.html, html);

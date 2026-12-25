@@ -167,7 +167,7 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.list` | `engine/list.js` | `CS.cssText` | operations on `<ul>` and `<ol>` and their one output form, on a copy (`docs/lists.md`) |
 | `CS.paste.wordLists` | `engine/paste/word-lists.js` | `CS.cssText`, `CS.list` | real lists from the list paragraphs of Word |
 | `CS.tableOps` | `engine/table.js` | `CS.tableModel` | inner calls of the table engine for the two files below |
-| `CS.pasteHook` | `compose/paste-hook.js` | `CS.paste`, `CS.sanitize`, `CS.sel`, `CS.state`, `CS.commands` | paste and drop: the listeners, the modes, `paste.next` and `paste.again` (`docs/paste.md`) |
+| `CS.pasteHook` | `compose/paste-hook.js` | `CS.paste`, `CS.sanitize`, `CS.sel`, `CS.state`, `CS.commands` | paste and drop: the listeners, the modes, `paste.next` and `paste.again`; `next()` is the chosen mode, `settled()` waits for a picture file (`docs/paste.md`) |
 | `CS.table.style` | `engine/table-style.js` | `CS.table`, `CS.tableOps` | table styles: apply, apply again, read, clear, validate; the paste engine asks it, when loaded, whether a style mark can be read |
 | `CS.table.model` | `engine/table-models.js` | `CS.table.style`, `CS.out` | saved tables: save, insert, validate |
 | `CS.check` | `engine/check.js` | `CS.cssText`, `CS.out` | `run(root, {skipFenced})`, the findings of "Check for Outlook" |

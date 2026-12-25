@@ -224,7 +224,7 @@
   // The settings an <img> shows, in the form attributes() takes; null for what is no element. A
   // side that is not written, or is a percentage, is null.
   function read(img) {
-    if (img?.nodeType !== 1 || typeof img.getAttribute !== "function") return null;
+    if (!isElement(img)) return null;
     // The attribute, else the style.
     const side = (name) => attributePx(img, name, MAX_PX) || cssPx(styleValue(img, name), MAX_PX);
     const margins = marginsOf(img);
@@ -254,6 +254,84 @@
       hspace: wrap ? space("left", "right", "hspace") : null,
       vspace: wrap ? space("top", "bottom", "vspace") : null,
     };
+  }
+
+  const isElement = (node) => node?.nodeType === 1 && typeof node.getAttribute === "function";
+  const escaped = (value) => String(value)
+    .replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const oneLine = (value) => (typeof value === "string" ? value.replace(/[\s\p{Cc}]+/gu, " ").trim() : "");
+
+  // The mark of a caption block, in data-cs-style of its table. A table that only looks like one is
+  // the writer's or a layout.
+  const CAPTION = "caption";
+  // A font list that cannot end its declaration.
+  const FAMILY = /^(?:[^;:{}()<>\\"']|"[^;:{}()<>\\"']*"|'[^;:{}()<>\\"']*')+$/;
+  // The margins of a block that no text runs beside.
+  const BLOCK_MARGIN = { inline: "0pt", left: "0pt auto 0pt 0pt", center: "0pt auto", right: "0pt 0pt 0pt auto" };
+
+  // A picture with its caption: a table of one column and two rows, as wide as the picture; the table
+  // has the placing. settings: { text, widthPx, align, wrap, hspace, vspace, font: { family, sizePt } },
+  // the placing as attributes() takes it. text is plain text; null leaves the second cell empty, for a
+  // caller that puts the old one there. picture: the HTML of the picture (cleaned), with the link round
+  // it when it has one. The HTML of the block; null without a text, a width or a picture.
+  function caption(given, picture) {
+    const settings = given ?? {};
+    const text = settings.text === null ? "" : oneLine(settings.text);
+    if ((settings.text !== null && !text) || !positive(settings.widthPx) || typeof picture !== "string" || !picture) return null;
+    const width = px(settings.widthPx);
+    const align = ALIGNS.includes(settings.align) ? settings.align : "inline";
+    // The same attributes and style as a picture that is placed so.
+    const placed = attributes({ align, wrap: settings.wrap, hspace: settings.hspace, vspace: settings.vspace }, "");
+    const wrap = placed.attrs.align !== null;
+    const table = {
+      "data-cs-style": CAPTION, cellspacing: "0", cellpadding: "0", border: "0", width: String(width),
+      align: wrap || align !== "center" ? placed.attrs.align : "center",
+      hspace: placed.attrs.hspace,
+      vspace: placed.attrs.vspace,
+      style: CS.cssText.setProps(`border-collapse: collapse; width: ${width}px`, wrap
+        ? { float: align, margin: CS.cssText.getProp(placed.style, "margin") } : { margin: BLOCK_MARGIN[align] }),
+    };
+    const size = settings.font?.sizePt;
+    const font = {
+      "font-family": typeof settings.font?.family === "string" && FAMILY.test(settings.font.family) ? settings.font.family : null,
+      "font-size": positive(size) && size <= 400 ? CS.cssText.fmtPt(size) : null,
+    };
+    const cell = (style, content) => `<tr><td width="${width}" style="${escaped(style)}">${content}</td></tr>`;
+    const attrs = Object.entries(table).filter(([, value]) => value !== null)
+      .map(([name, value]) => ` ${name}="${escaped(value)}"`).join("");
+    return `<table${attrs}><tbody>${cell(`width: ${width}px; padding: 0pt`, picture)}${
+      cell(CS.cssText.setProps(`width: ${width}px; padding: 3pt 0pt 0pt`, font), text ? escaped(text).replace(/&quot;/g, "\"") : "<br>")}</tbody></table>`;
+  }
+
+  const LINE_END = /^(br|p|div|li|h[1-6]|pre|blockquote)$/;
+  function textOf(cell) {
+    let out = "";
+    // elements and text
+    const walker = cell.ownerDocument.createTreeWalker(cell, 5);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeType === 3) out += node.data;
+      else if (LINE_END.test(node.localName)) out += " ";
+    }
+    return oneLine(out);
+  }
+
+  // The caption block a picture stands in: { table, cell, text, widthPx, align, wrap, hspace, vspace },
+  // cell the one with the text; null when it stands in none. Only a table with the mark and still of
+  // that form is one: two rows of one cell, the first with this picture and no text, the second
+  // without a picture or a table.
+  function captionOf(img) {
+    if (!isElement(img) || img.localName !== "img") return null;
+    const first = img.closest("td"), table = first?.closest("table");
+    if (table?.getAttribute("data-cs-style") !== CAPTION || table.rows.length !== 2 || table.caption) return null;
+    const [one, two] = [...table.rows].map((row) => (row.cells.length === 1 ? row.cells[0] : null));
+    if (one !== first || !two || one.querySelectorAll("img, table").length !== 1 || oneLine(one.textContent)
+      || two.querySelector("img, table")) return null;
+    const placed = read(table), margins = marginsOf(table), auto = (side) => /^auto$/i.test(margins[side]);
+    const align = placed.wrap ? placed.align
+      : (table.getAttribute("align") ?? "").toLowerCase() === "center" || (auto("left") && auto("right")) ? "center"
+        : auto("left") ? "right" : auto("right") ? "left" : "inline";
+    return { table, cell: two, text: textOf(two), widthPx: placed.widthPx, align, wrap: placed.wrap, hspace: placed.hspace, vspace: placed.vspace };
   }
 
   // The size of what a data: address holds, in bytes; null for another address.
@@ -297,6 +375,8 @@
     outputSize,
     attributes,
     read,
+    caption,
+    captionOf,
     dataUrlBytes,
     needsCompress,
   };

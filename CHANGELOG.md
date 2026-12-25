@@ -81,3 +81,10 @@
 - Normal is the plain paragraph in the mail program's own font until the writer changes it. Then it is a style like the
   others, and a new message starts with it.
 - Typing over "select all", and Enter with the end of a heading selected, leave a Normal paragraph.
+- A paste is in the message at once. A picture file that comes with it follows within a second; sending waits for it.
+- Pasted content holds only elements that the editor can undo and mail programs show.
+- A clip with an address on the computer, in any form, is cleaned in every paste mode.
+- Text copied and pasted inside one message keeps its formatting.
+- The panel shows the mode chosen for the next paste; a second click takes it back.
+- Bold, italic, underline, strikethrough, subscript and superscript inside quotes and signatures are left to the mail program.
+- The mark on the button appears only when something failed or is missing.

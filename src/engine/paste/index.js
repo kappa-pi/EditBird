@@ -164,9 +164,10 @@
     }
     const hidden = CS.paste.clean.removeHidden(body, styles, { office: OFFICE_PROGRAMS.has(source) });
     if (hidden) warn("hidden-removed", hidden);
+    const gone = CS.paste.clean.known(body, styles);
     if (source === "excel") unwrapSingleCell(body, styles);
 
-    const pictures = CS.paste.pictures.resolve(body, { files: clip.files, rtf: clip.rtf });
+    const pictures = CS.paste.pictures.resolve(body, { files: clip.files, rtf: clip.rtf, known: keepUrls });
     for (const { status } of pictures) {
       if (PICTURE_WARNINGS[status]) warn(PICTURE_WARNINGS[status], 1);
     }
@@ -190,7 +191,7 @@
     const result = CS.sanitize.clean(body.innerHTML.trim(), { window, keepUrls });
     const removed = result.removed
       .filter((r) => r.kind !== "comment" && r.kind !== "style")
-      .reduce((n, r) => n + r.count, 0);
+      .reduce((n, r) => n + r.count, gone);
     if (removed) warn("content-removed", removed);
     return { html: dropEmptyAnchors(result.html, { window, keepUrls }), source, pictures, cells };
   }
@@ -220,11 +221,21 @@
     }
   }
 
+  // Pictures that nothing in this message stands behind.
+  function blankPictures(body, options) {
+    for (const img of body.querySelectorAll("img")) {
+      const src = (img.getAttribute("src") || "").trim();
+      if (!src || CS.paste.pictures.isForeign(src, options.keepUrls)) CS.paste.pictures.blank(img);
+    }
+  }
+
   // The sanitised fragment in the form of the output rules, when that step still works.
   function conform(html, options) {
     const body = parse(options.window, html);
     shortenPaths(body);
     const styles = CS.paste.officeCss.createStyles();
+    CS.paste.clean.known(body, styles);
+    blankPictures(body, options);
     CS.paste.clean.boxes(body, styles);
     CS.paste.clean.clean(body, styles, { pictureSizes: options.pictureSizes });
     styles.write();
@@ -232,7 +243,9 @@
   }
 
   // The sanitised fragment without what must not be in a message in any case: classes, local
-  // paths, pictures without an address. It may still break other output rules.
+  // paths, pictures without an address, elements off the closed list. It may still break other
+  // output rules.
+  const NO_STYLES = { of: () => new Map(), set() {} };
   function bare(html, options) {
     const body = parse(options.window, html);
     shortenPaths(body);
@@ -240,14 +253,14 @@
       element.removeAttribute("class");
       element.removeAttribute("id");
     }
-    for (const img of body.querySelectorAll("img")) {
-      if (!img.getAttribute("src")) CS.paste.pictures.blank(img);
-    }
+    CS.paste.clean.known(body, NO_STYLES);
+    blankPictures(body, options);
     return dropEmptyAnchors(CS.sanitize.clean(body.innerHTML.trim(), options).html, options);
   }
 
   // The last resort: the fragment through the sanitiser, else the plain text, else the text of
-  // the fragment. Each way is tried only when the one before fails or gives nothing.
+  // the fragment. Each way is tried only when the one before fails or gives nothing. asText: the
+  // result is text without its formatting.
   function fallback(clip, options) {
     const html = String(clip.html ?? "");
     const cleaned = () => {
@@ -262,15 +275,15 @@
       () => CS.paste.clean.textHtml(withoutPaths(
         CS.paste.clean.textOf(parse(options.window, CS.paste.split(html).wrapped)).replace(/\n+$/, ""))),
     ];
-    for (const way of ways) {
+    for (const [i, way] of ways.entries()) {
       try {
         const result = way();
-        if (!isBlank(result)) return result;
+        if (!isBlank(result)) return { html: result, asText: i > 1 };
       } catch {
         // The next way.
       }
     }
-    return "";
+    return { html: "", asText: false };
   }
 
   // A clip that ends inside a tag: what stood behind it did not arrive.
@@ -308,7 +321,7 @@
       } catch {
         // Unknown source.
       }
-      const saved = fallback(given, settings);
+      const saved = fallback(given, settings).html;
       result = { html: saved, source, pictures: [], cells: CS.paste.countCells(saved) };
     }
     if (result.html === "") warn("empty", 1);
@@ -323,5 +336,7 @@
     };
   }
 
+  // For a caller that cannot use run(): {html, asText}.
+  CS.paste.fallback = (clip, options) => fallback({ ...clip }, { ...options, keepUrls: listOf(options?.keepUrls) });
   CS.paste.run = run;
 })((globalThis.CS = globalThis.CS || {}));

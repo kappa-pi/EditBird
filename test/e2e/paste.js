@@ -154,6 +154,88 @@ async function suite() {
     prevented = await fire(win, clips.word);
     await sleep(300);
     t.ok("in a quote a paste stays with the mail program", !prevented && html(win) === quoted, html(win));
+    await run(win, "paste.next", { mode: "text" });
+    await fire(win, { html: "<p>one <b>two</b></p>", plain: "one two" });
+    caretAt(editorDoc(win), "mine", 0);
+    await fire(win, { html: "<p>one <b>two</b></p>", plain: "one two" });
+    const h5 = await changed(win, quoted);
+    t.ok("paste.next: a paste in a quote does not use it up", /one two/.test(h5) && !/<b>/.test(h5), h5);
+    await run(win, "paste.next", { mode: "text" });
+    await run(win, "paste.next", { mode: "default" });
+    fixture(win, SOURCE);
+    caret(win);
+    await fire(win, { html: "<p>one <b>two</b></p>", plain: "one two" });
+    t.ok("paste.next default: the chosen mode is taken back", /<b>two<\/b>/.test(await changed(win, SOURCE)), html(win));
+  });
+
+  // ---- a local address is never left to the mail program ----
+  await step("local addresses", async () => {
+    const win = await freshWin();
+    // ~ stands for the letter of a drive
+    const FORMS = {
+      "link": "<p>see <a href=\"file:///~:/Users/tester/x.txt\">x</a></p>",
+      "a > in alt": "<p><img alt=\"a>b\" src=\"file:///~:/Users/tester/p.png\"></p>",
+      "table background": "<table background=\"file:///~:/Users/tester/bg.png\"><tr><td>x</td></tr></table>",
+      "entity": "<p><img src=\"&#102;ile:///~:/Users/tester/p.png\"></p>",
+      "srcset": "<p><img srcset=\"https://example.org/a.png 1x, file:///~:/Users/tester/p.png 2x\" alt=\"q\"></p>",
+      "style": "<p style=\"background-image: url(file:///~:/Users/tester/p.png)\">x</p>",
+      "style with an escape": "<p style=\"background-image: url(\\66 ile:///~:/Users/tester/p.png)\">x</p>",
+      "network path": "<p><img src=\"\\\\server\\share\\tester\\p.png\"></p>",
+      "drive path": "<p><img src=\"~:\\Users\\tester\\p.png\"></p>",
+      "line breaks": "<p><img\nsrc\n=\n\"fi\nle:///~:/Users/tester/p.png\"></p>",
+      "input": "<p><input type=\"image\" src=\"file:///~:/Users/tester/p.png\">x</p>",
+      "poster": "<p><video poster=\"file:///~:/Users/tester/p.png\"></video>v</p>",
+      "title": "<p><img src=\"https://example.org/a.png\" width=\"4\" height=\"3\" title=\"~:\\Users\\tester\\p.png\"></p>",
+      "comment": "<!-- ~:\\Users\\tester\\p.htm --><p>x</p>",
+    };
+    for (const name of Object.keys(FORMS)) FORMS[name] = FORMS[name].replaceAll("~:", "C:");
+    for (const mode of ["keep", "merge", "text"]) {
+      await csEval(win, "await browser.storage.local.set({settings: {pasteOther: arg}}); return true;", mode);
+      await sleep(400);
+      for (const [name, source] of Object.entries(FORMS)) {
+        fixture(win, SOURCE);
+        caret(win);
+        const prevented = await fire(win, { html: source, plain: "x" });
+        t.ok(`local address, ${name}, mode ${mode}: taken, and not in the message`, prevented && !/file:|tester/i.test(html(win)), html(win));
+      }
+    }
+    await csEval(win, "await browser.storage.local.set({settings: {pasteOther: 'keep'}}); return true;");
+    await sleep(400);
+    fixture(win, SOURCE);
+    caret(win);
+    await fire(win, { html: Object.values(FORMS).join(""), plain: "x" });
+    await csEval(win, "await browser.storage.local.clear(); return true;");
+    await sleep(400);
+    eml.push(await sendLaterTo(win, "paste-local"));
+  });
+
+  // ---- a copy made in the same message ----
+  await step("own copies", async () => {
+    const win = await freshWin();
+    const own = "<p>first <b>words</b></p><p>second line</p><blockquote type=\"cite\"><p>quoted words</p></blockquote>";
+    // a constructed event: it has a DataTransfer of its own and copies nothing
+    const copy = (type) => csEval(win, "document.body.dispatchEvent(new window.ClipboardEvent(arg, {bubbles: true, cancelable: true})); return getSelection().toString();", type);
+    const clip = { html: "<p>first <b>words</b></p><p>second line</p>", plain: "first words\r\n\r\nsecond line" };
+    const from = async (type, a, b) => {
+      fixture(win, own);
+      selText(editorDoc(win), a, b);
+      const text = await copy(type);
+      caretAt(editorDoc(win), "second", 0);
+      return text;
+    };
+    for (const type of ["copy", "cut"]) {
+      await from(type, "first", "line");
+      t.ok(type + " and paste in the same message: left to the mail program", !await fire(win, clip) && html(win) === own, html(win));
+    }
+    t.ok("then a clip with other text is taken", await fire(win, { ...clip, plain: "first words" }), html(win));
+    await from("copy", "first", "line");
+    await run(win, "paste.next", { mode: "text" });
+    t.ok("an own copy with a chosen mode is taken", await fire(win, clip) && !/<b>words<\/b>[\s\S]*<b>words/.test(html(win)), html(win));
+    await from("copy", "first", "line");
+    t.ok("an own copy with a local address is taken", await fire(win, { ...clip, html: clip.html + "<img src=\"file:///tmp/a.png\">" })
+      && !/file:/.test(html(win)), html(win));
+    const quoted = await from("copy", "quoted", "quoted");
+    t.ok("a copy from a quote is none of them", await fire(win, { html: "<p>quoted</p>", plain: quoted }), html(win));
   });
 
   // ---- places ----
@@ -193,6 +275,32 @@ async function suite() {
       && !editorDoc(win).body.querySelector("ul > :not(li, ul, ol), ol > :not(li, ul, ol)"), h1);
     await undo(win);
     t.ok("in a list item: undo", html(win) === list, sdiff(list, html(win)));
+  });
+
+  // Elements that the editor cannot undo when they stand loose between blocks: none gets into the message.
+  await step("elements off the closed list", async () => {
+    const win = await freshWin();
+    const LOOSE = ["<canvas>x</canvas>", "<dl><dt>x</dt><dd>y</dd></dl>", "<dl>x</dl>", "<dd>x</dd>", "<dt>x</dt>",
+      "<figure><figcaption>x</figcaption></figure>", "<fieldset><legend>x</legend>y</fieldset>", "<marquee>x</marquee>",
+      "<nobr>x</nobr>", "x<wbr>y", "<li>x</li>", "<ol>x</ol>", "<template><p>x</p></template>", "<slot>x</slot>",
+      "<video>x</video>", "<select><option>x</option></select>", "<menu>x</menu>", "<details><summary>x</summary>y</details>"];
+    const PLACES = [["a paragraph", SOURCE, "beta", ""], ["a list item", "<ul><li>item one</li><li>two</li></ul>", "one", "<style>p {margin: 0}</style>"]];
+    for (const [where, source, word, style] of PLACES) {
+      for (const part of LOOSE) {
+        fixture(win, source);
+        caretAt(editorDoc(win), word, 0);
+        typeText(win, "Qz");
+        await sleep(60);
+        const typed = html(win);
+        const prevented = await fire(win, { html: `${style}<p>one</p>${part}<p>two</p>`, plain: "one two" });
+        const h1 = html(win);
+        await undo(win);
+        const h2 = html(win);
+        await undo(win);
+        t.ok(`${part} in ${where}: undo takes the paste back, then the typed text`, prevented && h1 !== typed && h2 === typed
+          && html(win) === source, { h1, h2, h3: html(win) });
+      }
+    }
   });
 
   await step("in a reply", async () => {
@@ -276,6 +384,107 @@ async function suite() {
     await csEval(win, "CS.paste.run = window.__run; return true;");
     t.ok("the engine fails: the cleaned fragment arrives", prevented && /still <b>here<\/b>/.test(h2) && !/script|onclick|<style/.test(h2)
       && countUndo(win).n === 1, h2);
+  });
+
+  // ---- nothing is waited for ----
+  await step("a picture that never answers", async () => {
+    const slow = "https://example.org/slow.png";
+    const web = (word) => ({ html: `<p>${word} <img src="${slow}" alt="s"> end-${word}</p>`, plain: word });
+    const win = await freshWin();
+    // an image element that never says whether its picture came
+    await csEval(win, "globalThis.Image = function () { return {}; }; return true;");
+    fixture(win, SOURCE);
+    caret(win);
+    await fire(win, web("ONE"));
+    const at = html(win);
+    t.ok("the paste is in the message when its event has been handled, the picture without a size", at.includes("end-ONE")
+      && at.includes(slow) && !/width=|height=/.test(at), at);
+    await fire(win, web("TWO"));
+    typeText(win, "Qz");
+    await sleep(100);
+    const text = editorDoc(win).body.textContent;
+    t.ok("a second paste and typed text at once: all there, in order", /end-ONE\s*TWO\s+end-TWO\s*Qz/.test(text), text);
+    for (let i = 0; i < 3; i += 1) await undo(win);
+    t.ok("three steps back to the start", html(win) === SOURCE, html(win));
+    await fire(win, web("SENT"));
+    const path = await sendLaterTo(win, "paste-unsized");
+    t.ok("a message stored at once holds the paste", /end-SENT/.test(readBinary(path)), readBinary(path).slice(-900));
+    // width and height of such a picture are the matter of the check before sending
+    eml.push({ path, errors: ["img-size"] });
+  });
+
+  await step("a picture file of the clip", async () => {
+    let win = await freshWin();
+    const big = (then = "") => csEval(win, `
+      const png = Uint8Array.from(window.atob(arg.png), (c) => c.charCodeAt(0)), bytes = new Uint8Array(arg.size);
+      bytes.set(png);
+      const event = new window.ClipboardEvent("paste", {bubbles: true, cancelable: true});
+      event.clipboardData.setData("text/html", '<p>BIG <img src="file:///tmp/tester/clip/image001.png" width="4" height="3"> end-BIG</p>');
+      event.clipboardData.setData("text/plain", "BIG");
+      event.clipboardData.items.add(new window.File([bytes], "image001.png", {type: "image/png"}));
+      const node = getSelection().anchorNode, t0 = performance.now();
+      (node.nodeType === 1 ? node : node.parentNode).dispatchEvent(event);
+      const out = {ms: performance.now() - t0, h: document.body.innerHTML};
+      ${then}
+      return out;`, { png: PNG, size: 4 * 1048576 });
+    const src = () => editorDoc(win).body.querySelector("img")?.getAttribute("src") || "";
+    const arrived = () => waitFor(() => src().length > 5000000, "the picture", 3000, 5).catch(() => null);
+    fixture(win, SOURCE);
+    caret(win);
+    let t0 = Date.now();
+    const at = await big();
+    await arrived();
+    t.note(`4 MB picture file: event handled in ${at.ms} ms, picture there after ${Date.now() - t0} ms`);
+    t.ok("a 4 MB file: the paste is there at once with a placeholder, then with the picture, no file: address", at.h.includes("end-BIG")
+      && at.h.length < 5000 && src().length > 5000000 && !/file:|tester/.test(at.h + html(win).slice(0, 2000)), at.h);
+    t.ok("a 4 MB file: one undo step", countUndo(win).n === 1, countUndo(win).n);
+    await undo(win);
+    t.ok("a 4 MB file: undo", html(win) === SOURCE, html(win).slice(0, 400));
+    fixture(win, SOURCE);
+    caret(win);
+    const early = (await big("document.execCommand('insertText', false, 'Qz');")).h.length < 5000;
+    await arrived();
+    await sleep(100);
+    typeText(win, "Wx");
+    await sleep(100);
+    t.ok("typed while the file is read: the text stays behind the paste, the picture arrives", early && src().length > 5000000
+      && /end-BIG\s*QzWx/.test(editorDoc(win).body.textContent), { early, text: editorDoc(win).body.textContent });
+    for (let i = 0; i < 6 && html(win) !== SOURCE; i += 1) await undo(win);
+    t.ok("typed while the file is read: undo reaches the start", html(win) === SOURCE, html(win).slice(0, 400));
+    fixture(win, SOURCE);
+    caret(win);
+    await big();
+    const path = await sendLaterTo(win, "paste-file-at-once"), stored = readBinary(path);
+    t.ok("stored at once: the message holds the paste and the whole picture", /end-BIG/.test(stored) && stored.length > 5000000
+      && !/file:|tester/.test(stored), stored.length);
+    eml.push(path);
+  });
+
+  await step("true notices", async () => {
+    const win = await freshWin();
+    const title = () => { const b = win.document.querySelector("[id*='composeAction']"); return `${b.getAttribute("tooltiptext")} ${b.getAttribute("title")} ${b.getAttribute("label")}`; };
+    const says = (words) => waitFor(() => title().includes(words), words, 6000, 100).then(() => true, () => false);
+    fixture(win, SOURCE);
+    caret(win);
+    const editor = editorOf(win);
+    editor.flags |= Ci.nsIEditor.eEditorReadonlyMask;
+    await fire(win, clips.web);
+    editor.flags &= ~Ci.nsIEditor.eEditorReadonlyMask;
+    t.ok("the editor takes nothing: the notice says so, the message is as it was", await says("Nothing could be pasted") && html(win) === SOURCE, title());
+    await csEval(win, "window.__run = CS.paste.run; CS.paste.run = () => { throw new Error('broken on purpose'); }; return true;");
+    await fire(win, { html: "<style>p {color: red}</style><p class=\"MsoNormal\"><img alt=\"~:\\Users\\tester\\a.png\" src=\"https://example.org/a.png\">still here</p>".replace("~", "C"), plain: "still here" });
+    const h1 = html(win);
+    await csEval(win, "CS.paste.run = window.__run; return true;");
+    t.ok("the engine fails: no class and no path in what arrives", /still here/.test(h1) && !/class=|tester|file:/i.test(h1), h1);
+    // a picture alone has no text
+    fixture(win, SOURCE);
+    caret(win);
+    await fire(win, { html: `<img src="data:image/png;base64,${PNG}">`, plain: "" });
+    const h2 = await changed(win, SOURCE), answer = await run(win, "paste.again", { mode: "text" });
+    t.ok("paste.again with nothing to give: the paste stays, with a notice", answer.ok && answer.steps === 0 && answer.notice === "empty"
+      && html(win) === h2, { answer, h: html(win) });
+    const next = await run(win, "paste.again", { mode: "keep" });
+    t.ok("and the clip is still there for another mode", next.ok && next.steps === 1 && countUndo(win).n === 1, next);
   });
 
   // ---- paste again ----
@@ -419,10 +628,32 @@ async function suite() {
         && m.height <= m.view && m.view <= 600 && m.wide, m);
       await close();
     }
+    fixture(win, SOURCE);
+    caret(win);
+    await fire(win, { html: "<p>one<input value='x'></p>", plain: "one" });
+    await sleep(700);
     const view = await panel();
     await click(view, "tab-insert");
+    // the panel asks for the sentence after it has read the state
+    let notice = "", polls = 0;
+    for (; polls < 40 && !notice; polls += 1) {
+      notice = await inView(view, "return d.getElementById('notice').textContent;");
+      if (!notice) await sleep(100);
+    }
+    t.note(`the sentence was there at poll ${polls}`);
+    t.ok("something without a look was left out: a sentence in the panel, no mark on the button", !!notice && badge(win) !== "!", { notice, badge: badge(win) });
+    const pressedIn = (v) => inView(v, "return arg.filter((i) => d.getElementById(i).getAttribute('aria-pressed') === 'true');", ids);
+    await click(view, "paste-next-keep");
+    await sleep(500);
+    const first = await pressedIn(view);
+    await click(view, "paste-next-keep");
+    await sleep(500);
+    const none = await pressedIn(view);
     await click(view, "paste-next-text");
     await sleep(500);
+    const last = await pressedIn(view);
+    t.ok("panel: the chosen mode is pressed, a second click takes it back", String(first) === "paste-next-keep" && !none.length
+      && String(last) === "paste-next-text", { first, none, last });
     await close();
     fixture(win, SOURCE);
     caret(win);
@@ -431,6 +662,7 @@ async function suite() {
     t.ok("panel: the mode of the next paste", !/<b>/.test(h1) && h1.includes("one two"), h1);
     const again = await panel();
     await click(again, "tab-insert");
+    t.ok("panel: after the paste no mode is chosen", !(await pressedIn(again)).length, await pressedIn(again));
     await click(again, "paste-again-merge");
     h1 = await changed(win, h1);
     t.ok("panel: the last paste again", /<b>two<\/b>/.test(h1) && countUndo(win).n === 1, h1);
@@ -467,7 +699,7 @@ async function suite() {
 
   // ---- no stored message holds a local address ----
   await step("stored messages", async () => {
-    const bad = eml.filter((path) => /file:\/\//i.test(readBinary(path).replace(/=\r?\n/g, "")));
+    const bad = eml.map((entry) => entry.path ?? entry).filter((path) => /file:|\btester\b/i.test(readBinary(path).replace(/=\r?\n/g, "")));
     t.ok(`no file: address in any of the ${eml.length} stored messages`, eml.length > 15 && !bad.length, bad);
   });
   return t.result({ eml });

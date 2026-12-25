@@ -11,6 +11,8 @@ or no picture gives `null`.
 | `outputSize(natural, crop, target, dpi)` | `{ width, height, shownWidth, shownHeight, resample }` |
 | `attributes(settings, oldStyle)` | `{ attrs, style, paragraph, warnings }` for an `<img>` |
 | `read(img)` | the settings an `<img>` shows, `null` for what is no element |
+| `caption(settings, picture)` | the HTML of a picture with its caption, `null` without a text, a width or a picture |
+| `captionOf(img)` | the caption block a picture stands in, `null` for none |
 | `dataUrlBytes(url)` | bytes held by a `data:` address, else `null` |
 | `needsCompress(bytes, sizePx)` | whether to offer compression |
 
@@ -53,6 +55,30 @@ border are written again. The `border` attribute is taken away.
 attribute is a solid border unless the style says something else; the distance of a floated picture
 is the larger of its two margins, else `hspace` and `vspace`; `display: block` with `auto` margins
 left and right is `center`.
+
+## Caption
+
+`caption()` writes a table of one column and two rows, the picture in the first cell and the caption
+in the second. `settings` is `{ text, widthPx, align, wrap, hspace, vspace, font: { family, sizePt } }`;
+`picture` is the HTML of the picture, already cleaned, with the link round it when it has one.
+
+| Part | Written as |
+|---|---|
+| mark | `data-cs-style="caption"` on the table; it has no look and stays in the message |
+| width | that of the picture: `width` attribute and CSS on the table and both cells |
+| table | `cellspacing`, `cellpadding` and `border` 0, `border-collapse: collapse` |
+| `left` or `right` with `wrap` | on the table: `align`, `hspace`, `vspace`, `float` and a margin, as for a picture |
+| `center` | `align="center"` and `margin: 0pt auto` on the table |
+| `left`, `right`, `inline` without `wrap` | `margin: 0pt auto 0pt 0pt`, `0pt 0pt 0pt auto`, `0pt` on the table |
+| text | plain text, escaped, on one line; 3 pt below the picture; `font` on its cell when given |
+
+The picture itself has no placing then. `text: null` leaves the second cell with a `<br>`: a caller that
+changes only the placing or the width puts the old cell there, so that its formatting stays.
+
+`captionOf(img)` gives `{ table, cell, text, widthPx, align, wrap, hspace, vspace }`, `cell` being the one
+with the text. A block is known by its mark **and** its form: two rows of one cell, the first with the
+picture and no text, the second without a picture or a table. Any other table is not touched. A program
+that takes the mark away leaves an ordinary table, which looks the same.
 
 ## Compression
 

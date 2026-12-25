@@ -54,8 +54,9 @@
 
   // Styles repeat and pictures are long: what was found out about one is kept for the time of one
   // call from outside (see guarded).
-  let styles = new Map(), pictures = new Map(), hashes = new Map();
+  let styles = new Map(), pictures = new Map(), hashes = new Map(), spans = new Map();
   function forget() {
+    spans = new Map();
     styles = new Map();
     pictures = new Map();
     hashes = new Map();
@@ -1013,7 +1014,8 @@
     return around.right[i] ? trimEnd(data) : data;
   }
 
-  // A node as a flat list of strings: the same list means the same node. Built without recursion.
+  // A node as a flat list of strings: the same list means the same node. Built without recursion. Where
+  // the elements inside stand in the list is kept: they are often asked for one after the other.
   function tokensOf(first, inherited) {
     const out = [];
     const todo = [{ node: first, inherited }];
@@ -1024,19 +1026,25 @@
         continue;
       }
       const { node } = job;
+      if (job.from !== undefined) {
+        out.push(">");
+        spans.set(node, { list: out, from: job.from, to: out.length, inherited: job.inherited });
+        continue;
+      }
       if (isComment(node)) {
         out.push("!", node.data);
         continue;
       }
       const tag = node.localName;
       const attrs = attributesOf(node).sort((a, b) => (a.name < b.name ? -1 : 1));
+      const from = out.length;
       out.push(`<${tag} ${attrs.length}`);
       for (const a of attrs) out.push(a.name, attributeValue(a.name, a.value));
       const preserve = preserves(node, job.inherited);
       const info = { preserve, block: isBlock(node), structural: STRUCTURAL.has(tag), prev: null, next: null };
       const segs = segments(tag === "template" && node.content ? node.content.childNodes : node.childNodes);
       const around = preserve ? null : edges(segs, info);
-      todo.push(">");
+      todo.push({ node, from, inherited: job.inherited });
       for (let i = segs.length - 1; i >= 0; i -= 1) {
         if (segs[i].text === undefined) todo.push({ node: segs[i].node, inherited: preserve });
         else {
@@ -1048,7 +1056,8 @@
     return out;
   }
 
-  // Siblings in the form in which two DOMs are compared: {tokens, hash, nodes} for each that counts.
+  // Siblings in the form in which two DOMs are compared: {tokens, hash, nodes, left, right} for each
+  // that counts; left, right: it stands at the start or the end of a line.
   function canon(list, info) {
     const segs = segments(list);
     const around = edges(segs, info);
@@ -1059,8 +1068,11 @@
         const data = canonText(seg, i, around, info);
         if (data === "") return;
         tokens = [`"${data}`];
-      } else tokens = tokensOf(seg.node, info.preserve);
-      out.push({ tokens, hash: hashOf(tokens), nodes: seg.nodes });
+      } else {
+        const span = spans.get(seg.node);
+        tokens = span && span.inherited === info.preserve ? span.list.slice(span.from, span.to) : tokensOf(seg.node, info.preserve);
+      }
+      out.push({ tokens, hash: hashOf(tokens), nodes: seg.nodes, left: around.left[i], right: around.right[i] });
     });
     return out;
   }
@@ -1161,6 +1173,23 @@
     let top = block;
     while (top && top.parentNode !== root) top = top.parentNode;
     return all.find((p) => p.kind === "own" && CS.island.run(p.first, p.last).includes(top)) || null;
+  }
+
+  // The run to open first: the own part with the caret in it (caret: any node below root); with the
+  // caret in a part the writer did not write the nearest own part above it, else the first own part.
+  // Without a caret the first own part that shows something. Null when nothing is the writer's own.
+  function startRun(root, caret) {
+    if (!root || !caret || caret === root) return ownRun(root, null);
+    const found = ownRun(root, caret);
+    if (found) return found;
+    let top = caret;
+    while (top && top.parentNode !== root) top = top.parentNode;
+    let above = null;
+    for (const p of parts(root)) {
+      if (p.kind === "own") above = p;
+      else if (top && CS.island.run(p.first, p.last).includes(top)) break;
+    }
+    return above || ownRun(root, null);
   }
 
   // --- U3: the smallest change -------------------------------------------------------------------
@@ -1353,8 +1382,9 @@
   const MOVED = "a part of the message that you did not write was moved: put it back where it was, and move your own text instead";
 
   // What differs between the run in the message and the edited nodes: null, {refused: why}, or
-  // {entries} in the order of the message. parts of an entry: {keep: nodes of the message} or
-  // {edit: nodes, block: number of the first of them among the edited blocks}.
+  // {entries, plain} in the order of the message. parts of an entry: {keep: nodes of the message} or
+  // {edit: nodes, block: number of the first of them among the edited blocks}. plain: the message comes
+  // back from its text as it is.
   function compare(root, run, editedNodes, limits) {
     const editList = [...(editedNodes || [])];
     const from0 = run ? run.first : null;
@@ -1451,14 +1481,14 @@
       j = anchor.to;
     }
     stretch(u, to, j, b, prev, next);
-    return entries.length ? { entries } : null;
+    return entries.length ? { entries, plain: units.every((x) => x.items.length === 1 && x.want[0] === x.items[0]) } : null;
   }
 
   const clones = (nodes) => nodes.map((n) => n.cloneNode(true));
 
-  // An entry as the window gets it; cleaned: what takes the place of the edited nodes of a part.
-  function entryOf({ parts: list, ...entry }, cleaned) {
-    return { ...entry, nodes: list.flatMap((p) => (p.keep ? clones(p.keep) : cleaned ? cleaned.get(p) : p.edit)) };
+  // An entry as the window gets it.
+  function entryOf({ parts: list, ...entry }) {
+    return { ...entry, nodes: list.flatMap((p) => (p.keep ? clones(p.keep) : p.edit)) };
   }
 
   function change(root, run, editedNodes) {
@@ -1525,6 +1555,62 @@
   }
 
   const stale = (rootNow, snap) => !target(rootNow, snap);
+
+  // --- U3: is it still the same part -------------------------------------------------------------
+
+  // The nodes next to a run that are, or hold, a part the writer did not write.
+  function neighbours(root, first, last) {
+    const fences = fencesOf([...root.childNodes]);
+    const side = (node, step) => {
+      let n = node && node[step];
+      while (n && !fences.has(n)) n = n[step];
+      return n || null;
+    };
+    return { before: side(first, "previousSibling"), after: side(last, "nextSibling") };
+  }
+
+  // What the window that holds the message keeps with a snapshot, to tell later whether the part is
+  // still there: the nodes of the run and the parts of others around it. Null when it is not in the message.
+  function hold(root, run) {
+    if (!root) return null;
+    if (!run || !run.first) return root.firstChild ? null : { root, nodes: [], whole: false, before: null, after: null };
+    if (run.first.parentNode !== root) return null;
+    const nodes = CS.island.run(run.first, run.last);
+    if (!nodes) return null;
+    return { root, nodes, whole: fencesOf(nodes).size > 0, ...neighbours(root, run.first, run.last) };
+  }
+
+  // The run that a held one is now, whatever stands in it, or null when that is not certain. Texts are
+  // not compared: two parts with the same text are never taken for each other.
+  function heldRun(rootNow, held) {
+    if (!rootNow || !held || held.root !== rootNow) return null;
+    if (held.whole || !rootNow.firstChild) return { first: rootNow.firstChild, last: rootNow.lastChild };
+    const all = parts(rootNow);
+    const there = (n) => n === null || n.parentNode === rootNow;
+    // a boundary that is gone may have joined two parts
+    if (!there(held.before) || !there(held.after)) return null;
+    const left = new Set(held.nodes.filter((n) => n.parentNode === rootNow && (isElement(n) || (isText(n) && !onlySpace(n.data)))));
+    const around = (p) => neighbours(rootNow, p.first, p.last);
+    if (left.size) {
+      const homes = all.filter((p) => CS.island.run(p.first, p.last).some((n) => left.has(n)));
+      if (homes.length !== 1 || homes[0].kind !== "own") return null;
+      const [p] = homes;
+      const follows = (a, b) => !a || !b || !!(a.compareDocumentPosition(b) & 4);
+      return follows(held.before, p.first) && follows(p.last, held.after) ? { first: p.first, last: p.last } : null;
+    }
+    // nothing but white space left: the place between the same two parts
+    const fences = fencesOf([...rootNow.childNodes]), between = [];
+    let n = held.before ? held.before.nextSibling : rootNow.firstChild;
+    for (; n && n !== held.after && !fences.has(n); n = n.nextSibling) between.push(n);
+    if (n === held.after && between.length && between.every((m) => !isElement(m) && !(isText(m) && !onlySpace(m.data)))) {
+      return { first: between[0], last: between[between.length - 1] };
+    }
+    const same = all.filter((p) => p.kind === "own").filter((p) => {
+      const now = around(p);
+      return now.before === held.before && now.after === held.after;
+    });
+    return same.length === 1 ? { first: same[0].first, last: same[0].last } : null;
+  }
 
   // --- U4: what Apply will do --------------------------------------------------------------------
 
@@ -1604,6 +1690,8 @@
 
   // The list of what the sanitiser removed, with the place of each. totals: its own list, which the
   // entries never exceed. Each element that can be the reason is shown to it alone, without content.
+  // stretches: {edit, block}; inside a block also path (of the element around it), fixed (all of it is
+  // in one block) and shown (the element that `edit` is a bare copy of).
   function listRemoved(stretches, totals, options) {
     const removed = [];
     const open = new Map();
@@ -1648,10 +1736,10 @@
       }
       return false;
     };
-    for (const { edit, block } of stretches) {
+    for (const { edit, block, path: above, fixed, shown } of stretches) {
       let number = block;
       for (const top of edit) {
-        const stack = [[top, ""]];
+        const stack = [[top, above || ""]];
         while (stack.length && left > 0 && removed.length < MAX_ENTRIES) {
           const [node, path] = stack.pop();
           if (node !== top && node.nextSibling) stack.push([node.nextSibling, path]);
@@ -1663,7 +1751,7 @@
           const here = path ? `${path} > ${node.localName}` : node.localName;
           let whole = false;
           if (suspect(node)) {
-            const text = RAW.has(node.localName) ? "" : shownText(node);
+            const text = RAW.has(node.localName) ? "" : shownText(shown || node);
             const where = `block ${number}: ${here}${text ? ` “${text}”` : ""}`;
             for (const r of probe(node)) {
               if (r.kind === "comment") continue;
@@ -1675,7 +1763,7 @@
           const inner = node.localName === "template" && node.content ? node.content : node;
           if (!whole && inner.firstChild) stack.push([inner.firstChild, here]);
         }
-        if (isElement(top) || (isText(top) && !onlySpace(top.data))) number += 1;
+        if (!fixed && (isElement(top) || (isText(top) && !onlySpace(top.data)))) number += 1;
       }
     }
     // what no element shows by itself, and what is too much to list
@@ -1715,7 +1803,11 @@
       return `${short}${mark}${numbers.get(v)}${mark}`;
     };
     // The guard keeps a line break at the start of a <pre> from being dropped when the result is read.
-    const html = stretches.map((s) => toHtml(s.edit, { guard, value, text: keepBreaks }));
+    const tagsOf = (s) => s.wrap || [];
+    const html = stretches.map((s) => tagsOf(s).map((t) => `<${t}>`).join("") + toHtml(s.edit, { guard, value, text: keepBreaks })
+      + [...tagsOf(s)].reverse().map((t) => `</${t}>`).join(""));
+    // without the elements that stand around a part of a table
+    const bare = (nodes, s) => tagsOf(s).reduce((list, t) => [...(list.find((n) => n.localName === t)?.childNodes || [])], [...nodes]);
     const clean = (text) => CS.sanitize.clean(text, { window, keepUrls: options.known });
     const read1 = (text) => parse(text, window.document);
 
@@ -1726,19 +1818,19 @@
       const rows = [...(read1(all.html).firstChild?.firstChild?.childNodes || [])];
       if (rows.length === html.length && rows.every((r) => r.localName === "tr" && r.childNodes.length === 1
           && r.firstChild.localName === "td")) {
-        lists = rows.map((r) => [...r.firstChild.childNodes]);
+        lists = rows.map((r, i) => bare(r.firstChild.childNodes, stretches[i]));
         ({ removed } = all);
       }
     }
     if (!lists) {
       const totals = new Map();
-      lists = html.map((h) => {
+      lists = html.map((h, i) => {
         const one = clean(h);
         for (const r of one.removed) {
           const key = `${r.kind} ${r.name}`;
           totals.set(key, { ...r, count: (totals.get(key)?.count || 0) + r.count });
         }
-        return [...read1(one.html).childNodes];
+        return bare(read1(one.html).childNodes, stretches[i]);
       });
       removed = [...totals.values()];
     }
@@ -1769,39 +1861,424 @@
     return { lists, removed };
   }
 
-  const MAX_LINT = 1000;
-  // The output rules on the first elements of the result: they take long on very many.
-  function lintOf(lists, window) {
-    const holder = window.document.implementation.createHTMLDocument("").createElement("div");
-    let count = 0, cut = false;
-    const copy = (node) => {
-      const out = holder.ownerDocument.importNode(node, false);
-      if (isElement(out)) {
-        for (const a of [...out.attributes]) {
-          const short = shortPicture(a.name, a.value);
-          if (short) a.value = short;
+  // --- U4: inside an edited block ----------------------------------------------------------------
+
+  // An entry of compare() stands for whole blocks. What Apply puts in their place keeps every part that
+  // was not edited as it is in the message, white space, attributes and style sheets included: only what
+  // differs is taken from the text, and only that is cleaned. A refined entry has pieces:
+  //   {keep: nodes of the message}, {text: a text the writer changed},
+  //   {edit: nodes of the text, block, path, wrap: the element they stand in},
+  //   {shell: element of the message, source: its edited form, changed: attributes, gone: names,
+  //    clean: element with what the sanitiser left of `changed`, inner: pieces, block, path}
+
+  // The work on one text, in items looked at; past it a difference is taken as a whole.
+  const REFINE_WORK = 3000000;
+  const REFINE_PAIRS = 10000;
+  const MAX_SHELLS = 500;
+  // The elements a part of a table has to stand in to be read as one.
+  const WRAP = {
+    table: ["table"], thead: ["table", "tbody"], tbody: ["table", "tbody"], tfoot: ["table", "tbody"],
+    tr: ["table", "tbody", "tr"], colgroup: ["table", "colgroup"],
+  };
+
+  const collapsed = (run) => (/[\r\n\f]/.test(run) ? " " : run);
+  const textOfItem = (x) => x.nodes.map((n) => n.data).join("");
+
+  // `now` with the start and the end that it shares with `was` as they are in `was`. left, right: the
+  // white space there stands at the edge of a line and never shows.
+  function mergeText(was, now, left, right) {
+    const skip = (s, from, stop, step) => {
+      let i = from;
+      while (i !== stop && SPACES.includes(s[step > 0 ? i : i - 1])) i += step;
+      return i;
+    };
+    let i = left ? skip(was, 0, was.length, 1) : 0, j = left ? skip(now, 0, now.length, 1) : 0;
+    while (i < was.length && j < now.length) {
+      const p = skip(was, i, was.length, 1), q = skip(now, j, now.length, 1);
+      if (p > i && q > j) {
+        const one = was.slice(i, p), two = now.slice(j, q);
+        if (one !== two && (collapsed(one) !== collapsed(two) || was.charCodeAt(i - 1) >= 0x2e80)) break;
+        i = p;
+        j = q;
+      } else if (was[i] === now[j]) {
+        i += 1;
+        j += 1;
+      } else break;
+    }
+    let x = right ? skip(was, was.length, i, -1) : was.length, y = right ? skip(now, now.length, j, -1) : now.length;
+    while (x > i && y > j) {
+      const p = skip(was, x, i, -1), q = skip(now, y, j, -1);
+      if (p < x && q < y) {
+        const one = was.slice(p, x), two = now.slice(q, y);
+        if (one !== two && (collapsed(one) !== collapsed(two) || was.charCodeAt(x) >= 0x2e80)) break;
+        x = p;
+        y = q;
+      } else if (was[x - 1] === now[y - 1]) {
+        x -= 1;
+        y -= 1;
+      } else break;
+    }
+    return was.slice(0, i) + now.slice(j, y) + was.slice(x);
+  }
+
+  // How much two items have in common, 0 to 1.
+  function likeness(a, b, memory) {
+    if (a.tokens.length === 1 && b.tokens.length === 1) {
+      const s = a.tokens[0], t = b.tokens[0], most = Math.min(s.length, t.length, 2000);
+      let n = 0;
+      while (n < most && s[n] === t[n]) n += 1;
+      let m = 0;
+      while (m < most - n && s[s.length - 1 - m] === t[t.length - 1 - m]) m += 1;
+      return (n + m) / Math.max(s.length, t.length);
+    }
+    const counts = (x) => {
+      let found = memory.get(x);
+      if (!found) {
+        found = new Map();
+        for (const t of x.tokens.slice(0, 200)) found.set(t, (found.get(t) || 0) + 1);
+        memory.set(x, found);
+      }
+      return found;
+    };
+    const one = counts(a), two = counts(b);
+    let shared = 0;
+    for (const [t, n] of one) shared += Math.min(n, two.get(t) || 0);
+    return shared / Math.max(Math.min(200, a.tokens.length), Math.min(200, b.tokens.length));
+  }
+
+  // The units of the message against the edited items, as rows {u, v, j, k, same, pair}: units [u, v)
+  // became items [j, k). pair: one element or text and its edited form.
+  function rowsOf(units, items, work) {
+    const rows = [], tail = [];
+    let u = 0, v = units.length, j = 0, k = items.length;
+    const step = (unit) => unit.want.length;
+    while (u < v && matches(units[u], items, j, k)) {
+      rows.push({ u, v: u + 1, j, k: j + step(units[u]), same: true });
+      j += step(units[u]);
+      u += 1;
+    }
+    while (v > u && k - step(units[v - 1]) >= j && matches(units[v - 1], items, k - step(units[v - 1]), k)) {
+      v -= 1;
+      k -= step(units[v]);
+      tail.unshift({ u: v, v: v + 1, j: k, k: k + step(units[v]), same: true });
+    }
+
+    // what is the same further in: equal ones are taken in their order
+    const places = new Map();
+    for (let n = j; n < k; n += 1) {
+      if (!places.has(items[n].hash)) places.set(items[n].hash, { list: [], next: 0 });
+      places.get(items[n].hash).list.push(n);
+    }
+    const found = [];
+    for (let n = u; n < v; n += 1) {
+      const place = step(units[n]) === 1 && places.get(units[n].want[0].hash);
+      if (!place || place.next >= place.list.length || !equalItem(units[n].want[0], items[place.list[place.next]])) continue;
+      found.push({ u: n, v: n + 1, j: place.list[place.next], k: place.list[place.next] + 1, same: true });
+      place.next += 1;
+    }
+    const row = risingRow(found.map((x) => x.j));
+    const memory = new Map();
+    for (const next of [...found.filter((x, i) => row.has(i)), { u: v, v, j: k, k, end: true }]) {
+      rows.push(...pairsOf(units, items, u, next.u, j, next.j, memory, work));
+      if (!next.end) rows.push(next);
+      u = next.v;
+      j = next.k;
+    }
+    return [...rows, ...tail];
+  }
+
+  const single = (unit) => unit.items.length === 1 && unit.want.length === 1;
+  function pairable(unit, item) {
+    if (!single(unit)) return false;
+    const a = unit.items[0].nodes[0], b = item.nodes[0];
+    return isText(a) ? isText(b) : isElement(a) && isElement(b) && a.localName === b.localName && isHtml(a) && isHtml(b);
+  }
+
+  // The rows of a stretch in which nothing is the same: the pairs, in order, that have most in common.
+  function pairsOf(units, items, u, v, j, k, memory, work) {
+    if (u === v && j === k) return [];
+    const n = v - u, m = k - j;
+    const pairs = [];
+    if (n * m > REFINE_PAIRS || work.pairs < n * m) {
+      if (n === m) for (let i = 0; i < n; i += 1) if (pairable(units[u + i], items[j + i])) pairs.push([u + i, j + i]);
+    } else if (n && m) {
+      work.pairs -= n * m;
+      const best = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+      const score = Array.from({ length: n }, () => new Float64Array(m));
+      for (let a = n - 1; a >= 0; a -= 1) {
+        for (let b = m - 1; b >= 0; b -= 1) {
+          if (pairable(units[u + a], items[j + b])) score[a][b] = 1 + 10 * likeness(units[u + a].want[0], items[j + b], memory);
+          best[a][b] = Math.max(best[a + 1][b], best[a][b + 1], score[a][b] ? score[a][b] + best[a + 1][b + 1] : 0);
         }
       }
-      return out;
+      for (let a = 0, b = 0; a < n && b < m;) {
+        if (score[a][b] && best[a][b] === score[a][b] + best[a + 1][b + 1]) {
+          pairs.push([u + a, j + b]);
+          a += 1;
+          b += 1;
+        } else if (best[a][b] === best[a + 1][b]) a += 1;
+        else b += 1;
+      }
+    }
+    const rows = [];
+    for (const [a, b] of [...pairs, [v, k]]) {
+      if (u < a || j < b) rows.push({ u, v: a, j, k: b });
+      if (a < v) rows.push({ u: a, v: a + 1, j: b, k: b + 1, pair: true });
+      u = a + 1;
+      j = b + 1;
+    }
+    return rows;
+  }
+
+  // An element with nothing but the attributes that were changed, as the sanitiser leaves it; null when
+  // it does not stay. found: what was removed.
+  function cleanShell(source, changed, ctx) {
+    const probe = source.cloneNode(false);
+    for (const a of [...probe.attributes]) if (!changed.some((c) => c.name === a.name)) probe.removeAttributeNode(a);
+    const [before, after] = WRAPPERS[probe.localName] || ["", ""];
+    const html = before + writeNode(probe, false, 0, { layout: false, fold: null, value: shortPicture }) + after;
+    let found = ctx.shells.get(html);
+    if (!found) {
+      if (ctx.shells.size >= MAX_SHELLS || changed.some((a) => a.value.includes("\r"))) return null;
+      const result = CS.sanitize.clean(html, { window: ctx.window, keepUrls: ctx.known });
+      const element = parse(result.html, ctx.window.document).querySelector(probe.localName.replace(/[^a-z0-9-]/gi, "\\$&"));
+      found = { element, removed: result.removed };
+      ctx.shells.set(html, found);
+    }
+    if (!found.element) return null;
+    const element = found.element.cloneNode(false);
+    for (const a of changed) {
+      const short = shortPicture(a.name, a.value);
+      if (short !== null && element.getAttribute(a.name) === short) element.setAttribute(a.name, a.value);
+    }
+    return { element, probe, removed: found.removed };
+  }
+
+  // The pieces for an element and its edited form, or null when it is taken as a whole.
+  function refineElement(was, now, before, after, at, ctx) {
+    if (RAW.has(was.localName) || was.localName === "template" || ctx.work.items <= 0) return null;
+    const old = new Map(attributesOf(was).map((a) => [a.name, attributeValue(a.name, a.value)]));
+    const changed = [];
+    for (const a of attributesOf(now)) {
+      if (old.get(a.name) !== attributeValue(a.name, a.value)) changed.push(a);
+      old.delete(a.name);
+    }
+    const made = changed.length ? cleanShell(now, changed, ctx) : null;
+    if (changed.length && !made) return null;
+    const info = (el, inherited) => ({
+      preserve: preserves(el, inherited), block: isBlock(el), structural: STRUCTURAL.has(el.localName), root: false, prev: null, next: null,
+    });
+    const path = at.path ? `${at.path} > ${was.localName}` : was.localName;
+    const inner = refineList([...was.childNodes], [...now.childNodes], info(was, before.preserve), info(now, after.preserve),
+      { block: at.block, path, wrap: WRAP[was.localName] || [] }, ctx);
+    return inner && {
+      shell: was, source: now, changed, gone: [...old.keys()], clean: made?.element, probe: made?.probe, removed: made?.removed,
+      inner, block: at.block, path: at.path,
     };
-    for (const top of lists.flat()) {
-      const stack = [[top, holder]];
+  }
+
+  // The pieces for a list of siblings and its edited form, or null. before, after: how white space
+  // counts in the one and in the other. at: {block, path, wrap}, without a path for the message itself.
+  function refineList(oldNodes, newNodes, before, after, at, ctx) {
+    const orig = canon(oldNodes, before), items = canon(newNodes, after);
+    for (const x of orig) ctx.work.items -= x.tokens.length;
+    for (const x of items) ctx.work.items -= x.tokens.length;
+    const units = ctx.plain || before.structural ? orig.map((x) => ({ items: [x], want: [x] }))
+      : unitsOf(oldNodes, orig, items, before, ctx.window.document);
+    if (units === null) return [{ keep: oldNodes, block: at.block }];
+    if (typeof units === "string") return null;
+    const oldPlace = new Map(oldNodes.map((n, i) => [n, i])), newPlace = new Map(newNodes.map((n, i) => [n, i]));
+    const top = at.path === undefined;
+    let block = at.block, counted = 0;
+    const blockAt = (j) => {
+      for (; top && counted < j; counted += 1) if (items[counted].nodes.some((n) => !isComment(n))) block += 1;
+      return block;
+    };
+    const out = [];
+    let done = 0, open = true; // open: white space may stay behind the last piece
+    for (const row of rowsOf(units, items, ctx.work)) {
+      const { u, v, j, k } = row;
+      const here = { block: blockAt(j), path: at.path || "", wrap: at.wrap };
+      const edited = j < k ? newNodes.slice(newPlace.get(items[j].nodes[0]), newPlace.get(items[k - 1].nodes.at(-1)) + 1) : [];
+      const whole = row.same || row.pair || j === k;
+      if (u < v) {
+        const first = oldPlace.get(units[u].items[0].nodes[0]);
+        if (first > done && open && (whole || endsLine(edited[0]))) out.push({ keep: oldNodes.slice(done, first) });
+        done = oldPlace.get(units[v - 1].items.at(-1).nodes.at(-1)) + 1;
+        if (row.same) {
+          out.push({ keep: oldNodes.slice(first, done), block: here.block });
+          open = true;
+          continue;
+        }
+      }
+      if (row.pair) {
+        const [a] = units[u].items, b = items[j];
+        if (isText(a.nodes[0])) {
+          const now = textOfItem(b);
+          out.push({ text: before.preserve || after.preserve ? now : mergeText(textOfItem(a), now, a.left && b.left, a.right && b.right) });
+          open = true;
+          continue;
+        }
+        const piece = refineElement(a.nodes[0], b.nodes[0], before, after, here, ctx);
+        if (piece) {
+          out.push(piece);
+          open = true;
+          continue;
+        }
+      }
+      if (j === k) continue;
+      out.push({ edit: edited, ...here, fixed: !top });
+      open = endsLine(edited.at(-1));
+    }
+    if (done < oldNodes.length && open) out.push({ keep: oldNodes.slice(done) });
+    return out;
+  }
+
+  // The nodes of the pieces, in `doc`. cleaned: the clean nodes of each edited piece, without it the
+  // text is taken as it is. note(node, piece) hears what each element came from.
+  function assemble(pieces, doc, cleaned, note) {
+    const out = [];
+    for (const p of pieces) {
+      if (p.keep) {
+        for (const n of p.keep) {
+          const copy = doc.importNode(n, true);
+          if (note) note(copy, p);
+          out.push(copy);
+        }
+      } else if (p.text !== undefined) {
+        if (p.text !== "") out.push(doc.createTextNode(p.text));
+      } else if (p.edit) {
+        for (const n of cleaned ? cleaned.get(p) : p.edit.map((e) => doc.importNode(e, true))) {
+          if (note) note(n, p);
+          out.push(n);
+        }
+      } else {
+        const el = doc.importNode(p.shell, false);
+        for (const name of p.gone) el.removeAttribute(name);
+        for (const { name } of p.changed) el.removeAttribute(name);
+        for (const a of cleaned ? p.clean?.attributes || [] : p.changed) {
+          if (!el.hasAttribute(a.name)) el.setAttributeNode(doc.importNode(a, true));
+        }
+        el.append(...assemble(p.inner, doc, cleaned, note));
+        if (note) note(el, p);
+        out.push(el);
+      }
+    }
+    return out;
+  }
+
+  // The pieces of an entry, or null when its edited nodes are taken as a whole.
+  function refine(entry, ctx) {
+    if (entry.kind === "insert" || entry.parts.length !== 1 || !entry.parts[0].edit) return null;
+    const [{ edit, block }] = entry.parts;
+    const nodes = CS.island.run(entry.first, entry.last);
+    const info = rootInfo(nodes);
+    const pieces = refineList(nodes, edit, info, info, { block, path: undefined, wrap: [] }, ctx);
+    if (!pieces) return null;
+    // It must say what the text says. A message that HTML cannot write is compared as it is written.
+    const made = assemble(pieces, ctx.inert, null);
+    const wanted = canon(edit, info);
+    if (equalItems(canon(made, info), wanted)) return pieces;
+    if (ctx.plain) return null;
+    const back = reread(made, ctx.window.document);
+    return back && equalItems(canon(back.nodes, info), wanted) ? pieces : null;
+  }
+
+  // The edited stretches and the changed elements in the pieces, in their order.
+  function stretchesOf(pieces, out = []) {
+    for (const p of pieces) {
+      if (p.edit) out.push(p);
+      else if (p.shell) {
+        if (p.changed.length) out.push({ shell: p, edit: [p.probe], block: p.block, path: p.path, fixed: true, shown: p.source });
+        stretchesOf(p.inner, out);
+      }
+    }
+    return out;
+  }
+
+  const MAX_LINT = 1000;
+  // The output rules on the first elements of `tops` (they take long on very many), without the parts
+  // the writer did not write: [{element, rule, severity, message}] with the elements of `tops` themselves.
+  function check(tops, window) {
+    const doc = window.document.implementation.createHTMLDocument("");
+    const from = new Map();
+    let count = 0, cut = false;
+    for (const top of tops) {
+      const stack = [[top, doc.body]];
       while (stack.length) {
         const [node, into] = stack.pop();
         if (node !== top && node.nextSibling) stack.push([node.nextSibling, into]);
+        if (isElement(node) && node.matches(CS.out.fenced)) continue;
         if (isElement(node) && (count += 1) > MAX_LINT) {
           cut = true;
           break;
         }
-        const made = copy(node);
+        const made = doc.importNode(node, false);
+        if (isElement(made)) {
+          from.set(made, node);
+          for (const a of [...made.attributes]) {
+            const short = shortPicture(a.name, a.value);
+            if (short) a.value = short;
+          }
+        }
         into.append(made);
         if (node.firstChild) stack.push([node.firstChild, made]);
       }
       if (cut) break;
     }
-    const lint = [...CS.out.lintHtml(toHtml(holder.childNodes), { window })];
-    if (cut) lint.push({ rule: "not-checked", severity: "warn", where: "message", message: `only the first ${MAX_LINT} elements were checked` });
+    const list = CS.out.lintTree(doc.documentElement).filter((f) => from.has(f.element))
+      .map((f) => ({ ...f, element: from.get(f.element) }));
+    const all = () => CS.out.lintHtml(toHtml(doc.body.childNodes), { window }).filter((f) => f.where === "message");
+    return { list, cut, looked: new Set(from.values()), all };
+  }
+
+  // What the rules say about the result. tops: its nodes, blockOf: the number of the block each stands
+  // for, where it is certain; origin: result element -> the piece it was made from; was: the nodes of the
+  // message it replaces. added: the edit brought it in, it was not there before.
+  function lintOf(tops, window, blockOf, origin, was) {
+    const now = check(tops, window);
+    let old = null;
+    const before = (element) => {
+      if (!old) {
+        old = new Map();
+        const then = check(was, window);
+        for (const element of then.looked) old.set(element, new Set());
+        for (const f of then.list) old.get(f.element).add(`${f.rule} ${f.message}`);
+      }
+      return old.get(element);
+    };
+    const isNew = ({ element, rule, message }) => {
+      const own = origin.get(element);
+      if (own?.shell) return !before(own.shell)?.has(`${rule} ${message}`);
+      for (let n = element; n; n = n.parentNode) {
+        const piece = origin.get(n);
+        if (piece) return !piece.keep;
+      }
+      return true;
+    };
+    const lint = now.list.map((f) => {
+      const names = [];
+      let top = f.element;
+      for (let n = f.element; n; n = tops.includes(n) ? null : n.parentNode) {
+        names.unshift(n.localName);
+        top = n;
+      }
+      const block = blockOf.get(top), text = RAW.has(f.element.localName) ? "" : shownText(f.element);
+      const path = `${names.join(" > ")}${text ? ` “${text}”` : ""}`;
+      return { rule: f.rule, severity: f.severity, where: block ? `block ${block}: ${path}` : path, message: f.message, added: isNew(f) };
+    });
+    lint.push(...now.all().map((f) => ({ ...f, added: false })));
+    if (now.cut) lint.push({ rule: "not-checked", severity: "warn", where: "message", message: `only the first ${MAX_LINT} elements were checked`, added: false });
     return lint;
+  }
+
+  // The numbers of the blocks from `block` on that the nodes of one stretch stand for; none when the
+  // sanitiser took some away.
+  function numbered(made, edit, block, blockOf) {
+    const shows = (n) => isElement(n) || (isText(n) && !onlySpace(n.data));
+    if (made.filter(shows).length !== edit.filter(shows).length) return;
+    let number = block;
+    for (const n of made) if (shows(n)) blockOf.set(n, number++);
   }
 
   // ctx: window (needed); root and run (the message and the run the text came from), without them
@@ -1814,28 +2291,56 @@
     const raw = read(editedText, folds, window.document, limits, true);
     if (raw.problems.length) return refused(raw.problems);
 
+    const allowed = new Set(ctx.known || (root ? known(root) : []));
+    const inert = window.document.implementation.createHTMLDocument("");
     let entries = null;
     let stretches = [{ edit: raw.nodes, block: 1 }];
     if (root && (run || !root.firstChild)) {
       const found = compare(root, run, raw.nodes, limits);
       if (!found) return { nodes: [], removed: [], lint: [], problems: [], change: null };
       if (found.refused) return refused([refusal(found.refused)]);
-      ({ entries } = found);
-      stretches = entries.flatMap((e) => e.parts.filter((p) => p.edit));
+      const job = {
+        window, inert, known: allowed, plain: found.plain, shells: new Map(), work: { items: REFINE_WORK, pairs: REFINE_PAIRS * 20 },
+      };
+      entries = found.entries.map((e) => ({
+        ...e, onlyNew: e.kind === "insert" || e.parts.some((p) => p.keep), parts: refine(e, job) || e.parts,
+      }));
+      stretches = entries.flatMap((e) => stretchesOf(e.parts));
     }
-    const allowed = new Set(ctx.known || (root ? known(root) : []));
     const texts = [String(editedText ?? ""), ...validFolds(folds).map((f) => f.value)];
-    const clean = cleanAll(stretches, texts, { window, known: allowed });
+    const edits = stretches.filter((s) => !s.shell);
+    const clean = cleanAll(edits, texts, { window, known: allowed });
     if (!clean) return refused([refusal("the text uses every character for private use, so it cannot be cleaned")]);
-    const removed = clean.removed.length ? listRemoved(stretches, clean.removed, { window, known: allowed }) : [];
-    const lint = lintOf(clean.lists, window);
-    if (!entries) return { nodes: clean.lists[0], removed, lint, problems: [], change: null };
-    const cleaned = new Map(stretches.map((s, i) => [s, clean.lists[i]]));
-    // something new of which nothing is left needs no step
-    const change = entries.filter((e) => !(e.kind === "insert" || e.parts.some((p) => p.keep))
-      || e.parts.some((p) => p.edit && cleaned.get(p).length)).map((e) => entryOf(e, cleaned));
+    const totals = new Map();
+    for (const r of [...clean.removed, ...stretches.flatMap((s) => s.shell?.removed || [])]) {
+      const key = `${r.kind} ${r.name}`;
+      totals.set(key, { ...r, count: (totals.get(key)?.count || 0) + r.count });
+    }
+    const removed = totals.size ? listRemoved(stretches, [...totals.values()], { window, known: allowed }) : [];
+    const blockOf = new Map(), origin = new Map();
+    if (!entries) {
+      numbered(clean.lists[0], raw.nodes, 1, blockOf);
+      return { nodes: clean.lists[0], removed, lint: lintOf(clean.lists[0], window, blockOf, origin, []), problems: [], change: null };
+    }
+    const cleaned = new Map(edits.map((s, i) => [s, clean.lists[i]]));
+    const change = [], tops = [], was = [];
+    for (const { parts: pieces, onlyNew, ...entry } of entries) {
+      const nodes = assemble(pieces, inert, cleaned, (node, piece) => origin.set(node, piece));
+      const old = entry.first ? CS.island.run(entry.first, entry.last) : [];
+      // something new of which nothing is left needs no step
+      if (onlyNew && !pieces.some((p) => p.edit && cleaned.get(p).length)) continue;
+      change.push({ ...entry, nodes });
+      for (const p of pieces) if (p.edit) numbered(cleaned.get(p), p.edit, p.block, blockOf);
+      for (const n of nodes) {
+        const piece = origin.get(n);
+        if (piece && !piece.edit && piece.block) blockOf.set(n, piece.block);
+        if (!(onlyNew && piece?.keep)) tops.push(n);
+      }
+      was.push(...old);
+    }
     return {
-      nodes: change.flatMap((e) => e.nodes), removed, lint, problems: [], change: change.length ? change : null,
+      nodes: change.flatMap((e) => e.nodes), removed, lint: lintOf(tops, window, blockOf, origin, was),
+      problems: [], change: change.length ? change : null,
     };
   }
 
@@ -1860,10 +2365,13 @@
     same: guarded(same, () => false),
     parts: guarded(parts, () => []),
     ownRun: guarded(ownRun, () => null),
+    startRun: guarded(startRun, () => null),
     change: guarded(change, (m) => [{ kind: "refused", message: `the change could not be found: ${m}`, nodes: [] }]),
     snapshot: guarded(snapshot, () => null),
     target: guarded(target, () => null),
     stale: guarded(stale, () => true),
+    hold: guarded(hold, () => null),
+    heldRun: guarded(heldRun, () => null),
     known: guarded(known, () => new Set()),
     prepare: guarded(prepare, (m) => ({
       nodes: null, removed: [], lint: [], problems: [refusal(`the text could not be applied: ${m}`)], change: null,

@@ -1,0 +1,235 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import assert from "node:assert/strict";
+import { performance } from "node:perf_hooks";
+import { test } from "node:test";
+import { JSDOM } from "jsdom";
+import "../../src/engine/css-text.js";
+import "../../src/engine/output-rules.js";
+import "../../src/engine/island.js";
+import "../../src/engine/char.js";
+import "../../src/engine/para.js";
+import "../../src/engine/list.js";
+import "../../src/engine/table-model.js";
+import "../../src/engine/table.js";
+import "../../src/engine/picture.js";
+import "../../src/engine/check.js";
+import "../../src/engine/check-report.js";
+
+const { CS } = globalThis;
+const R = CS.checkReport;
+const { window } = new JSDOM("");
+const PIXEL = "data:image/png;base64,iVBORw0KGgo=";
+
+function bodyOf(html) {
+  const doc = window.document.implementation.createHTMLDocument("");
+  doc.body.innerHTML = html;
+  return doc.body;
+}
+const idsOf = (report) => report.items.map((i) => i.id);
+
+test("one item for each finding, with weight, sentence key, place and counts", () => {
+  const body = bodyOf('<p style="font-size: 14px; box-shadow: 1px 1px #000000">a</p>'
+    + `<p><img src="file:///tmp/a.png"><img src="blob:x" width="10" height="10"><img src="${PIXEL}"></p>`
+    + "<form></form>");
+  const before = body.innerHTML;
+  const report = R.build(body);
+  assert.equal(body.innerHTML, before, "nothing is changed");
+  assert.equal(report.items.length, CS.check.run(body).length);
+  assert.deepEqual(report.items.map((i) => [i.id, i.weight]), [
+    ["pt-sizes", "outlook"], ["word-ignored", "outlook"], ["address-local", "lost"], ["img-size", "outlook"],
+    ["address-local", "lost"], ["img-size", "outlook"], ["picture-data", "note"], ["ui-markup", "lost"],
+  ]);
+  assert.deepEqual(report.counts, {
+    items: 8, outlook: 4, gmail: 0, lost: 3, note: 1, signature: 0, fenced: 0,
+    bytes: CS.out.messageBytes(before), gmailClip: 102 * 1024,
+  });
+  assert.deepEqual(report.items[0].path, [0]);
+  assert.equal(report.items[0].key, "checkReportPtSizes");
+  assert.equal(report.items[2].key, "checkReportAddressLocal");
+  for (const item of report.items) assert.ok(R.ids().includes(item.id), item.id);
+});
+
+test("the size against Gmail's clip limit", () => {
+  const paragraph = `<p>${"x".repeat(1000)}</p>`;
+  const near = R.build(bodyOf(paragraph.repeat(95)));
+  assert.deepEqual(near.items.map((i) => [i.id, i.weight, i.subs[1], i.fix]), [["html-size", "gmail", 102, null]]);
+  const over = R.build(bodyOf(paragraph.repeat(110)));
+  assert.deepEqual(over.items.map((i) => [i.id, i.weight, i.subs[0]]), [["gmail-clip", "gmail", 109]]);
+  assert.deepEqual(R.build(bodyOf("<p>a</p>")).items, []);
+});
+
+test("findings in quotes and forwarded messages are counted, those of the signature listed", () => {
+  const body = bodyOf('<p style="font-size: 14px">mine</p>'
+    + '<blockquote type="cite"><p style="font-size: 14px">theirs</p><blockquote type="cite">'
+    + '<img src="file:///tmp/a.png" width="1" height="1"></blockquote>'
+    + '<div class="moz-signature"><p style="font-size: 14px">their signature</p></div></blockquote>'
+    + '<div class="moz-signature">x<p style="font-size: 9px">s</p><img src="file:///tmp/logo.png" width="1" height="1"></div>');
+  const report = R.build(body);
+  assert.deepEqual(report.items.map((i) => [i.id, i.fenced, i.path, i.fix !== null]), [
+    ["pt-sizes", false, [0], true], ["pt-sizes", true, [2, 1], false], ["address-local", true, [2, 2], false]]);
+  assert.equal(report.counts.signature, 2);
+  assert.deepEqual([report.counts.items, report.counts.outlook, report.counts.lost], [3, 2, 1]);
+  assert.equal(report.counts.fenced + 3, CS.check.run(body, { skipFenced: false }).length);
+  assert.ok(report.counts.fenced >= 3);
+});
+
+// Applies every fix a report offers, with a new report after each, and checks again.
+function fixAll(html, measured) {
+  const body = bodyOf(html);
+  const report = R.build(body);
+  const seen = new Set();
+  for (;;) {
+    const item = R.build(body).items.find((i) => i.fix && !seen.has(JSON.stringify(i.fix)));
+    if (!item) break;
+    seen.add(JSON.stringify(item.fix));
+    const copy = JSON.parse(JSON.stringify(item.fix));
+    assert.deepEqual(R.applyFix(body, copy, measured?.[copy.needs]), { ok: true, reason: null, key: null }, item.id);
+  }
+  return { report, body, left: idsOf(R.build(body)) };
+}
+
+test("a fix takes its finding away: declarations", () => {
+  const { report, left } = fixAll('<p style="font-size: 16px; font-family: Segoe UI; margin-top: 4px; '
+    + 'margin-bottom: 4px; color: red; line-height: 14pt">a</p>'
+    + '<table cellspacing="0" cellpadding="0" style="border-collapse: collapse"><tbody><tr>'
+    + '<td width="100" style="width: 100px; border: 1px solid #000000; height: 12pt">b</td></tr></tbody></table>');
+  const fixed = ["pt-sizes", "font-stack", "pt-spacing", "color-hex", "line-height-exact", "pt-borders", "px-sizes"];
+  for (const id of fixed) assert.ok(report.items.some((i) => i.id === id && i.fix), id);
+  assert.deepEqual(left.filter((id) => fixed.includes(id)), []);
+});
+
+test("a fix takes its finding away: the colours of borders", () => {
+  const { report, body, left } = fixAll('<table cellspacing="0" cellpadding="0" style="border-collapse: collapse"><tbody><tr>'
+    + '<td width="100" style="width: 100px; border: 1pt solid red; border-top: 2pt double rgb(1, 2, 3); border-left-color: #abc">b</td>'
+    + "</tr></tbody></table>");
+  assert.ok(report.items.some((i) => i.id === "color-hex" && i.fix));
+  assert.equal(left.includes("color-hex"), false);
+  const css = body.querySelector("td").getAttribute("style");
+  assert.equal(CS.cssText.getProp(css, "border"), "1pt solid #ff0000");
+  assert.equal(CS.cssText.getProp(css, "border-top"), "2pt double #010203");
+  assert.equal(CS.cssText.getProp(css, "border-left-color"), "#aabbcc");
+});
+
+test("a fix takes its finding away: tables and lists", () => {
+  const table = fixAll('<table bgcolor="#ff0000"><tbody><tr><td bgcolor="#eeeeee">a</td><td>b</td></tr></tbody></table>',
+    { columns: [100, 120] });
+  assert.ok(table.report.items.length >= 4);
+  assert.deepEqual(table.left, ["cell-font"], "the font of a cell is not known here");
+  const tableFix = table.report.items.find((i) => i.id === "cell-width").fix;
+  assert.deepEqual(tableFix, { call: "CS.table.normalize", path: [0], args: [], needs: "columns" });
+  assert.equal(table.report.items.find((i) => i.id === "table-width").fix, tableFix, "one fix, said once");
+
+  const list = fixAll('<ul><li>a<ol start="3"><li>b</li></ol></li></ul>'
+    + '<ol type="a" style="list-style-type: decimal"><li>c</li></ol>');
+  assert.deepEqual(idsOf(list.report).sort(), ["list-start", "list-type", "list-type", "list-type"]);
+  assert.deepEqual(list.left, []);
+});
+
+test("a fix takes its finding away: pictures", () => {
+  const wide = fixAll(`<p><img src="${PIXEL}" width="900" height="450" style="float: left"></p>`);
+  assert.deepEqual(wide.left, ["picture-data"]);
+  assert.equal(wide.body.querySelector("img").getAttribute("width"), "600");
+  assert.equal(wide.body.querySelector("img").getAttribute("height"), "300");
+
+  const unsized = fixAll(`<p><img src="${PIXEL}" style="width: 320px"></p>`, { size: { width: 640, height: 480 } });
+  assert.deepEqual(unsized.report.items.find((i) => i.id === "img-size").fix.needs, "size");
+  assert.deepEqual(unsized.left, ["picture-data"]);
+  assert.equal(unsized.body.querySelector("img").getAttribute("height"), "240");
+
+  const styled = fixAll(`<p><img src="${PIXEL}" style="width: 32px; height: 16px"></p>`);
+  assert.equal(styled.report.items.find((i) => i.id === "img-size").fix.needs, null);
+  assert.deepEqual(styled.left, ["picture-data"]);
+});
+
+test("a fix that cannot be run says why and changes nothing", () => {
+  const body = bodyOf(`<p><img src="${PIXEL}"></p>`);
+  const [item] = R.build(body).items.filter((i) => i.id === "img-size");
+  const before = body.innerHTML;
+  const measure = { ok: false, reason: "needs-measure", key: "checkReportFixMeasure" };
+  for (const measured of [undefined, null, 5, "x", [], {}, { width: 0, height: 5 }, { width: 5 }, { width: "3", height: "4" },
+    { width: Infinity, height: 1 }, { width: NaN, height: 1 }, { width: 100001, height: 1 }]) {
+    assert.deepEqual(R.applyFix(body, item.fix, measured), measure, JSON.stringify(measured));
+  }
+  const stale = { ok: false, reason: "not-offered", key: "checkReportFixStale" };
+  assert.deepEqual(R.applyFix(body, { ...item.fix, path: [9, 9] }), stale);
+  assert.deepEqual(R.applyFix(body, { ...item.fix, call: "eval" }), stale);
+  assert.deepEqual(R.applyFix(body, null), stale);
+  assert.equal(body.innerHTML, before);
+});
+
+test("a fix that build did not offer is refused, whatever it is; nothing throws", () => {
+  const html = '<p style="color: red">a</p><table><tbody><tr><td>b</td></tr></tbody></table><ul><li>c</li></ul>';
+  const body = bodyOf(html);
+  const before = body.innerHTML;
+  const [offered] = R.build(body).items.filter((i) => i.fix).map((i) => i.fix);
+  const hostile = { background: "url(javascript:alert(1))", "font-size": "</style>" };
+  const throws = Object.defineProperty({}, "path", { enumerable: true, get() { throw new Error("x"); } });
+  const ring = {};
+  ring.args = ring;
+  for (const given of [5, "x", true, [], {}, throws, ring, { call: "CS.table.normalize" },
+    { call: "CS.table.normalize", path: 5 }, { call: "CS.table.normalize", path: null }, { call: "CS.table.normalize", path: [0] },
+    { call: "CS.cssText.setProps", path: [0] }, { call: "CS.cssText.setProps", path: [0], args: [null] },
+    { ...offered, args: [hostile] }, { ...offered, args: [{ ...offered.args[0], ...hostile }] },
+    { ...offered, path: [2] }, { ...offered, path: ["0"] }, { ...offered, path: { length: 1, 0: 0 } }]) {
+    const { ok, key } = R.applyFix(body, given);
+    assert.equal(ok, false);
+    assert.match(key, /^checkReportFix(?:Stale|Refused)$/);
+    assert.equal(body.innerHTML, before);
+  }
+  assert.equal(R.applyFix(null, offered).ok, false);
+  const table = R.build(body).items.find((i) => i.fix?.needs === "columns").fix;
+  for (const measured of ["x", 5, {}, [NaN], [-1], [1e99], ["100"], [null], new Array(1e9)]) {
+    assert.equal(R.applyFix(body, table, measured).key, "checkReportFixMeasure");
+    assert.equal(body.innerHTML, before);
+  }
+  assert.equal(R.applyFix(body, table, [120]).ok, true);
+  assert.equal(R.applyFix(body, table, [120]).key, "checkReportFixStale", "it was done already");
+});
+
+test("no fix for a table that is not inside what is checked", () => {
+  const cell = bodyOf('<table><tbody><tr><td bgcolor="#eeeeee" width="50">a<p style="font-size: 14px">b</p></td></tr></tbody></table>')
+    .querySelector("td");
+  const { items } = R.build(cell);
+  assert.ok(items.length > 1);
+  assert.deepEqual(items.filter((i) => i.fix).map((i) => i.id), ["pt-sizes"]);
+});
+
+test("8,000 findings side by side are placed in time that grows with the message", () => {
+  const body = bodyOf(`<p>${'<span style="font-size: 12px">a</span>'.repeat(8000)}</p>`);
+  const start = performance.now();
+  const report = R.build(body);
+  const ms = performance.now() - start;
+  console.log(`check report: 8,000 findings in ${ms.toFixed(0)} ms`);
+  const found = report.items.filter((i) => i.id === "pt-sizes");
+  assert.equal(found.length, 8000);
+  assert.deepEqual(found[7999].path, [0, 7999]);
+  assert.ok(ms < 3000, `${ms} ms`);
+});
+
+test("a message of 300,000 characters is reported in under 300 ms", () => {
+  const paragraph = '<p style="margin-top: 0pt; margin-bottom: 0pt"><span style="font-family: Calibri, sans-serif; '
+    + 'font-size: 11pt; color: #1f3864">Ordinary text of a long message, with a <a href="https://example.org/">link</a> '
+    + "and some more words to fill the line until it is long enough.</span></p>";
+  const odd = '<p style="font-size: 14px">a</p>';
+  const cell = '<td width="100" style="width: 100px">c</td>';
+  const table = `<table cellspacing="0" cellpadding="0" style="border-collapse: collapse"><tbody><tr>${cell.repeat(4)}</tr></tbody></table>`;
+  let html = "";
+  for (let i = 0; html.length < 300000; i += 1) html += i % 10 === 0 ? odd + table : paragraph;
+  // The middle one of five runs, each on a new tree: single runs wait for the other test files.
+  let report;
+  const times = [];
+  while (times.length < 5) {
+    const body = bodyOf(html);
+    const start = performance.now();
+    report = R.build(body);
+    times.push(Math.round(performance.now() - start));
+  }
+  const ms = [...times].sort((a, b) => a - b)[2];
+  console.log(`check report: ${html.length} characters, ${report.items.length} items in ${times.join(", ")} ms`);
+  assert.ok(html.length >= 300000);
+  assert.ok(report.items.length > 100);
+  assert.ok(ms < 300, `${ms} ms`);
+});

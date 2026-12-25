@@ -253,16 +253,13 @@
   const isMarked = (el) => el.getAttribute("data-cs-style") === HEADER;
 
   // th and td as the style wants them, after strip(). With `fresh` the first row is the
-  // style's, whatever it was; else a style without a header row leaves it alone.
+  // style's, whatever it was; else a style without a header row leaves it alone. The
+  // alignment of a cell stays the writer's: toHeader() centres only a cell that has none.
   function headers(model, style, fresh) {
     for (const c of model.cells) {
       if (c.row === 0 && style.header) {
         OPS.toHeader(c);
         c.el.setAttribute("data-cs-style", HEADER);
-        if (fresh) {
-          c.el.setAttribute("align", "center");
-          M.setStyle(c.el, { "text-align": "center" });
-        }
       } else if (isMarked(c.el) || (c.row === 0 && fresh)) OPS.toData(c);
       // A header cell of the writer's own keeps its bold, which strip() may have taken.
       else if (c.el.localName === "th") OPS.toHeader(c);
