@@ -65,6 +65,7 @@ and asks in a dialog; on a hidden desktop nobody answers it, and the program han
 | `listcmds.js` | the `list.*` and `legal.*` commands, the keys in lists, the mail program's own list buttons, a list pasted from Word, the stored messages, the menu entries and the panel page; needs `CS_E2E_OUT` |
 | `picturewin.js` | the picture window: how it opens, crop, turn, size, caption, link, placing, a remote and a quoted picture, a changed and a removed one, two compose windows, the stored message; needs `CS_E2E_OUT` for the last |
 | `tablewin.js` | the table window: one action of each group with apply, undo and redo, the stored message, a saved and a new table, hidden rows, a hostile table, changes behind its back, a quoted table, undo in the message after an apply, a table deleted and undone, the caret after an apply, new tables in list items and with a window open, two compose windows, closing, the menu and panel entries; needs `CS_E2E_OUT` |
+| `library.js` | the Quick Parts window: saving a selection (text, cells, list items, pictures), inserting with and without fields, undo and redo, F3 with a short name, hostile and imported blocks, quotes, two compose windows, plain text, the context menu, the stored message. The file picker is replaced by one that answers by itself; needs `CS_E2E_OUT` |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not

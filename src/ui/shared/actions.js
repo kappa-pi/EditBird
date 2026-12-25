@@ -67,6 +67,9 @@ export const ACTIONS = Object.freeze({
   "picture-window": ["picture.window"],
   "table-window": ["table.window"],
   "table-new": ["table.window", { fresh: true }],
+  "blocks-save": ["blocks.saveSelection"],
+  "blocks-window": ["blocks.window"],
+  "blocks-expand": ["blocks.expand"],
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -98,6 +101,9 @@ export const MENU = Object.freeze([
   // the first shows on a table only (table-window-host.js)
   "table-window",
   "table-new",
+  "blocks-save",
+  "blocks-window",
+  "blocks-expand",
 ]);
 
 export const TITLES = Object.freeze({
@@ -119,4 +125,5 @@ export const TITLES = Object.freeze({
   "list-restart": "listRestart", "list-continue": "listContinue",
   "picture-window": "pictureEdit",
   "table-window": "tableWinOpen", "table-new": "tableWinOpenNew",
+  "blocks-save": "blocksSaveSelection", "blocks-window": "blocksOpen", "blocks-expand": "blocksExpand",
 });

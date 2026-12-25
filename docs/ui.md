@@ -238,3 +238,18 @@ Test: `test/e2e/listcmds.js`.
 One picture of a message: crop, size, placing and text. It opens from "Edit picture…" on the panel's picture page and in
 the "Picture" group of the context menu (command `picture.window`), for the picture that is selected or stands at the
 caret. See `docs/picture-window.md`.
+
+## Quick Parts
+
+The window of saved blocks is described in `docs/library-window.md`. It is reached in three places:
+
+- the group **Quick Parts** of the panel's **Insert** tab: open the window, save the selection, insert by
+  short name;
+- the context menu, under the add-on's name: the same three; saving is offered on a selection only, and
+  none of them in a plain-text message;
+- F3 with a short name before the caret: the block takes the place of the short name, in one undo step.
+  A block with a field to ask for opens the window instead. Without a short name before the caret F3 stays
+  Find Again of the mail program.
+
+In a plain-text message the window and the short name work and give the text of a block; saving a
+selection does not.

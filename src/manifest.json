@@ -53,6 +53,8 @@
         "engine/picture.js",
         "engine/mention.js",
         "engine/reply-header.js",
+        "engine/fields.js",
+        "engine/blocks.js",
         "compose/selection.js",
         "compose/replace.js",
         "compose/commands.js",
@@ -66,6 +68,7 @@
         "compose/winmail.js",
         "compose/mention.js",
         "compose/table-window.js",
+        "compose/library-window.js",
         "compose/main.js",
         "compose/styles.js",
         "compose/style-keys.js",
@@ -94,6 +97,9 @@
       "ui/reply-header/background.js",
       "engine/mention.js",
       "ui/mention/background.js",
+      "engine/fields.js",
+      "engine/blocks.js",
+      "ui/library/background.js",
       "background.js",
       "ui/picture/background.js"
     ],
@@ -176,7 +182,8 @@
     "messagesRead",
     "downloads",
     "downloads.open",
-    "addressBooks"
+    "addressBooks",
+    "unlimitedStorage"
   ],
   "optional_permissions": [
     "clipboardRead"

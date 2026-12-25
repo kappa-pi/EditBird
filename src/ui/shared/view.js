@@ -71,6 +71,7 @@ const ERRORS = {
   "not-in-list": "errorNotInList", "not-legal": "errorNotLegal", "first-item": "errorFirstItem",
   "too-deep-list": "errorListDepth", "no-previous": "errorNoPrevious", "not-numbered": "errorNotNumbered",
   "level": "errorLevel",
+  "no-short-name": "errorNoShortName", "needs-window": "errorBlockNeedsWindow", "block-refused": "errorBlockRefused",
 };
 
 // The sentences for an answer {ok, steps, notice, error}, or for a list of warnings, as

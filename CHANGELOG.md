@@ -119,3 +119,4 @@
   family at the end of every font stack; font names with spaces are quoted when a table is saved.
 - The table window opens from the menu of the message and from the panel; one window for each compose window.
   Applying is one undo step; tables in quoted text and signatures are refused.
+- Quick Parts window: saved blocks with categories, search and preview, inserting with fields, export and import.

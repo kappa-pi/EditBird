@@ -846,9 +846,18 @@ async function start() {
   // The background page asks whether the window is there already.
   const own = await messenger.windows.getCurrent?.().catch(() => null);
   messenger.runtime.onMessage?.addListener((message) => (message?.cs === "library?" && own ? Promise.resolve({ windowId: own.id }) : undefined));
+  // "Save selection to Quick Parts" of the message's menu, for a window that is open already. An
+  // open form stays as it is.
+  messenger.runtime.onMessage?.addListener((message) => {
+    if (message?.cs !== "library.save") return undefined;
+    if (!cancelView) act(saveSelection);
+    return Promise.resolve(true);
+  });
   await serve();
   await load();
   $("list").focus();
+  // the same for a window that was opened for it
+  if (new URLSearchParams(window.location.search).has("save")) await act(saveSelection);
 }
 
 export const ready = start();

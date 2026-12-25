@@ -40,6 +40,12 @@ function setUp() {
   return ready;
 }
 
+// Saving a selection as a Quick Part is offered on a selection only.
+async function offerSave(info, plain) {
+  await browser.menus.update("blocks-save", { visible: !plain && !!info.selectionText });
+  await browser.menus.refresh();
+}
+
 // In a plain-text message the menu has no entries of the add-on, and those of a picture are there
 // only on a picture.
 async function fitMenu(info, tab) {
@@ -47,12 +53,14 @@ async function fitMenu(info, tab) {
   await ready;
   const plain = (await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false)) === true;
   const onPicture = info.mediaType === "image";
+  await offerSave(info, plain);
   if (plain === hidden && onPicture === pictured) return fitLists(tab, plain);
   [hidden, pictured] = [plain, onPicture];
   for (const entry of MENU) {
     await browser.menus.update(idOf(entry), { visible: !plain && (onPicture || entry.title !== "groupPicture") });
   }
   await browser.menus.refresh();
+  await offerSave(info, plain);
   await fitLists(tab, plain);
 }
 
