@@ -34,7 +34,7 @@ A row of buttons is one Tab stop with arrow keys inside. The window's own close 
 `beforeunload` while there are changes; whether the mail program shows that question has to be
 looked at when the window is wired in. Where it does not, that button closes without asking.
 
-Row heights are given in cm or pt. Rows are not sorted here.
+Row heights are given in cm or pt. Rows are sorted with `Sort…` in the tab Layout, see "Sort".
 
 ## What an action changes
 
@@ -68,6 +68,53 @@ from the network. This cleaning is for the display only.
 An action that leaves more than 500 cells, or works on more than 300,000 characters, says
 "Working" before it starts.
 
+## Sort
+
+`Sort…` opens a form over the window; a table of one row has nothing to sort and the button is off.
+The form has up to three keys, each with a column, a type (automatic, text, number, date) and
+ascending or descending; the number format (automatic, 1.234,56, 1,234.56), which a refusal of the
+engine can ask for; and "The first row is a header", on every time the form opens. With a table style
+that has a header row it is on and cannot be switched off: the style would make a header of whatever
+row came first, and cells of the old header and of the new one would change. Enter is `OK`, Escape is
+`Cancel`, Tab goes round the form. The first key starts with the leftmost selected column.
+
+A column is named by the text of its cell in the first row, when that row is a header by the choice,
+stands in `thead` or is made of `th` cells; else it is `Column n`. So is a column whose cell there is
+empty. A text that two columns share is followed by `(Column n)`, a long one is cut.
+
+- **Which rows.** A selection that reaches over more than one row, and is more than one merged
+  cell, sorts those rows only (the form says so); any other selection sorts the body. The rows that
+  `docs/table-sort.md` keeps in place stay: `thead`, `tfoot`, the total row of a table style and,
+  with the header choice, the first row and the rows of `th` cells. Without the choice the first
+  row and rows of `th` cells move like the others.
+- **What changes.** The order of the rows and nothing in them. In a table with a table style the
+  fill would move with its row, so the style is laid out again (`CS.table.style.applyAgain`) when a
+  row has moved; bands stay where they were. A fill, a text colour, a bold or a line of the writer,
+  one that the style does not give to that place, goes with its cell; so does "No colour" on a cell
+  of a banded row. A line goes with both cells it lies between. A band colour in a row where the
+  style has none, and a row without its band, come from rows put in or deleted since: they get the
+  band of their new place. Widths stay.
+- **Merged cells.** A cell that is merged over rows that would move refuses the sort, also one that
+  only reaches into the selected rows from above. The table stays as it was.
+- **Hidden rows** are not told apart, as the engine has it: they are read and sorted by their text
+  like the others, take their new place and stay hidden. A hidden first row is the header when
+  "The first row is a header" is on.
+- **Undo.** A sort is one step; an order that the table already has is no step. The message gets it
+  only with `Apply` or `OK`, by `tableWin.apply` like every other change.
+- **After it** the first sorted row is selected. The notice line says how many rows were sorted, or
+  that they were in this order already; for a column of numbers which decimal mark was read and what
+  decided it; for a column of text or dates that it was read so, when its type was automatic; and how
+  many cells could not be read like the rest of their column. A refusal shows the sentence of the
+  engine.
+- **Language.** Text is ordered, and a number such as "1.500" read, in the language of the system
+  (`navigator.language` of the window; when that names no language, in English). `tableWin.read` says
+  no language of the message.
+
+When the message changed meanwhile, changes that hold a sort are not applied to the new table: with
+other texts the rows would stand elsewhere, and what was done after the sort would act on rows the
+writer did not choose. The window says so and offers reading the table again, or `Cancel`. A sort
+that was undone, or that the message already has, does not count.
+
 ## Files
 
 | File | Job | Needs the page |
@@ -77,13 +124,14 @@ An action that leaves more than 500 cells, or works on more than 300,000 charact
 | `keep.js` | an action changes only what it is about | no |
 | `safe.js` | the form of new cells | no |
 | `selection.js` | the cell selection | no |
+| `sorting.js` | which rows a sort takes, the names of the columns, what is said afterwards | no |
 | `state.js` | what the controls show for a selection; which cells are hidden | no |
 | `session.js` | the messages, and what happens when the message changed | no |
 | `newtable.js` | a new table from rows, columns, width and style | no |
 | `models.js` | the list of saved tables | no |
 | `values.js` | units, limits, colours | no |
 | `display.js` | the cleaned copy that is shown | no |
-| `page.js`, `preview.js`, `controls.js`, `newpanel.js`, `modelpanel.js`, `dom.js` | the page | yes |
+| `page.js`, `preview.js`, `controls.js`, `sortform.js`, `newpanel.js`, `modelpanel.js`, `dom.js` | the page | yes |
 
 ## Messages
 
@@ -224,6 +272,8 @@ sentence, and stays in the storage. The window opens also when the storage does 
    that was read.
 4. The background page sends `tableWin.gone` (`tabs.onRemoved`, and the compose script when the table
    leaves the document).
-5. The texts with the prefix `tableWin` in `_locales`.
+5. The texts with the prefixes `tableWin` and `tableSort` in `_locales`.
 6. A look at the window in the mail program: the marks of selection, focus and hidden cells on dark
-   and coloured cells, and whether the close button asks.
+   and coloured cells, and whether the close button asks. In the sort form: Enter and Escape while a
+   list is open must act on the list only, the window behind must take no click, and at 480 x 360 the
+   buttons must stay in sight.

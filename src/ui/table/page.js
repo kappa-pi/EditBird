@@ -15,6 +15,8 @@ import { createModelPanel } from "./modelpanel.js";
 import { createNewPanel } from "./newpanel.js";
 import { buildTable } from "./newtable.js";
 import { createPreview } from "./preview.js";
+import { askSort } from "./sortform.js";
+import { partOf, sentences } from "./sorting.js";
 import { slotsAfter } from "./ops.js";
 import { ERRORS, createSession } from "./session.js";
 import { describe } from "./state.js";
@@ -164,6 +166,7 @@ export async function start() {
 
   const controls = createControls({
     act: (name, args) => act(name, args),
+    sort: () => sortTable(),
     mark,
     say,
     refresh: () => update(),
@@ -319,18 +322,39 @@ export async function start() {
     const model = session.copy.model();
     return slotsAfter(model, name, args, select.rectOf(model, select.keep(model, state.sel)));
   };
-  const act = (name, args) => heavy(() => {
+  // The notice after an action. That the table or the message is gone stays said before it.
+  const tell = (text) => {
+    notice.textContent = [session.lost ? msg(lostText()) : "", text].filter(Boolean).join(" ");
+  };
+  // told(result): the text of the notice after an action that succeeded.
+  const act = (name, args, told) => heavy(() => {
     const result = session.copy.run(name, args, state.sel);
     state.sel = result.selection;
-    say(result.ok ? null : REFUSALS[result.reason] ?? "tableWinFailed");
+    tell(result.ok ? told?.(result) : msg(result.key ?? REFUSALS[result.reason] ?? "tableWinFailed"));
     render();
   }, slotsOf(name, args));
+
+  // The form, then the sort as one action. The numbers are read in the language of the system:
+  // the message says none, and that of the texts of the page is another thing.
+  async function sortTable() {
+    if (session.mode !== "edit" || state.sending || state.closed || session.copy.deleted) return;
+    const model = session.copy.model();
+    const box = select.rectOf(model, state.sel);
+    const choice = await askSort(shell, { model, column: box.left, part: Boolean(partOf(model, box)) });
+    if (!choice || state.closed) return;
+    const { names, ...args } = choice;
+    act("sort", { ...args, language: window.navigator.language }, ({ report }) => {
+      const of = (sub) => (sub?.key ? msg(sub.key) : sub);
+      return sentences(report, names)
+        .map(([key, ...subs]) => msg(key, ...subs.map(of))).join(" ");
+    });
+  }
 
   const history = (direction) => heavy(() => {
     const sel = session.copy[direction]();
     if (!sel) return;
     state.sel = sel;
-    say(null);
+    tell(null);
     render();
   });
 
@@ -374,8 +398,8 @@ export async function start() {
     while (result.kind === "stale") {
       const choices = [["tableWinApplyToNew", "replay"], ["tableWinReadAgain", "reread"],
         ["tableWinCancel", "cancel"]].filter(([, value]) => value !== "replay" || result.replay);
-      const answer = await ask(result.replay ? "tableWinStale" : "tableWinStaleNoReplay", choices,
-        "cancel");
+      const why = result.sorted ? "tableWinStaleSorted" : "tableWinStaleNoReplay";
+      const answer = await ask(result.replay ? "tableWinStale" : why, choices, "cancel");
       if (answer === "replay") result = await waiting(result.replay());
       else if (answer === "reread") {
         const read = result.reread();
