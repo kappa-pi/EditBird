@@ -50,7 +50,8 @@
   const SCHEMES = new Set(["http", "https", "mailto", "tel", "cid"]);
   // Not even keepUrls lets these through. data: still has to pass the picture rule.
   const NEVER_KEPT = /^(?:javascript|vbscript|file|blob|data):/i;
-  const RASTER_DATA = /^data:image\/(?:png|jpeg|jpg|gif|bmp|webp)(?:;[a-z0-9=._-]+)*,/i;
+  // The mail program writes the file name of a picture as a parameter, percent encoded.
+  const RASTER_DATA = /^data:image\/(?:png|jpeg|jpg|gif|bmp|webp)(?:;[a-z0-9=._%!~*'()-]+)*,/i;
   // Characters a browser ignores inside an address.
   // eslint-disable-next-line no-control-regex
   const IGNORED = /[\u0000-\u0020\u00a0\u1680\u180e\u2000-\u2029\u205f\u3000]/g;

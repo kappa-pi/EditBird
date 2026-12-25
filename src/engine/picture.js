@@ -369,6 +369,33 @@
     return bytes > SOME_BYTES && !!size(sizePx) && bytes > BYTES_PER_PIXEL * sizePx.width * sizePx.height;
   }
 
+  // ---- links ----
+  const LABEL = "[\\p{L}\\p{N}\\p{M}_-]+";
+  const TAIL = "(?::\\d{1,5})?(?:[/?#][^\\s\\\\<>\"]*)?";
+  const WEB = new RegExp(`^https?://(?:${LABEL}(?:\\.${LABEL})*\\.?|\\[[0-9a-f:.]+\\])${TAIL}$`, "iu");
+  // Without a scheme: a name with a dot whose last part can be a domain, or the four numbers.
+  const BARE = new RegExp(`^(?:(?:${LABEL}\\.)+(?=[\\p{N}_-]*\\p{L})[\\p{L}\\p{N}\\p{M}_-]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})${TAIL}$`, "iu");
+  const ADDRESS = new RegExp(`^[^\\s@/:?#<>"\\\\]+@(?:${LABEL}\\.)+${LABEL}$`, "u");
+
+  // The address a picture's link gets: "" for none, null for one that is not taken. Characters that do
+  // not show (control, zero width, direction) are taken out; what comes back is taken again as it is.
+  function normalizeLink(text) {
+    const value = String(text ?? "").replace(/[\p{Cc}\p{Cf}]/gu, "").trim();
+    if (value === "") return "";
+    if (/^#[^\s<>"]+$/.test(value) || WEB.test(value)) return value;
+    if (BARE.test(value)) return `https://${value}`;
+    if (ADDRESS.test(value)) return `mailto:${value}`;
+    const [, scheme, rest] = /^(mailto|tel):(.*)$/i.exec(value) ?? [];
+    if (!scheme || /[<>"\\]/.test(rest)) return null;
+    if (scheme.toLowerCase() === "tel") {
+      const number = rest.replace(/\s/g, "");
+      return /^[-+\d().*#;=a-z]*$/i.test(number) && /\d/.test(number) ? `tel:${number}` : null;
+    }
+    const [, to, query = ""] = /^([^?]*)(\?.+)?$/.exec(rest) ?? [];
+    if (to === undefined || /\s/.test(to.trim()) || !(to.trim() ? to.includes("@") : query)) return null;
+    return `mailto:${to.trim()}${query.trim().replace(/\s/g, "%20")}`;
+  }
+
   CS.picture = {
     fit,
     cropRect,
@@ -379,5 +406,6 @@
     captionOf,
     dataUrlBytes,
     needsCompress,
+    normalizeLink,
   };
 })((globalThis.CS = globalThis.CS || {}));

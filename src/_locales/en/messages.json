@@ -968,6 +968,9 @@
   "styleDelete": {
     "message": "Delete"
   },
+  "styleFollowMail": {
+    "message": "Normal follows the mail program's font"
+  },
   "styleClear": {
     "message": "Back to Normal"
   },
@@ -2108,6 +2111,12 @@
   "tableWinTotalRow": {
     "message": "Total row"
   },
+  "tableWinUndoKeys": {
+    "message": "Undo (Ctrl+Z)"
+  },
+  "tableWinRedoKeys": {
+    "message": "Redo (Ctrl+Y)"
+  },
   "tableWinUndo": {
     "message": "Undo"
   },
@@ -2151,7 +2160,7 @@
     "message": "Sort by"
   },
   "tableWinSortByLanguage": {
-    "message": "by the system language"
+    "message": "by the language settings"
   },
   "tableWinSortByOption": {
     "message": "as chosen"

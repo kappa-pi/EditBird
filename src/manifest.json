@@ -67,6 +67,7 @@
         "compose/reply-header.js",
         "compose/winmail.js",
         "compose/mention.js",
+        "compose/own-window.js",
         "compose/table-window.js",
         "compose/library-window.js",
         "compose/main.js",

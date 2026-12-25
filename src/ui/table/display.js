@@ -26,6 +26,19 @@ const DROPPED = new Set(["srcset", "background", "poster", "cite", "action", "fo
   "autofocus", "accesskey", "role", "draggable", "popover", "popovertarget", "for", "is"]);
 const MOST_ADDRESS = 300;
 
+// A line break at the start of a <pre> is dropped each time its HTML is read again: the empty lines
+// there would not be seen. As <br> they stay.
+function keepFirstLines(table) {
+  for (const pre of table.querySelectorAll("pre")) {
+    const first = pre.firstChild;
+    const lead = first?.nodeType === 3 ? /^[\r\n]+/.exec(first.data)?.[0] : null;
+    if (!lead) continue;
+    first.data = first.data.slice(lead.length);
+    const lines = lead.replace(/\r\n/g, "\n").length;
+    pre.prepend(...Array.from({ length: lines }, () => pre.ownerDocument.createElement("br")));
+  }
+}
+
 export function displayTable(window, table) {
   const hidden = hiddenCells(globalThis.CS.tableModel.read(table));
   const copy = table.cloneNode(true);
@@ -45,6 +58,7 @@ export function displayTable(window, table) {
         globalThis.CS.cssText.setProps(style, { display: null, visibility: null }));
     }
   }
+  keepFirstLines(copy);
   const { html } = globalThis.CS.sanitize.clean(copy.outerHTML, { window });
   const doc = new window.DOMParser().parseFromString(html, "text/html");
   const out = doc.body.querySelector("table");

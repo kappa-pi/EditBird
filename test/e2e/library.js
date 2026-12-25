@@ -597,6 +597,31 @@ async function suite() {
       saved.html.includes("tracked") && !/background=|b\.png/i.test(saved.html), saved.html);
   });
 
+  // The address the mail program writes for a picture: its file name as a parameter, percent encoded.
+  await step("a picture named by the mail program", async () => {
+    const NAMED = PNG.replace("data:image/png;", "data:image/png;filename=%CE%B5%20(1).png;");
+    await closeLib().catch(() => {});
+    await background("await b.storage.local.clear();");
+    await library();
+    const win = await freshWin();
+    await fixture(win, `<p>x <img src="${NAMED}" width="5" height="5"></p>`);
+    const d = editorDoc(win);
+    d.defaultView.getSelection().selectAllChildren(d.body);
+    await sleep(80);
+    await run(win, "blocks.saveSelection");
+    const view = await libView();
+    await until(async () => (await shown(view)) === "view-props", "the form of the new block");
+    await fill(view, { name: "Named" });
+    await press(view, "props-save");
+    await until(async () => (await shown(view)) === "view-main", "the block to be saved");
+    const saved = (await stored()).quickParts.blocks[0];
+    t.ok("named picture: stored with the block as it is", saved.pictures.length === 1 && saved.pictures[0].data === NAMED,
+      saved.pictures.map((p) => String(p.data).slice(0, 80)));
+    await fixture(win, "<p><br></p>");
+    await insertFrom(view, "Named");
+    t.ok("named picture: inserted with the same address", d.querySelector("img")?.getAttribute("src") === NAMED, html(win).slice(0, 200));
+  });
+
   // ---- what is sent: saved from one message, inserted into another, stored ----
   const eml = [];
   await step("stored message", async () => {

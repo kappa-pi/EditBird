@@ -113,12 +113,35 @@ async function suite() {
   const stored = (path) => [...readBinary(path).replace(/=\r?\n/g, "").replace(/=3D/g, "=").matchAll(/<img\b[^>]*>/g)]
     .map((m) => [/ width="([\d%]+)"/.exec(m[0])?.[1] ?? null, / height="(\d+)"/.exec(m[0])?.[1] ?? null]);
 
+  await step("no size at all", async () => {
+    const styled = await open(`<p><img src="${DATA}" style="width: 40px"></p>`);
+    t.ok("one sized by style alone stays a finding", await kinds(styled) === "size", await kinds(styled));
+    const win = await open(`<p>bare <img src="${DATA}"> here</p><p>next</p>`);
+    t.ok("a picture with no size at all is no finding", await kinds(win) === "", await kinds(win));
+    caretAt(editorDoc(win), "bare", 2);
+    const before = strip(win);
+    clearUndo(win);
+    const r = await csEval(win, "return CS.commands.run('para.align', {value: 'center'})");
+    await sleep(200);
+    const img = editorDoc(win).querySelector("img");
+    t.ok("a command that rewrites it writes its size, in its own undo step", r.ok && img.getAttribute("width") === "4"
+      && img.getAttribute("height") === "3" && countUndo(win).n === 1, [r, strip(win), countUndo(win).n]);
+    cmd(win, "cmd_undo");
+    await sleep(100);
+    t.ok("undo takes both back", strip(win) === before, sdiff(before, strip(win)));
+    const sent = await open(`<p>bare <img src="${DATA}"></p>`);
+    const path = await sendLaterTo(sent, "send-bare");
+    t.ok("sent without a question, as it is", sent.closed && !sendView() && JSON.stringify(stored(path)) === "[[null,null]]", stored(path));
+    eml.push({ path, errors: ["img-size"] });
+    closeAll();
+  });
+
   await step("sizes", async () => {
-    const win = await open(`<p>plain <img src="${DATA}"></p><p>one side <img src="${DATA}" width="40"></p><p>share <img src="${DATA}" width="50%"></p>`);
+    const win = await open(`<p>plain <img src="${DATA}" height="3"></p><p>one side <img src="${DATA}" width="40"></p><p>share <img src="${DATA}" width="50%"></p>`);
     const before = strip(win), u0 = countUndo(win).n;
     const view = await stopped(win);
     const said = await inView(view, "return [...d.querySelectorAll('#pictures li')].length;");
-    t.ok("pictures without a size: listed, the one with a share of the width is not", said === 2, said);
+    t.ok("pictures with one side only: listed, the one with a share of the width is not", said === 2, said);
     t.ok("the check leaves the message and its undo history as they are", strip(win) === before && countUndo(win).n === u0, countUndo(win).n - u0);
     await press(view, "fix");
     await waitFor(async () => (await items(view)).length === 0, "the list to empty", 10000, 200);
@@ -138,7 +161,7 @@ async function suite() {
   });
 
   await step("send anyway", async () => {
-    const win = await open(`<p>plain <img src="${DATA}"></p>`);
+    const win = await open(`<p>plain <img src="${DATA}" width="4"></p>`);
     await press(await stopped(win), "anyway");
     await closed();
     caretAt(editorDoc(win), "plain", 3);
@@ -163,12 +186,12 @@ async function suite() {
     await closed();
     t.ok("send anyway: used up by one send", reached === 1 && !win.closed, reached);
     const path = await sendLaterTo(win, "send-as-it-is");
-    t.ok("send anyway: the message is sent as it is", JSON.stringify(stored(path)) === "[[null,null]]", stored(path));
+    t.ok("send anyway: the message is sent as it is", JSON.stringify(stored(path)) === '[["4",null]]', stored(path));
     eml.push({ path, errors: ["img-size"] });
   });
 
   await step("the message is closed", async () => {
-    const win = await open(`<p>plain <img src="${DATA}"></p>`);
+    const win = await open(`<p>plain <img src="${DATA}" width="4"></p>`);
     await stopped(win);
     closeNoSave(win);
     await closed();

@@ -50,6 +50,11 @@ No fix is offered where the engine has no call for it: the size of the message, 
 fonts, classes, margins, boxes and ignored effects. A rewrite that cannot read a value leaves it,
 and the finding stays. A table around `root` is not part of what is checked and gets no fix.
 
+A fix is offered for a finding only when running it on a copy lowers the number of findings of that
+id there (`build` runs it on a copy of the element the fix works on, in a document of its own; for a
+size or column widths it would ask the caller for, stand-in numbers are taken). One fix that serves
+several findings is offered for those it takes away.
+
 `CS.checkReport.applyFix(root, fix, measured)` runs a fix on a copy of what `build` saw, made with
 `cloneNode(true)` (HTML written out and parsed again can have other paths). It returns
 `{ ok, reason, key }` and never throws; `key` is the sentence for a refusal:

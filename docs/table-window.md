@@ -106,9 +106,11 @@ empty. A text that two columns share is followed by `(Column n)`, a long one is 
   decided it; for a column of text or dates that it was read so, when its type was automatic; and how
   many cells could not be read like the rest of their column. A refusal shows the sentence of the
   engine.
-- **Language.** Text is ordered, and a number such as "1.500" read, in the language of the system
-  (`navigator.language` of the window; when that names no language, in English). `tableWin.read` says
-  no language of the message.
+- **Language.** Text is ordered, and a number such as "1.500" read, in the language chosen in the
+  options, else in that of the system (`navigator.language` of the window; when that names no
+  language, in English). `tableWin.read` says no language of the message.
+- **The form again.** It starts with the last choice while the table has the same number of columns.
+  After a refusal it opens again at once, with the reason in it.
 
 When the message changed meanwhile, changes that hold a sort are not applied to the new table: with
 other texts the rows would stand elsewhere, and what was done after the sort would act on rows the
@@ -140,6 +142,10 @@ messages of the add-on (`docs/ui.md`). Every answer is an object with the boolea
 `{ok: false, error}`, `error` one of the texts below. An error the window does not know, an answer of
 another form, or an exception count as `not-ready`.
 
+The compose script reads and changes only for the window of its own compose tab
+(`ui/table/table.html?tab=<that tab>`, `compose/own-window.js`); any other page of the add-on gets
+`gone`.
+
 The window waits 10 seconds for an answer. Then it says in a sentence that none came and that the
 message should be looked at before trying again. An answer to `tableWin.apply` or `tableWin.insert`
 that comes later is still taken: the window then knows that the message has the change.
@@ -170,6 +176,7 @@ Answer:
 | `lineWidthPx` | number above 0 | the width of a line of text there; inside a cell the inner width of the cell |
 | `measured` | array of numbers above 0, or `null` | the width of every column of the grid on screen in px, from the left. Always given with a table: without it a table that says no widths cannot get new columns |
 | `cell` | `{row, col}` or left out | the place in the grid, from 0, clicked or holding the caret; of a merged cell any of its places |
+| `cellTo` | `{row, col}` or left out | with `cell`, when several cells are selected in the message: the far corner of the selection, so that the window opens with the same cells selected |
 
 `font` and `lineWidthPx` are given in all four cases.
 

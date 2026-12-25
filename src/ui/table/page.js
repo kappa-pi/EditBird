@@ -9,7 +9,7 @@
 import { localize, msg, useLanguage } from "../shared/i18n.js";
 import { validSettings } from "../shared/settings.js";
 import { HIDDEN_NOTE } from "./display.js";
-import { button, h, letterOf, row, settle } from "./dom.js";
+import { button, h, letterOf, row, settle, stopOn } from "./dom.js";
 import { createControls } from "./controls.js";
 import { createModelPanel } from "./modelpanel.js";
 import { createNewPanel } from "./newpanel.js";
@@ -68,8 +68,11 @@ export async function start() {
   }
   const storeFailed = stored === null || typeof stored !== "object";
   if (storeFailed) stored = {};
+  // The language that reads a number such as "1.500": the one chosen in the options, else the system's.
+  const chosen = validSettings(stored.settings).language;
+  const numberLanguage = chosen === "auto" ? window.navigator.language : chosen;
   try {
-    await useLanguage(validSettings(stored.settings).language);
+    await useLanguage(chosen);
   } catch (error) {
     console.error(error);
   }
@@ -186,8 +189,10 @@ export async function start() {
     insert: () => commit(true),
   });
 
-  const undo = button("tableWinUndo", () => history("undo"), { "id": "undo" });
-  const redo = button("tableWinRedo", () => history("redo"), { "id": "redo" });
+  const undo = button("tableWinUndo", () => history("undo"),
+    { "id": "undo", "data-i18n-title": "tableWinUndoKeys" });
+  const redo = button("tableWinRedo", () => history("redo"),
+    { "id": "redo", "data-i18n-title": "tableWinRedoKeys" });
   const outer = button("tableWinOuter", () => toOuter(), { "id": "outer" });
   const top = row("tableWinHistory", [outer, undo, redo]);
   const hint = h("p", { "class": "hint", "data-i18n": "tableWinTextHint" });
@@ -327,27 +332,34 @@ export async function start() {
     notice.textContent = [session.lost ? msg(lostText()) : "", text].filter(Boolean).join(" ");
   };
   // told(result): the text of the notice after an action that succeeded.
-  const act = (name, args, told) => heavy(() => {
+  // refused(text): called after an action that was refused.
+  const act = (name, args, told, refused) => heavy(() => {
     const result = session.copy.run(name, args, state.sel);
     state.sel = result.selection;
-    tell(result.ok ? told?.(result) : msg(result.key ?? REFUSALS[result.reason] ?? "tableWinFailed"));
+    const why = result.ok ? null : msg(result.key ?? REFUSALS[result.reason] ?? "tableWinFailed");
+    tell(result.ok ? told?.(result) : why);
     render();
+    if (why) refused?.(why);
   }, slotsOf(name, args));
 
-  // The form, then the sort as one action. The numbers are read in the language of the system:
-  // the message says none, and that of the texts of the page is another thing.
-  async function sortTable() {
+  // The form, then the sort as one action. The message says no language, so numbers are read in
+  // numberLanguage. The form comes back with the last choice while the table has the same columns,
+  // and at once, with the reason, after a refusal.
+  let lastSort = null;
+  async function sortTable(why) {
     if (session.mode !== "edit" || state.sending || state.closed || session.copy.deleted) return;
     const model = session.copy.model();
     const box = select.rectOf(model, state.sel);
-    const choice = await askSort(shell, { model, column: box.left, part: Boolean(partOf(model, box)) });
+    const choice = await askSort(shell, { model, column: box.left, part: Boolean(partOf(model, box)),
+      last: lastSort?.columns === model.colCount ? lastSort : null, why });
     if (!choice || state.closed) return;
     const { names, ...args } = choice;
-    act("sort", { ...args, language: window.navigator.language }, ({ report }) => {
+    lastSort = { ...args, columns: model.colCount };
+    act("sort", { ...args, language: numberLanguage }, ({ report }) => {
       const of = (sub) => (sub?.key ? msg(sub.key) : sub);
       return sentences(report, names)
         .map(([key, ...subs]) => msg(key, ...subs.map(of))).join(" ");
-    });
+    }, (text) => sortTable(text));
   }
 
   const history = (direction) => heavy(() => {
@@ -522,13 +534,17 @@ export async function start() {
     state.sending = false;
     if (state.closed) return;
     if (result.kind !== "error") {
-      state.sel = session.context.cell
-        ? select.at(session.context.cell.row, session.context.cell.col) : select.at(0, 0);
+      const { cell, cellTo } = session.context;
+      state.sel = cell ? select.at(cell.row, cell.col) : select.at(0, 0);
+      // several cells were selected in the message
+      if (cell && cellTo) state.sel = { anchor: cell, focus: cellTo };
     }
     render();
     if (result.kind === "error") say(ERRORS[result.error]);
     if (result.kind === "edit") preview.focusCell();
     if (result.kind === "new") newPanel.focus();
+    // Cancel was the one button while the window loaded: the foot's Tab stop goes to OK or Insert.
+    stopOn(foot, ok, insert);
   }
 
   controls.setRecent(stored.recentColors);

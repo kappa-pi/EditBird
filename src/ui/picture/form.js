@@ -119,7 +119,9 @@ export function readAnswer(answer, window) {
     insert: answer.insert === true,
   };
   const percent = [attrs.width, attrs.height, style.width, style.height].some((side) => /%/.test(side ?? ""));
-  if (info.shown && (percent || (!info.given.width && !info.given.height))) Object.assign(info.given, info.shown);
+  // A size of the style wins over the attributes: the editor shows that one.
+  const styled = ["width", "height"].some((side) => style[side] !== undefined && style[side] !== `${attrs[side]}px`);
+  if (info.shown && (percent || styled || (!info.given.width && !info.given.height))) Object.assign(info.given, info.shown);
   const data = [answer.data, address].find((url) => typeOfData(url)) ?? null;
   return { info, data };
 }
@@ -140,31 +142,8 @@ export function open(info, data, decoded) {
 }
 
 // ---- links ----
-const LABEL = "[\\p{L}\\p{N}\\p{M}_-]+";
-const TAIL = "(?::\\d{1,5})?(?:[/?#][^\\s\\\\<>\"]*)?";
-const WEB = new RegExp(`^https?://(?:${LABEL}(?:\\.${LABEL})*\\.?|\\[[0-9a-f:.]+\\])${TAIL}$`, "iu");
-// Without a scheme: a name with a dot whose last part can be a domain, or the four numbers.
-const BARE = new RegExp(`^(?:(?:${LABEL}\\.)+(?=[\\p{N}_-]*\\p{L})[\\p{L}\\p{N}\\p{M}_-]{2,}|\\d{1,3}(?:\\.\\d{1,3}){3})${TAIL}$`, "iu");
-const ADDRESS = new RegExp(`^[^\\s@/:?#<>"\\\\]+@(?:${LABEL}\\.)+${LABEL}$`, "u");
-
-// The address a picture's link gets: "" for none, null for one that is not taken. Characters that do
-// not show (control, zero width, direction) are taken out; what comes back is taken again as it is.
-export function normalizeLink(text) {
-  const value = String(text ?? "").replace(/[\p{Cc}\p{Cf}]/gu, "").trim();
-  if (value === "") return "";
-  if (/^#[^\s<>"]+$/.test(value) || WEB.test(value)) return value;
-  if (BARE.test(value)) return `https://${value}`;
-  if (ADDRESS.test(value)) return `mailto:${value}`;
-  const [, scheme, rest] = /^(mailto|tel):(.*)$/i.exec(value) ?? [];
-  if (!scheme || /[<>"\\]/.test(rest)) return null;
-  if (scheme.toLowerCase() === "tel") {
-    const number = rest.replace(/\s/g, "");
-    return /^[-+\d().*#;=a-z]*$/i.test(number) && /\d/.test(number) ? `tel:${number}` : null;
-  }
-  const [, to, query = ""] = /^([^?]*)(\?.+)?$/.exec(rest) ?? [];
-  if (to === undefined || /\s/.test(to.trim()) || !(to.trim() ? to.includes("@") : query)) return null;
-  return `mailto:${to.trim()}${query.trim().replace(/\s/g, "%20")}`;
-}
+// The rule is the engine's: the compose side checks a link with it again.
+export const normalizeLink = (text) => globalThis.CS.picture.normalizeLink(text);
 
 // ---- what is sent ----
 // What the window writes, in groups that change together: the names of attributes and properties.

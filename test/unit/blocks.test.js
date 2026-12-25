@@ -380,3 +380,10 @@ test("no function throws, a store that cannot be read whole is not changed", () 
   }
   assert.equal(B.add(null, block()).ok, true);
 });
+
+test("a picture whose data address names its file, percent encoded, is kept", () => {
+  const data = "data:image/png;filename=%CE%B5%20%281%29.png;base64,iVBORw0KGgo=";
+  const result = B.validate({ ...block(), id: "a", pictures: [{ data }] });
+  assert.equal(result.ok, true, JSON.stringify(result.errors));
+  assert.equal(result.block.pictures[0].data, data);
+});

@@ -8,6 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readClip, runClip } from "../../tools/make-expected.mjs";
+import { calibrate, limitOf } from "./calibrate.js";
 import "../../src/engine/table-model.js";
 import "../../src/engine/table.js";
 import "../../src/engine/table-style.js";
@@ -168,14 +169,17 @@ test("a sheet of 2,011 cells is converted in under a second", async () => {
   const row = /<tr height=19[\s\S]*?<\/tr>/.exec(clip.html)[0];
   clip.html = clip.html.replace(row, () => row.repeat(400));
   runClip(clip, "keep", window);
+  const slowBefore = calibrate(window);
   const before = performance.now();
   const result = runClip(clip, "keep", window);
   const took = performance.now() - before;
+  const limit = limitOf(1000, 80, slowBefore, calibrate(window));
+  console.log(`2,011 cells: ${Math.round(took)} ms, limit ${Math.round(limit)} ms`);
   assert.equal(result.cells, 2011);
   assert.deepEqual(result.warnings, [{ id: "html-size", count: 1 }]);
   const perCell = result.html.length / result.cells;
   assert.ok(perCell < 340, `${Math.round(perCell)} characters per cell`);
-  assert.ok(took < 1000, `${Math.round(took)} ms`);
+  assert.ok(took < limit, `${Math.round(took)} ms, limit ${Math.round(limit)} ms`);
 });
 
 test("the size warning comes at the limit of the output rules", () => {

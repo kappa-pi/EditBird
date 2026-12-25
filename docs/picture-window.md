@@ -1,15 +1,14 @@
 # Picture window
 
 The window that changes one picture of a message: crop, turn and mirror, size and weight, placing,
-border, shadow and corners, alternative text, caption and link. The page is `src/ui/picture/`. Its
-side in the compose window, and the way to open it, are not part of the page: this document is the
-contract they are built to.
+border, shadow and corners, alternative text, caption and link. The page is `src/ui/picture/`, its
+side in the compose window `src/compose/picture-window.js`, the way to open it
+`src/ui/picture/background.js`. This document is the contract between them.
 
 ## The page
 
-`ui/picture/picture.html?tab=<composeTabId>`, a popup window, meant to open at about 900 x 700 px
-and laid out for 480 x 360 px upwards (neither has been looked at in a real window). One per compose
-window.
+`ui/picture/picture.html?tab=<composeTabId>`, a popup window that opens at 900 x 700 px and is laid
+out for 480 x 360 px upwards. One per compose window.
 
 When the window is asked for once more for the same compose window, the background sends the page
 `{cs: "picture-open", tab: <composeTabId>}` (`runtime.sendMessage`) instead of opening another one; a
@@ -82,13 +81,20 @@ From the page to the compose tab (`tabs.sendMessage`). What the page sends is te
 compose side checks every part again, as said below, and never puts a string of it into the message
 as HTML.
 
+Both messages are answered only for the window of this compose tab: the sender must be
+`ui/picture/picture.html` with `?tab=` naming the tab the compose script runs in
+(`compose/own-window.js`; it asks the background for its tab id with `{cs: "own-tab"}`). Every other
+page of the add-on gets `{ok: false, error: "gone"}`. The table window's messages are checked the same
+way.
+
 No answer at all, or an error the page does not know, is shown as one sentence; `Cancel` still works.
 
 ### `picture-read`
 
-`{cs: "picture-read", token?}`. Without a token: the picture that is to be edited (the compose script
-keeps it from its `contextmenu` or double click), or the new one that waits to be inserted. With the
-token of an earlier answer: the same picture as it is now.
+`{cs: "picture-read", token?}`. Without a token: the picture that is to be edited. That is the one that
+waits since the command `picture.window` ran, else the one at the last context menu or selected in the
+message. What waits is dropped by the read that takes it, or by the next command. With the token of an
+earlier answer: the same picture as it is now.
 
 Answer:
 
@@ -142,6 +148,26 @@ its margins, its width in percent, its borders and the alignment of its paragrap
  force?}                 // true: apply over the state named by token, after a "changed" answer
 ```
 
+**The compose side checks every value** and refuses the whole message with `bad-argument` when one is
+not taken; nothing is cut or corrected. A value is taken when the picture had it at one of the reads
+of this window, or when it has the form the page writes, within the limits of its fields:
+
+| Value | Taken |
+|---|---|
+| `src` | a base64 `data:` address of a raster picture, at most 25 MB |
+| `width`, `height` | whole numbers from 1 to 10000 |
+| `hspace`, `vspace` | whole numbers from 0 to 200 |
+| `align`, `float` | `left`, `right` |
+| `alt` | at most 2000 characters |
+| `margin` | up to four distances in pt, none negative, none above 150 |
+| `border` | `<n>pt <solid, dashed, dotted or double> #rrggbb`, at most 6 pt |
+| `border-radius` | whole px, at most 500 |
+| `box-shadow` | the one the page writes |
+| `link` | what `CS.picture.normalizeLink()` gives back unchanged |
+| `caption` | only the fields below; `text` at most 500 characters; `widthPx` above 0, at most 10000; distances from 0 to 200 |
+
+A field the message does not have in the form below is refused too.
+
 **The `<img>` stays the element it is**; the compose side changes it so:
 
 1. Names it takes: in `attrs` `src`, `width`, `height`, `align`, `hspace`, `vspace`, `border`, `alt`,
@@ -168,8 +194,8 @@ picture that was linked before.
 cell or directly in the body, where the picture stands in no paragraph, the picture and the inline
 content beside it get one first. "keep" while the picture has a caption.
 
-**`link`** is checked again with the rule of `normalizeLink()` of `form.js` (`http:`, `https:`,
-`mailto:`, `tel:`, `#name`). When the picture is all that the `<a>` holds, its `href` is changed or the
+**`link`** is checked again with the rule the page uses, `CS.picture.normalizeLink()`
+(`http:`, `https:`, `mailto:`, `tel:`, `#name`; no user name before a host). When the picture is all that the `<a>` holds, its `href` is changed or the
 `<a>` taken away. When it holds other content, only the picture is taken out of it (the `<a>` is split
 there), and gets one of its own.
 
@@ -179,7 +205,8 @@ escapes it.
 
 - New: the picture with its `<a>` goes into the first cell. When it was all that its paragraph held,
   the block takes the place of the paragraph; else it goes directly before the paragraph, and the text
-  stays. Font and size of the second cell are those of the paragraph.
+  stays. Font and size of the second cell are those of the paragraph; what it does not declare is the
+  font of Normal (the style, once it was changed; else what the text there is shown in).
 - There is one already (`captionOf`): the block is written anew round the same picture. With `text`
   null the old second cell goes into it with its content, so its formatting stays; only the width is
   set.
@@ -213,28 +240,20 @@ again: `force` holds for the state that its token names.
 and offers no change. A `picture-apply` for it answers `fence`. A compose side that lets the reader's
 pictures be changed answers `canApply: true`, and then applies them like any other.
 
-## Wiring it in
+## The compose side and the background
 
-1. Compose scripts: keep the clicked picture (`contextmenu`, `dblclick`) and answer the two messages.
-   A token stands for the element (a weak reference), its child-index path and the HTML of the
-   picture and what is around it, so that `changed` and `gone` can be told apart.
-2. Background: a context menu entry on pictures (and a double click) that opens the window with the
-   tab id, or hands the request to the one of that compose window.
+1. `compose/picture-window.js` keeps the clicked picture (`contextmenu`, the selection) and answers
+   the two messages. A token stands for one state: the elements that have been the picture, its
+   child-index path and the HTML of the picture and what is around it, so that `changed` and `gone`
+   can be told apart. The last 40 tokens are held, each with up to 40 earlier elements of its picture.
+2. The background opens the window with the tab id (the context menu entry on pictures, the panel's
+   button, the command), or hands the request to the window of that compose window. A double click on a
+   picture stays the mail program's own: it opens its picture dialog, and no second window beside it.
 3. The window closes with its compose window, and when the message is sent: the background closes it.
-   Until then each `picture-read` is answered, by however many pages.
-4. Add the keys named `pictureWin...` to both message files, and the files of `ui/picture/` to the
-   lists of the test of the texts.
-5. Try in the mail program: the canvas adapter (every job of `plan()`, a large picture, a GIF,
-   transparency into JPEG, a WebP, the ground of a drawn shadow, reading a canvas with
-   `privacy.resistFingerprinting`, a photo turned by EXIF: `natural` against the decoded size), pointer
-   dragging, Ctrl+Z with a Greek keyboard layout, Escape on an open list, scaling 100 to 200 %, the
-   smallest window, dark theme, a screen reader.
+4. The canvas adapter and the page are tried in the mail program by `test/e2e/picturewin.js`.
 
 ## Paste as picture
 
-The same page shows a picture that is to be inserted. The compose script that starts it keeps the new
-`<img>` and the caret of that moment as the picture that waits; the next `picture-read` without a token
-is answered for it, with `insert: true` and its bytes in `data`. A click on another picture, or the end
-of the window, drops it. OK and Apply are enabled without a change. `picture-apply` changes the waiting
-`<img>` as above (it always has a width and a height) and inserts it at the kept caret, or where the
-caret is when that place is gone. After that the picture is an ordinary one.
+Not built: nothing inserts a new picture through this window, and `picture-read` always answers
+`insert: false`. The page has the form for it (`insert: true`: OK and Apply are enabled without a
+change).

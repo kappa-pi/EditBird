@@ -168,7 +168,8 @@ The third tab of the panel, the group "Styles" of the context menu and the short
 - "Borders and shading": which sides, line, width, colour, fill and padding; apply and remove.
 - The panel asks for `{cs: "styles"}` while the tab is shown. Own styles and changed built-in ones are
   stored in `storage.local` under `styles`. Undo takes the message back, not the stored definition. What
-  Normal is before and after the writer changes it: `docs/styles.md`.
+  Normal is before and after the writer changes it: `docs/styles.md`. The options of Normal have
+  "Normal follows the mail program's font", which undoes that change of Normal for the whole message.
 - Commands in a quote, a forwarded message or a signature are refused. Where the own text is split by a
   quote, a change of a style is one undo step for each part.
 

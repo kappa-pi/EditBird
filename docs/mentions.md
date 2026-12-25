@@ -23,6 +23,12 @@ Returns the matching contacts themselves, each address once. A contact without a
 out. Case, accents, apostrophes and the Greek final sigma do not matter; `l`, `o`, `d`, `ss` and `ae`
 find `ł`, `ø`, `đ`, `ß` and `æ`. `mueller` does not find `Müller`: `muller` does.
 
+Latin letters find a Greek name, and Greek letters a Latin name or an address (`giorg`, `yiorg` find
+Γιώργος; `αλεξ` finds Alexis). Both sides are spelled by sound for this (η, ι, υ, ει, οι are `i`;
+`ch`, `kh` and `h` are χ; `b` is μπ, `d` is ντ or δ; double letters count once). It is for the search
+only: the link takes the name as the address book has it. A match found so stands behind every match
+of the letters as typed. A query with both Greek and Latin letters is searched as typed.
+
 Order, by how the query is found:
 
 1. the display name starts with it;

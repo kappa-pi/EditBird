@@ -12,6 +12,7 @@ import "../../src/engine/sanitize.js";
 import "../../src/engine/output-rules.js";
 import "../../src/engine/table-model.js";
 import "../../src/engine/table.js";
+import { calibrate, limitOf } from "./calibrate.js";
 
 const { CS } = globalThis;
 const { window } = new JSDOM("");
@@ -276,6 +277,7 @@ for (const [rows, cols, limit] of [[50, 20, 200], [100, 50, 500]]) {
       ["cellPadding", null, 3], ["align", null, "right"], ["valign", null, "top"],
       ...T.presets().map((name) => ["preset", name]),
     ];
+    const slowBefore = calibrate(window);
     const times = [];
     const timed = (name, work) => {
       const start = performance.now();
@@ -295,6 +297,9 @@ for (const [rows, cols, limit] of [[50, 20, 200], [100, 50, 500]]) {
     timed("create", () => T.create(window.document, { rows, cols, widthPx: 2000, font: FONT }));
     console.log(`${rows * cols} cells, ms: ${times.map(([n, ms]) => `${n} ${ms.toFixed(0)}`)
       .join(", ")}`);
-    for (const [name, ms] of times) assert.ok(ms < limit, `${name}: ${ms.toFixed(0)} ms`);
+    // the limit of the name, or that many calibration rounds where the machine is slower now
+    const allowed = limitOf(limit, limit / 12, slowBefore, calibrate(window));
+    console.log(`limit ${allowed.toFixed(0)} ms (calibration before ${slowBefore.toFixed(1)} ms)`);
+    for (const [name, ms] of times) assert.ok(ms < allowed, `${name}: ${ms.toFixed(0)} ms, limit ${allowed.toFixed(0)} ms`);
   });
 }

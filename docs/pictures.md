@@ -112,12 +112,17 @@ or selection, and not what is sent. `presend()` answers `{pictures, stop, passed
 |---|---|---|
 | `address` | `file:`, `blob:`, `mailbox:`, `imap:`, also in a quote: only this computer has them | yes |
 | `unloaded` | the writer's, not from the web, that did not load | yes |
-| `size` | the writer's, loaded, without `width` or `height`; not one with a width in percent | yes |
+| `size` | the writer's, loaded, with a width or a height but not both (attribute or style); not one with a width in percent | yes |
 | `remote` | the writer's, from the web, that did not load here | no |
 
 The window (`ui/send/`) lists them with the reason: go to it, remove it, write the sizes, send anyway,
 cancel. "Write the sizes" writes `width` and `height` as shown, as one undo step. A picture that did not
-load never gets a size: the box in its place says nothing about it. "Send anyway" lets the next send of
+load never gets a size: the box in its place says nothing about it.
+A loaded picture with no size at all (neither attribute nor style), as the mail program puts in a pasted
+screenshot, is not listed and stops nothing. A compose script can change the message only as an undo
+step, so its size is written by the next command that rewrites the part it stands in, inside that
+command's step (`compose/replace.js`); until then, and where no command reaches it, the message is sent
+as it is. A paste that the add-on handles writes the size of a `data:` picture at once (`docs/paste.md`). "Send anyway" lets the next send of
 that message pass when the message is still the one that the window looked at. The window closes with its
 message. The option `sendCheck` switches the stop off.
 

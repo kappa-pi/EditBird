@@ -17,9 +17,10 @@ const FORMATS = [["auto", "tableWinSortTypeAuto"], ["comma", null, "1.234,56"],
   ["point", null, "1,234.56"]];
 
 // shell: the page behind the form. model: CS.tableModel.read() of the table. column: the one the
-// first key starts with. part: only selected rows are sorted. Answers
+// first key starts with. part: only selected rows are sorted. last: the choice the form starts with,
+// one that was answered before for a table of these columns. why: why that was refused. Answers
 // { by, header, numberFormat, names }, or null for Cancel.
-export function askSort(shell, { model, column, part }) {
+export function askSort(shell, { model, column, part, last, why }) {
   return new Promise((resolve) => {
     const before = document.activeElement;
     const answer = (value) => {
@@ -58,6 +59,7 @@ export function askSort(shell, { model, column, part }) {
     const panel = h("div", { "class": "dialog sort", "role": "dialog", "aria-modal": "true",
       "aria-labelledby": "sort-title" },
     h("h2", { "id": "sort-title", "data-i18n": "tableWinSortTitle" }),
+    why ? h("p", { "class": "note", "id": "sort-why", "role": "alert" }, why) : null,
     ...keys.map((key, i) => group(i ? "tableWinSortThenBy" : "tableWinSortBy",
       h("div", { "class": "row" }, key.column, key.type, key.direction))),
     h("div", { "class": "row" },
@@ -88,8 +90,19 @@ export function askSort(shell, { model, column, part }) {
     shell.inert = true;
     document.body.append(box);
     localize(box);
+    if (last) {
+      if (!header.disabled) header.checked = last.header;
+      format.value = last.numberFormat;
+    }
     name();
     keys[0].column.value = String(column);
+    keys.forEach((key, i) => {
+      const before = last?.by[i];
+      if (!before) return;
+      key.column.value = String(before.column);
+      key.type.value = before.type;
+      key.direction.value = before.direction;
+    });
     keys[0].column.focus();
   });
 }

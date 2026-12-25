@@ -12,6 +12,7 @@
 //   style.change {id, match | def, again}  match: the look at the selection; def: fields; again (default
 //                                       true): every paragraph with the style follows
 //   style.rename {id, name}, style.delete {id}   custom styles only
+//   style.followMail                    Normal is no style any more: it follows the mail program's font
 //   box.apply {borders, fill, paddingPt, marginPt, widthPx}, box.clear
 //   message {cs: "styles"} answers {list, current, char, box, inFence, plainText}
 (function (CS) {
@@ -304,6 +305,28 @@
     },
   });
 
+  // Back to before the writer changed Normal: what has the style loses its look and its mark, what
+  // is based on it is written with the built-in Normal, and the stored Normal goes.
+  register("style.followMail", {
+    level: "C",
+    whole: true,
+    run() {
+      if (!ownNormal()) return done(0);
+      const set = styleSet(), next = set.map((d) => (d.id === "normal" ? builtinMap().get("normal") : d));
+      const based = ["normal"];
+      for (let i = 0; i < based.length; i++) for (const d of set) if (d.basedOn === based[i] && !based.includes(d.id)) based.push(d.id);
+      const result = onMarked(based, null, (view) => {
+        CS.style.bare([...view.querySelectorAll(`[${MARKER}="normal"]`)], set);
+        for (const each of based.slice(1)) CS.style.applyAgain(view, next, each, { was: set });
+      });
+      if (result.ok) {
+        stored = stored.filter((d) => d?.id !== "normal");
+        save(next.filter((d) => d.id !== "normal"));
+      }
+      return { ...result, notice: document.body.querySelector(CS.island.FENCE) ? "fence" : null };
+    },
+  });
+
   // ---- boxes ----
   const BOX_ERRORS = { value: "bad-argument", empty: "bad-argument", fence: "fence" };
   // What stands for a block: the box it is in, else its own nodes.
@@ -412,6 +435,7 @@
     const idOf = (el) => (own && el.nodeName === "P" && !el.hasAttribute("style") && !el.hasAttribute(MARKER) ? null : CS.style.read(el, set));
     return {
       list,
+      ownNormal: own,
       current: single(found.map((b) => idOf(Array.isArray(b) ? copyOf(b) : b))),
       char: characterAt(parts, set),
       box: single(boxes) ? CS.box.read(boxes[0]) : null,

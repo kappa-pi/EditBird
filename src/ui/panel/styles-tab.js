@@ -23,6 +23,7 @@ const WIDTHS = [0.25, 0.5, 0.75, 1, 1.5, 2.25, 3, 4.5, 6];
 
 let kit = null;
 let shownList = "", shownBox = null;
+let normalChanged = false; // the writer has changed Normal
 let entries = [];
 // the entry the menu and the name field act on
 let chosen = null, renaming = null;
@@ -37,6 +38,8 @@ function openMenu(id) {
   $("style-menu-name").textContent = style ? titleOf(style) : "";
   $("style-rename").disabled = !style?.custom;
   $("style-delete").disabled = !style?.custom;
+  $("style-follow").hidden = id !== "normal";
+  $("style-follow").disabled = id !== "normal" || !normalChanged;
   menu.hidden = !style;
   if (style) $("style-menu-apply").focus();
 }
@@ -117,7 +120,8 @@ function menu() {
     item("style-match", "styleMatch", act("style.change", { match: true })),
     item("style-again", "styleAgain", act("style.change")),
     item("style-rename", "styleRename", startRename),
-    item("style-delete", "styleDelete", act("style.delete")));
+    item("style-delete", "styleDelete", act("style.delete")),
+    item("style-follow", "styleFollowMail", act("style.followMail")));
   element.addEventListener("keydown", (event) => {
     const list = [...element.querySelectorAll("button:not(:disabled)")], at = list.indexOf(event.target);
     if (event.key === "Escape") {
@@ -214,6 +218,7 @@ export async function showStyles(tab, send, localize) {
   if (!element || element.closest("[role=tabpanel]").hidden) return;
   const state = tab ? await send(tab, { cs: "styles" }).catch(() => null) : null;
   if (!state) return;
+  normalChanged = state.ownNormal === true;
   const list = JSON.stringify(state.list);
   if (list !== shownList) {
     shownList = list;

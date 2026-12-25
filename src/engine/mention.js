@@ -64,6 +64,30 @@
   const withoutApostrophes = (folded) => folded.replace(/'/g, "");
   const wordsOf = (text) => text.split(/[\s,.()"'’-]+/).filter(Boolean);
 
+  // ---- Latin letters for Greek names and Greek letters for Latin ones, for the search only ----
+  const GREEK = /\p{Script=Greek}/u;
+  const LATIN = /\p{Script=Latin}/u;
+  const ROMAN = { α: "a", β: "v", γ: "g", δ: "d", ε: "e", ζ: "z", η: "i", θ: "th", ι: "i", κ: "k", λ: "l", μ: "m",
+    ν: "n", ξ: "ks", ο: "o", π: "p", ρ: "r", σ: "s", τ: "t", υ: "i", φ: "f", χ: "h", ψ: "ps", ω: "o" };
+  // folded Greek letter by letter; "υ" after α, ε and ο is the second half of a sound
+  const roman = (folded) => folded.replace(/([αεο])υ/g, "$1u").replace(/\p{Script=Greek}/gu, (c) => ROMAN[c] ?? c);
+  // One spelling for the ways one sound is written in Latin letters. Both sides go through it.
+  const SOUNDS = [[/ph/g, "f"], [/ch|kh/g, "h"], [/[cq]/g, "k"], [/x/g, "ks"], [/y(?=i)/g, "g"], [/y(?=[aeou])/g, "gi"],
+    [/[yj]/g, "i"], [/w/g, "o"], [/ou/g, "u"], [/ei|oi/g, "i"], [/ai/g, "e"], [/a[uf]/g, "av"], [/e[uf]/g, "ev"],
+    [/mp/g, "b"], [/nt/g, "d"], [/ng|gk|gh/g, "g"], [/dh/g, "d"], [/(\p{L})\1+/gu, "$1"]];
+  const sounds = (latin) => SOUNDS.reduce((out, [from, to]) => out.replace(from, to), latin);
+  // What is searched for in names of the other script: as typed, and, when the last letter may be the
+  // first of two that make one sound, also without it.
+  function otherScript(wanted) {
+    const greek = GREEK.test(wanted);
+    if (greek === LATIN.test(wanted)) return null; // both scripts, or neither
+    const typed = greek ? roman(wanted) : wanted;
+    const forms = [typed, ...(typed.length > 2 && /[oaepcknmtgd]$/.test(typed) ? [typed.slice(0, -1)] : [])].map(sounds);
+    const part = greek ? (name) => (GREEK.test(name) ? "" : sounds(name))
+      : (name) => (GREEK.test(name) ? sounds(roman(name)) : "");
+    return { forms, part };
+  }
+
   // Every word typed starts a word of its own of the name.
   function wordsStart(typed, words) {
     const left = [...words];
@@ -107,6 +131,7 @@
     const wanted = withoutApostrophes(fold(asked)).trim();
     if (wanted === "" && plain(asked) !== "") return [];
     const typed = wordsOf(wanted);
+    const other = otherScript(wanted);
     const recent = new Map();
     for (const address of Array.isArray(opts?.recent) ? opts.recent : []) {
       const key = text(address).trim().toLowerCase();
@@ -118,8 +143,16 @@
       const address = text(contact?.email).trim().toLowerCase();
       if (!ADDRESS.test(address)) continue; // html() would refuse it
       const name = fold(displayName(contact));
-      const tier = tierOf(wanted, typed, name, fold(contact.firstName), fold(contact.lastName),
-        fold(address));
+      const parts = [name, fold(contact.firstName), fold(contact.lastName), fold(address)];
+      let tier = tierOf(wanted, typed, ...parts);
+      // a match in the letters of the other script stands behind every match as typed
+      if (tier < 0 && other) {
+        const spelled = parts.map(other.part);
+        for (const form of other.forms) {
+          const at = tierOf(form, wordsOf(form), ...spelled);
+          if (at >= 0 && (tier < 0 || at + 5 < tier)) tier = at + 5;
+        }
+      }
       if (tier < 0) continue;
       found.push({ contact, address, name, tier, used: recent.get(address) ?? recent.size });
     }

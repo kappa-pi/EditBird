@@ -22,7 +22,7 @@ for (const k of [1, 2, 3]) cases.push({ ...base, name: "g picture " + (pic.lengt
 cases.push({ ...base, name: "s1 scroll: caret visible, table in the middle", html: fill(60, "above") + grid(3, 3) + fill(60, "below"), scrollTo: 1300 });
 cases.push({ ...base, name: "s2 scroll: caret far above the view", html: grid(60, 3) + fill(60, "above"), prior: d => caretAt(d, "above 0", 3), scrollTo: 2200, undoScroll: false });
 cases.push({ ...base, name: "s3 scroll: caret far below the view", html: fill(60, "above") + grid(60, 3), scrollTo: 100, undoScroll: false, sel: d => caretAt(d, "c50x1", 2) });
-cases.push({ ...base, name: "s4 scroll: picture without size above the view", html: picT("") + fill(60, "above"), scrollTo: 2000, settle: 1500, undoScroll: false, sel: d => caretAt(d, "c1x1", 2) });
+cases.push({ ...base, name: "s4 scroll: picture without size above the view", html: picT("") + fill(60, "above"), scrollTo: 2000, settle: 1500, undoScroll: false, sel: d => caretAt(d, "c1x1", 2), sizesWritten: / width="\d+" height="\d+"/ });
 cases.push({ ...base, name: "s5 scroll: view at the end of the message", html: fill(40, "above") + grid(20, 3) + fill(2, "below"), scrollTo: 99999, sel: d => caretAt(d, "c19x1", 2) });
 const r = await runAll(cases);
 r.lines = r.lines.concat(r.results.filter(x => /^s/.test(x.name)).map(x => "  scroll after undo, " + x.name + ": moved by " + x.scrollAfterUndo + " px"));

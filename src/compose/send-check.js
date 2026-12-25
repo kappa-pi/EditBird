@@ -9,7 +9,10 @@
 // Nothing here changes the message, and nothing changes the one that is sent. list() finds
 //   address   file:, blob:, mailbox:, imap: - only this computer has it (warning)
 //   unloaded  a picture of the writer's that did not load (warning)
-//   size      one that has no width or height (warning); size() writes them, on the writer's click
+//   size      one that has no width or height (warning); size() writes them, on the writer's click.
+//             One with no size at all (neither attribute nor style) is no finding: the mail program
+//             puts pictures in like that, and compose/replace.js writes its size with the next command
+//             that rewrites it
 //   remote    one from the web that did not load here (note)
 // report(), show(n), remove(n), size() and pass() serve the window that names the pictures.
 // Needs engine/island.js, compose/{replace,commands,picture,paste-hook}.js.
@@ -35,11 +38,13 @@
     const width = CS.cssText.getProp(img.getAttribute("style") || "", "width");
     return !PERCENT.test(img.getAttribute("width") ?? "") && !PERCENT.test(width ?? "");
   }
+  const sizeless = (img) => ["width", "height"].every((side) => !img.hasAttribute(side)
+    && !CS.cssText.getProp(img.getAttribute("style") || "", side));
   function kindOf(img) {
     const address = img.getAttribute("src") || "";
     if (LOCAL.test(address)) return "address";
     const loaded = img.naturalWidth > 0;
-    if (loaded && !lacksSize(img)) return null;
+    if (loaded && (sizeless(img) || !lacksSize(img))) return null;
     // what stands in a quote or a signature is not the writer's to change
     if (!where(img).ok) return null;
     return loaded ? "size" : REMOTE.test(address) ? "remote" : "unloaded";

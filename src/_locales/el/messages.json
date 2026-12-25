@@ -18,7 +18,7 @@
     "message": "$1 στ."
   },
   "tabText": {
-    "message": "Μορφοποίηση κειμένου"
+    "message": "Μορφοποίηση"
   },
   "tabInsert": {
     "message": "Εισαγωγή"
@@ -967,6 +967,9 @@
   },
   "styleDelete": {
     "message": "Διαγραφή"
+  },
+  "styleFollowMail": {
+    "message": "Το «Βασικό» ακολουθεί τη γραμματοσειρά του προγράμματος αλληλογραφίας"
   },
   "styleClear": {
     "message": "Επαναφορά στο Βασικό"
@@ -2108,6 +2111,12 @@
   "tableWinTotalRow": {
     "message": "Γραμμή αθροίσματος"
   },
+  "tableWinUndoKeys": {
+    "message": "Αναίρεση (Ctrl+Z)"
+  },
+  "tableWinRedoKeys": {
+    "message": "Επανάληψη (Ctrl+Y)"
+  },
   "tableWinUndo": {
     "message": "Αναίρεση"
   },
@@ -2151,7 +2160,7 @@
     "message": "Ταξινόμηση κατά"
   },
   "tableWinSortByLanguage": {
-    "message": "σύμφωνα με τη γλώσσα του συστήματος"
+    "message": "σύμφωνα με τις ρυθμίσεις γλώσσας"
   },
   "tableWinSortByOption": {
     "message": "όπως επιλέχθηκε"

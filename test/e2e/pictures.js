@@ -181,5 +181,38 @@ async function suite() {
     t.ok("a quote: nothing changed", html(win) === before && countUndo(win).n === u0, countUndo(win).n - u0);
   });
 
+  // The address the mail program writes for a picture: its file name as a parameter, percent encoded.
+  await step("a picture named by the mail program", async () => {
+    const NAMED = `data:image/png;filename=%CE%B5%CE%B9%CE%BA%CF%8C%CE%BD%CE%B1%20(1).png;base64,${PNG}`;
+    const win = await freshWin();
+    const d = editorDoc(win);
+    const sources = () => [...d.body.querySelectorAll("img")].map((i) => i.getAttribute("src"));
+    const kept = () => sources().length > 0 && sources().every((s) => s === NAMED);
+    for (const [id, args] of [["font.size", { pt: 14 }], ["font.bold"], ["font.color", { color: "#c00000" }], ["font.clear"],
+      ["para.align", { value: "center" }], ["para.indentMore"], ["para.space", { beforePt: 6, afterPt: 0 }],
+      ["list.bullets"], ["format.clearAll"], ["message.format", { sizePt: 12 }], ["picture.border", { width: 1 }]]) {
+      // formatting that is there, so that "clear" has something to take
+      d.body.innerHTML = `<p style="margin-top: 3pt"><i>one <img src="${NAMED}" width="4" height="3"> two</i></p><p>end</p>`;
+      clearUndo(win);
+      selText(d, "one", "two");
+      if (id === "picture.border") await contextOn(win, 0);
+      const answer = await run(win, id, args);
+      await sleep(60);
+      t.ok("named picture: " + id, answer.ok && answer.steps === 1 && kept(), [answer, sources().map((s) => s.slice(0, 80))]);
+    }
+    d.body.innerHTML = "<p>here </p>";
+    clearUndo(win);
+    caretAt(d, "here", 5);
+    const took = await csEval(win, `
+      const event = new window.ClipboardEvent("paste", {bubbles: true, cancelable: true});
+      event.clipboardData.setData("text/html", arg);
+      event.clipboardData.setData("text/plain", "a b");
+      getSelection().anchorNode.parentNode.dispatchEvent(event);
+      return event.defaultPrevented;`, `<p>a <img src="${NAMED}" width="4" height="3"> b</p>`);
+    await waitFor(() => d.body.querySelector("img"), "the pasted picture", 8000, 50).catch(() => null);
+    await sleep(200);
+    t.ok("named picture: taken by the paste hook, address unchanged", took && kept(), [took, html(win).slice(0, 200)]);
+  });
+
   return t.result({ eml });
 }

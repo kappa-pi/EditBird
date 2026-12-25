@@ -20,7 +20,7 @@ const tick = async (n = 6) => {
 };
 
 // The globals of an extension page. language: that of the system.
-async function open(side, { language = "en" } = {}) {
+async function open(side, { language = "en", settings } = {}) {
   const listeners = [];
   const dom = new JSDOM(html.replace(/<script[^>]*><\/script>/g, ""),
     { url: "http://localhost/ui/table/table.html?tab=3" });
@@ -37,7 +37,7 @@ async function open(side, { language = "en" } = {}) {
     },
     runtime: { getURL: (path) => path, onMessage: { addListener: (f) => listeners.push(f) } },
     storage: {
-      local: { get: async () => ({}), set: async () => {} },
+      local: { get: async () => (settings ? { settings } : {}), set: async () => {} },
       onChanged: { addListener: () => {} },
     },
     tabs: { sendMessage: (tabId, message) => side.send(structuredClone(message)) },
@@ -319,4 +319,42 @@ test("the texts of the sort are those of the window and of the sort", () => {
   const foreign = [...asked].filter((name) => !/^table(Win|Sort)/.test(name) && name !== "decimalMark");
   assert.deepEqual(foreign, []);
   console.log(`# texts asked: ${[...asked].filter((n) => /Sort/.test(n)).sort().join(" ")}`);
+});
+
+test("the language chosen in the options reads a number that reads both ways", async () => {
+  for (const [chosen, system, first] of [["el", "en", "2"], ["en", "el", "1.500"], ["auto", "el", "2"]]) {
+    const page = await open(composeSide({ table: table([["n"], ["1.500"], ["2"]]) }),
+      { language: system, settings: { language: chosen } });
+    await click(page, "#sort");
+    await click(page, "#sort-ok");
+    assert.equal(shown(page)[1], first, `${chosen} on a ${system} system`);
+  }
+});
+
+test("the form comes back with the last choice, at once and with the reason after a refusal", async () => {
+  const page = await open(composeSide({ table: PRICES }));
+  await click(page, "#sort");
+  set(page, "sort-column-1", "1");
+  set(page, "sort-direction-1", "desc");
+  set(page, "sort-format", "comma");
+  set(page, "sort-column-2", "0");
+  await click(page, "#sort-ok");
+  assert.equal($(page, '[role="dialog"]'), null);
+  await click(page, "#sort");
+  assert.deepEqual(["sort-column-1", "sort-direction-1", "sort-format", "sort-column-2"]
+    .map((id) => $(page, `#${id}`).value), ["1", "desc", "comma", "0"]);
+  assert.equal($(page, "#sort-why"), null);
+  await click(page, "#sort-cancel");
+
+  const merged = await open(composeSide({ table:
+    table([["h", "h"], ['<td rowspan="2">b</td>', "1"], ["2"], ["a", "3"]]) }));
+  await click(merged, "#sort");
+  set(merged, "sort-direction-1", "desc");
+  await click(merged, "#sort-ok");
+  assert.equal($(merged, "#sort-why").textContent, "tableSortRowSpan");
+  assert.equal($(merged, "#sort-why").getAttribute("role"), "alert");
+  assert.equal($(merged, "#sort-direction-1").value, "desc");
+  await click(merged, "#sort-cancel");
+  assert.equal($(merged, '[role="dialog"]'), null);
+  assert.equal(notice(merged), "tableSortRowSpan");
 });

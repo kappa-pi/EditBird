@@ -292,3 +292,12 @@ test("a model of a table without widths is refused with a reason", () => {
   assert.equal(Models.reason(Models.validate(model)), "width");
   assert.equal(Models.reason(["something else"]), "other");
 });
+
+test("a table model keeps a picture whose data address names its file", () => {
+  const src = "data:image/png;filename=%CE%B5%20a.png;base64,iVBORw0KGgo=";
+  const table = make({ rows: 1, cols: 1 });
+  cell(table, 0, 0).innerHTML = `<img src="${src}" width="20" height="10">`;
+  const model = Models.save(table, { text: true });
+  assert.equal(Models.validate(model).length, 0);
+  assert.equal(insert(model).querySelector("img").getAttribute("src"), src);
+});

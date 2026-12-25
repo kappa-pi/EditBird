@@ -5,7 +5,8 @@
 // The compose window's side of the picture window (docs/picture-window.md): answers picture-read and
 // picture-apply, and registers the command picture.window, which names the picture and asks the
 // background for the window. One apply is one undo step through CS.door.
-// Needs engine/{css-text,sanitize,island,picture,para}.js, compose/{selection,replace,commands,picture}.js.
+// Needs engine/{css-text,sanitize,output-rules,island,picture,para}.js and
+// compose/{selection,replace,commands,picture,own-window}.js; the font of Normal from styles.js.
 (function (CS) {
   "use strict";
   if (CS.pictureWindow) return; // loaded a second time: one set of listeners serves
@@ -16,6 +17,7 @@
   const ALIGNS = ["left", "center", "right", "justify"];
   // A raster data: address. The mail program puts the file's name in it, percent-encoded.
   const RASTER = /^data:image\/(?:png|jpeg|jpg|gif|bmp|webp)(?:;[a-z0-9=._%'()!*~-]+)*,/i;
+  const WRITTEN = /^data:image\/(?:png|jpeg|jpg|gif|bmp|webp)(?:;[a-z0-9=._%'()!*~-]+)*;base64,[a-z0-9+/]+={0,2}$/i;
   const PLACEHOLDER = "data:image/png;base64,AA==";
   const PARA = /^(P|DIV|H[1-6]|PRE|LI|ADDRESS|CENTER|BLOCKQUOTE|DT|DD)$/;
   const CELL = /^(BODY|TD|TH)$/;
@@ -25,6 +27,9 @@
   const SPACE = /^[ \t\r\n]*$/;
 
   const records = new Map(); // token -> { family, path, src, snapshot }
+  // family -> what the picture has had whenever it was read, as "kind name value": the window may
+  // send that back, whatever its form.
+  const hadBefore = new WeakMap();
   let made = 0;
   let waiting = null; // the picture the window was asked for
   let menuFresh = false; // the context menu was the last thing done in the message
@@ -110,9 +115,32 @@
     return `${CS.island.fenceOf(img) ? "quoted " : ""}${nodes.map(htmlOf).join("")}`;
   }
 
+  const key = (kind, name, value) => `${kind} ${name} ${value}`;
+  function remember(img, family) {
+    const had = hadBefore.get(family) ?? new Set();
+    hadBefore.set(family, had);
+    // as it stands, and as the window reads it through the sanitiser
+    const probe = clean(img);
+    const src = probe.getAttribute("src");
+    if (src !== null) had.add(key("a", "src", src));
+    probe.setAttribute("src", PLACEHOLDER);
+    const through = CS.sanitize.clean(probe.outerHTML, { window, keepUrls: [], messagePictures: false }).html;
+    for (const el of [probe, new DOMParser().parseFromString(through, "text/html").querySelector("img")]) {
+      if (!el) continue;
+      for (const { name, value } of el.attributes) if (name !== "src") had.add(key("a", name, value));
+      for (const { name, value, important } of CS.cssText.parseDecls(styleOf(el))) {
+        had.add(key("s", name, important ? `${value} !important` : value));
+      }
+    }
+    had.add(key("link", "", img.closest("a[href]")?.getAttribute("href") ?? ""));
+    const caption = CS.picture.captionOf(img);
+    for (const name of ["hspace", "vspace"]) if (caption) had.add(key("place", name, caption[name]));
+  }
+
   // family: the elements that have been this picture, oldest first. An undo brings an earlier one back.
   function tokenFor(img, family = []) {
     if (!family.includes(img)) family.push(img);
+    remember(img, family);
     if (family.length > 40) family.shift();
     made += 1;
     const token = `${made}-${Math.random().toString(36).slice(2, 10)}`;
@@ -171,6 +199,7 @@
       if (!img) return fail("gone");
     } else {
       const asked = waiting?.deref();
+      waiting = null; // the window has it: nothing waits any longer
       img = asked && inBody(asked) ? asked : target();
       if (!img) return fail("no-picture");
     }
@@ -206,18 +235,57 @@
     const found = CS.cssText.parseDecls(`${name}: ${value}`);
     return found.length === 1 && found[0].name === name;
   };
-  const linkTaken = (link) => !/[\p{Cc}\p{Cf}]/u.test(link)
-    && (/^#[^\s<>"]+$/.test(link) || /^(https?:\/\/|mailto:|tel:)[^\s<>"\\]+$/i.test(link));
-  const isDistance = (n) => n === null || n === undefined || (Number.isFinite(n) && n >= 0);
-  const isCaption = (c) => c === null || c === "" || (isMap(c) && (c.text === null || (typeof c.text === "string" && !!c.text.trim()))
-    && Number.isFinite(c.widthPx) && c.widthPx > 0 && typeof c.align === "string" && isDistance(c.hspace) && isDistance(c.vspace));
+  // What the window itself writes, with the limits of its fields; what the picture had passes too.
+  const MOST = { px: 10000, space: 200, radius: 500, border: 6, pt: 150, alt: 2000, caption: 500, link: 4000 };
+  const MESSAGE = ["cs", "token", "attrs", "style", "paragraph", "link", "caption", "force"];
+  const CAPTION = ["text", "widthPx", "align", "wrap", "hspace", "vspace"];
+  const only = (object, names) => Object.keys(object).every((name) => names.includes(name));
+  const whole = (value, from, to) => /^\d{1,5}$/.test(value) && Number(value) >= from && Number(value) <= to;
+  const ATTR_FORMS = {
+    src: (v) => WRITTEN.test(v) && CS.picture.dataUrlBytes(v) <= MAX_BYTES,
+    width: (v) => whole(v, 1, MOST.px),
+    height: (v) => whole(v, 1, MOST.px),
+    hspace: (v) => whole(v, 0, MOST.space),
+    vspace: (v) => whole(v, 0, MOST.space),
+    align: (v) => /^(left|right)$/.test(v),
+    alt: (v) => v.length <= MOST.alt,
+  };
+  const STYLE_FORMS = {
+    float: (v) => /^(left|right)$/.test(v),
+    margin: (v) => {
+      const sides = v.split(" ");
+      return sides.length <= 4 && sides.every((side) => /^(0|\d{1,3}(\.\d{1,2})?pt)$/.test(side) && parseFloat(side) <= MOST.pt);
+    },
+    border: (v) => {
+      const found = /^(\d(?:\.\d{1,2})?)pt (?:solid|dashed|dotted|double) #[0-9a-f]{6}$/i.exec(v);
+      return !!found && Number(found[1]) <= MOST.border;
+    },
+    "border-radius": (v) => /^\d{1,3}px$/.test(v) && parseFloat(v) <= MOST.radius,
+    "box-shadow": (v) => v === "2pt 2pt 4pt #808080",
+  };
+  const taken = (forms, had, kind, name, value) => value === null
+    || had.has(key(kind, name, value)) || (Object.hasOwn(forms, name) && forms[name](value));
 
-  function valid({ attrs, style, paragraph, link, caption }) {
-    return isMap(attrs) && Object.entries(attrs).every(([name, value]) => ATTRS.has(name) && isValue(value))
+  const linkTaken = (link, had) => link === null || link === "" || (typeof link === "string"
+    && (had.has(key("link", "", link)) || (link.length <= MOST.link && CS.picture.normalizeLink(link) === link)));
+  const isDistance = (n, name, had) => n === null || n === undefined || had.has(key("place", name, n))
+    || (Number.isInteger(n) && n >= 0 && n <= MOST.space);
+  const isCaption = (c, had) => c === null || c === "" || (isMap(c) && only(c, CAPTION)
+    && (c.text === null || (typeof c.text === "string" && !!c.text.trim() && c.text.length <= MOST.caption))
+    && Number.isFinite(c.widthPx) && c.widthPx > 0 && c.widthPx <= MOST.px
+    && ["inline", "left", "center", "right"].includes(c.align)
+    && isDistance(c.hspace, "hspace", had) && isDistance(c.vspace, "vspace", had));
+
+  function valid(message, had) {
+    const { attrs, style, paragraph, link, caption } = message;
+    return only(message, MESSAGE)
+      && isMap(attrs) && Object.entries(attrs).every(([name, value]) => ATTRS.has(name) && isValue(value)
+        && taken(ATTR_FORMS, had, "a", name, value))
+      && isMap(style) && Object.entries(style).every(([name, value]) => STYLES.test(name) && oneDeclaration(name, value)
+        && taken(STYLE_FORMS, had, "s", name, value))
+      // a new address is always one of pictures, and there is never none
       && (!Object.hasOwn(attrs, "src") || RASTER.test(attrs.src ?? ""))
-      && isMap(style) && Object.entries(style).every(([name, value]) => STYLES.test(name) && oneDeclaration(name, value))
-      && PARAGRAPH.includes(paragraph) && (link === null || link === "" || (typeof link === "string" && linkTaken(link)))
-      && isCaption(caption);
+      && PARAGRAPH.includes(paragraph) && linkTaken(link, had) && isCaption(caption, had);
   }
 
   // The attributes and style that are asked for, as the sanitiser lets them through.
@@ -325,6 +393,16 @@
     return { family: declared("font-family"), sizePt: size > 0 ? size : null };
   }
 
+  // The font of Normal, for a caption whose paragraph declares none: the style Normal once the writer
+  // has changed it, else what the text at the picture is written in.
+  function normalFont(img) {
+    const own = CS.styles?.ownNormal() ? CS.styles.set().find((def) => def.id === "normal") : null;
+    const style = getComputedStyle(paragraphOf(img, document.body) ?? img.parentElement);
+    const sizePt = own?.sizePt ?? Math.round(parseFloat(style.fontSize) * 75) / 100;
+    return { family: CS.out.fontStack(own?.font || style.fontFamily), sizePt: sizePt > 0 ? sizePt : null };
+  }
+  const withNormal = (font, normal) => ({ family: font.family ?? normal.family, sizePt: font.sizePt ?? normal.sizePt });
+
   // A caption block round `unit`; the block is what the engine writes.
   function captionBlock(settings, unit, font) {
     const html = CS.picture.caption({ ...settings, font }, "<br>");
@@ -336,7 +414,7 @@
   }
 
   // The caption's part of a change. False when the block cannot be written.
-  function recaption(img, view, table, caption, paragraph) {
+  function recaption(img, view, table, caption, paragraph, normal) {
     if (table) {
       if (caption === null) return true;
       const unit = unitOf(img, view), old = table.rows[1].cells[0];
@@ -347,7 +425,7 @@
         table.replaceWith(p);
         return true;
       }
-      const next = captionBlock(caption, unit, fontOf(old, table));
+      const next = captionBlock(caption, unit, withNormal(fontOf(old, table), normal));
       if (!next) return false;
       if (caption.text === null) {
         const width = next.rows[1].cells[0].getAttribute("width");
@@ -361,7 +439,7 @@
     if (caption.text === null) return false;
     const unit = unitOf(img, view), p = paragraphOf(img, view);
     const mark = view.ownerDocument.createTextNode("");
-    const font = fontOf(p ?? unit.parentNode, view);
+    const font = withNormal(fontOf(p ?? unit.parentNode, view), normal);
     unit.before(mark);
     const block = captionBlock(caption, unit, font);
     if (!block) return false;
@@ -390,7 +468,7 @@
     const record = records.get(message.token);
     const img = record && find(record);
     if (!img) return fail("gone");
-    if (!valid(message)) return fail("bad-argument");
+    if (!valid(message, hadBefore.get(record.family))) return fail("bad-argument");
     if (CS.island.fenceOf(img)) return fail("fence");
     if (around(img) !== record.snapshot) return fail("changed", { possible: true, token: tokenFor(img, record.family) });
 
@@ -405,13 +483,14 @@
     const ahead = images(document.body).filter((other) => !first.contains(other)
       && first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING).length;
     let within = -1, written = true;
+    const normal = normalFont(img);
     const report = CS.door.replace(where, (view, map) => {
       const copy = map(img);
       if (!copy) return false;
       patch(copy, attrs, style);
       if (link !== null) relink(copy, link, view);
       const table = existing && map(existing);
-      if (table || (caption !== null && caption !== "")) written = recaption(copy, view, table, caption, paragraph);
+      if (table || (caption !== null && caption !== "")) written = recaption(copy, view, table, caption, paragraph, normal);
       else if (paragraph !== "keep") {
         let p = paragraphOf(copy, view);
         if (!p && paragraph !== "none") {
@@ -437,7 +516,6 @@
       getSelection().removeAllRanges();
       getSelection().addRange(range);
       menuFresh = false;
-      waiting = new WeakRef(now);
     }
     return { ok: true, steps: report.unchanged ? 0 : 1, token: tokenFor(now, record.family) };
   }
@@ -462,10 +540,11 @@
     document.addEventListener("keydown", () => { menuFresh = false; }, true);
   }
   if (typeof browser !== "undefined") {
-    browser.runtime.onMessage.addListener((message) => {
-      if (message?.cs === "picture-read") return read(message);
-      if (message?.cs === "picture-apply") return Promise.resolve(apply(message));
-      return undefined;
+    browser.runtime.onMessage.addListener((message, sender) => {
+      if (message?.cs !== "picture-read" && message?.cs !== "picture-apply") return undefined;
+      // only the picture window of this compose window reads and changes
+      return CS.fromOwnWindow(sender, "ui/picture/picture.html")
+        .then((own) => (!own ? fail("gone") : message.cs === "picture-read" ? read(message) : apply(message)));
     });
   }
 

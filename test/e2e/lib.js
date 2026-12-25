@@ -430,7 +430,9 @@ async function runCase(win, c) {
   const ek = Object.entries(r.door.edge || {}).filter((x) => x[1]).map((x) => x.join("=")).join(" ");
   if (ek) r.note = "edge " + ek;
   if (!r.door.ok) bad("doorDiff", r.door.diff || "not ok");
-  if (A !== E) bad("structure", sdiff(E, A));
+  // c.sizesWritten: the door writes the size of a picture that had none, which E does not know of
+  if ((c.sizesWritten ? A.replace(c.sizesWritten, "") : A) !== E) bad("structure", sdiff(E, A));
+  if (c.sizesWritten && !c.sizesWritten.test(A)) bad("sizes of the picture", c.sizesWritten.source);
   if (E === B0) bad("engineNoOp", true);
   if (d.queryCommandState("styleWithCSS") !== css0) bad("styleWithCSS changed", css0);
   if (r.door.ok && r.door.inputEvents !== 1) bad("input events", r.door.inputEvents);

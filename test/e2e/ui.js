@@ -882,6 +882,8 @@ async function suite() {
         + "head: [...d.querySelectorAll('header button')].map((e) => [Math.round(e.getBoundingClientRect().height), e.scrollWidth - e.clientWidth])};");
       t.note("popup " + lang + ": " + JSON.stringify(m));
       t.ok(lang + ": the tabs and \"Pin\" are one line each and hold their text", m.head.length === 6 && m.head.every(([high, over]) => high < 30 && over <= 0), m.head);
+      const middles = await inView(view, "return [...d.querySelectorAll('header button')].map((e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); });");
+      t.ok(lang + ": the header is one line", Math.max(...middles) - Math.min(...middles) <= 4, middles);
       t.ok(lang + ": the popup with a notice fits, each row of swatches is one line", m.height <= m.view && m.view <= 600 && m.wide && m.tops.every((n) => n === 1)
         && !!m.notice && m.condition === 0 && html(win) === quoted, m);
       await closePopup();
@@ -889,6 +891,31 @@ async function suite() {
   }
 
   await background("await b.storage.local.clear();");
+
+  await step("Normal follows the mail program's font: in the options of Normal", async () => {
+    closeAll();
+    await sleep(300);
+    win = await freshWin();
+    await fixture(win, "<p>alpha beta</p>");
+    await run(win, "style.change", { id: "normal", def: { font: "Georgia", sizePt: 10 } });
+    await sleep(300);
+    const view = await openPopup(win);
+    await act(view, ["click", "tab-styles"]);
+    await waitFor(() => inView(view, "return !!d.querySelector('#gallery [data-style=normal]');"), "the gallery", 8000, 100);
+    const menu = () => inView(view, "const e = d.getElementById('style-follow'); return [!d.getElementById('style-menu').hidden, e.hidden, e.disabled, e.textContent];");
+    await act(view, ["click", "style-options"]);
+    const at = await menu();
+    t.ok("options of Normal: the entry is there and can be used", at[0] && !at[1] && !at[2] && !!at[3], at);
+    await act(view, ["click", "style-follow"]);
+    await waitFor(() => !/data-cs-style/.test(html(win)), "Normal without a mark", 8000, 100).catch(() => null);
+    t.ok("options of Normal: the paragraph is the mail program's again", !/data-cs-style|Georgia/.test(html(win)), html(win));
+    await sleep(600);
+    await act(view, ["click", "style-options"]);
+    const after = await menu();
+    t.ok("options of Normal: nothing left to take back", !after[1] && after[2], after);
+    await closePopup();
+    await background("await b.storage.local.clear();");
+  });
 
   // ---- a compose window that is open when the add-on comes ----
   await step("open windows", async () => {

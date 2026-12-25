@@ -107,6 +107,22 @@ test("rank: accents, case and the final sigma do not matter", () => {
   assert.equal(rank([person("José", "Test", "j@example.com")], "jose").length, 1);
 });
 
+test("rank: Latin letters find a Greek name and Greek letters a Latin one", () => {
+  const people = [person("Γιώργος", "Παπαδοκίμης", "a@example.com"), person("Ευαγγελία", "Μπάμπη", "b@example.com"),
+    person("Alexis", "Sample", "c@example.com"), person("Yannis", "Testou", "d@example.com"),
+    person("Χαρά", "Ξένου", "e@example.com")];
+  for (const [query, email] of [["giorg", "a"], ["Giorgos Pap", "a"], ["yiorgos", "a"], ["papadokimis", "a"],
+    ["evangelia", "b"], ["babi", "b"], ["mpampi", "b"], ["αλέξ", "c"], ["Αλεξης", "c"], ["γιάννη", "d"], ["τέστου", "d"],
+    ["chara", "e"], ["xara", null], ["xenou", "e"], ["ksenou", "e"]]) {
+    assert.equal(rank(people, query)[0]?.email, email === null ? undefined : `${email}@example.com`, query);
+  }
+  // a match as typed stands before one in the other letters
+  const both = [person("Γιώργος", "Α", "g@example.com"), person("Test", "Giorgos", "t@example.com")];
+  assert.deepEqual(emails(rank(both, "giorg")), ["t@example.com", "g@example.com"]);
+  // signs of both scripts, or of neither, are searched as typed
+  assert.equal(rank(people, "giorγ").length, 0);
+});
+
 test("rank: how a contact matches comes first, recent use only among equals", () => {
   const list = [
     person("Tom", "Baker", "tom.omar@example.com"), // inside the address

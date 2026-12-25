@@ -411,3 +411,10 @@ test("long style values are read in one pass", () => {
   clean(`<p style="font-size: ${"0".repeat(300000)}q">x</p>`);
   assert.ok(performance.now() - start < 3000);
 });
+
+// The mail program writes the file name of a picture into its data: address, percent encoded.
+test("a data: picture with a percent encoded file name passes on img", () => {
+  const url = "data:image/png;filename=%CE%B5%CE%B9%CE%BA%CF%8C%CE%BD%CE%B1%20(1)'~!*.png;base64,AAAA";
+  unchanged(`<img src="${url}">`);
+  assert.doesNotMatch(CS.sanitize.clean(`<a href="${url}">x</a>`, { window }).html, /data:/);
+});

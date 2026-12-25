@@ -169,12 +169,6 @@ async function suite() {
       + `<tr><td style="width: 100px; ${BOX}" width="100">a1</td><td style="width: 100px; ${BOX}" width="100">b1</td><td style="width: 100px; ${BOX}" width="100">c1</td></tr>`
       + `<tr><td style="width: 100px; ${BOX}" width="100">a2</td><td style="width: 100px; ${BOX}" width="100">b2</td><td style="width: 100px; ${BOX}" width="100">c2</td></tr>`
       + `</tbody></table><p><br></p>`,
-    "new-table": `<p>before</p><table cellspacing="0" cellpadding="4" style="border-collapse: collapse; width: {line}px" width="{line}"><tbody>`
-      + `<tr><td style="padding: 3pt; font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td><td style="padding: 3pt; `
-      + `font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td></tr>`
-      + `<tr><td style="padding: 3pt; font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td><td style="padding: 3pt; `
-      + `font-family: sans-serif; font-size: 12.75pt; width: {half}px; border: 0.5pt solid #000000" width="{half}"><br></td></tr>`
-      + `</tbody></table><p><br></p><p>after</p>`,
   });
 
   // [name, message, what is done in the window]
@@ -191,6 +185,15 @@ async function suite() {
     ["sizes", MESSAGE, "pick(0); tab('size'); choose('column-width-unit', 'pt'); type('column-width', '120'); await rest(); type('row-height', '1');"],
     ["table-style", MESSAGE, "tab('styles'); choose('style', optionOf('style', 'tableWinStyleGrid'));"],
   ];
+
+  // A new table of two columns on a line of this many px: whole px that add up to the line, so
+  // the two columns of an odd line differ by one.
+  const newTable = (line) => {
+    const cell = (width) => `<td style="padding: 3pt; font-family: sans-serif; font-size: 12.75pt; width: ${width}px; border: 0.5pt solid #000000" width="${width}"><br></td>`;
+    const row = `<tr>${cell(Math.round(line / 2))}${cell(line - Math.round(line / 2))}</tr>`;
+    return `<p>before</p><table cellspacing="0" cellpadding="4" style="border-collapse: collapse; width: ${line}px" width="${line}">`
+      + `<tbody>${row}${row}</tbody></table><p><br></p><p>after</p>`;
+  };
 
   const exact = (name, got) => {
     if (EXPECTED[name] === undefined) t.note("got " + name + " " + JSON.stringify(got));
@@ -237,23 +240,34 @@ async function suite() {
   });
 
   await step("new-table", async () => {
-    const win = await freshWin();
-    const d = editorDoc(win);
-    d.body.innerHTML = "<p>before</p><p><br></p><p>after</p>";
-    clearUndo(win);
-    d.defaultView.getSelection().collapse(d.querySelectorAll("p")[1], 0);
-    win.focus();
-    const before = body(win);
-    // the table takes the width of a line of this window
-    const line = (await csEval(win, "return CS.tableWin.send({cs: 'tableWin.read', fresh: true})")).lineWidthPx;
-    const view = await openWindow(win, { fresh: true });
-    await inView(view, "type('new-rows', '2'); type('new-cols', '2'); await rest(); content.setTimeout(() => d.getElementById('insert').click(), 0);");
-    await waitFor(() => d.querySelector("table"), "the new table", 15000, 50);
-    await waitFor(() => !tableViews().includes(view), "the window to close", 10000, 50);
-    await sleep(200);
-    exact("new-table", body(win).replaceAll(String(line), "{line}").replaceAll(String(line / 2), "{half}"));
-    oneStep("new-table", win, before);
-    eml.push(await sendLaterTo(win, "tablewin-new-table"));
+    // an odd and an even line width: the compose window is made wider by 1 px where needed
+    for (const [odd, name] of [[1, "new-table"], [0, "new-table, even width"]]) {
+      const win = await freshWin();
+      const d = editorDoc(win);
+      d.body.innerHTML = "<p>before</p><p><br></p><p>after</p>";
+      clearUndo(win);
+      d.defaultView.getSelection().collapse(d.querySelectorAll("p")[1], 0);
+      win.focus();
+      // the table takes the width of a line of this window
+      const lineNow = async () => Math.round((await csEval(win, "return CS.tableWin.send({cs: 'tableWin.read', fresh: true})")).lineWidthPx);
+      let line = await lineNow();
+      for (let i = 0; i < 4 && line % 2 !== odd; i++) {
+        win.resizeBy(1, 0);
+        await sleep(300);
+        line = await lineNow();
+      }
+      t.ok(`${name}: the line is ${odd ? "odd" : "even"}`, line % 2 === odd, line);
+      const before = body(win);
+      const view = await openWindow(win, { fresh: true });
+      await inView(view, "type('new-rows', '2'); type('new-cols', '2'); await rest(); content.setTimeout(() => d.getElementById('insert').click(), 0);");
+      await waitFor(() => d.querySelector("table"), "the new table", 15000, 50);
+      await waitFor(() => !tableViews().includes(view), "the window to close", 10000, 50);
+      await sleep(200);
+      t.ok(`${name}: the message, exact`, body(win) === newTable(line), sdiff(body(win), newTable(line)));
+      oneStep(name, win, before);
+      eml.push(await sendLaterTo(win, odd ? "tablewin-new-table" : "tablewin-new-table-even"));
+      await closeEverything();
+    }
   });
 
   await step("new table with a window open", async () => {
@@ -587,6 +601,90 @@ async function suite() {
     const p = stays ? await page(dirty) : null;
     t.ok("compose closed: a window with unapplied changes stays and says so", stays && p.notice.length > 0 && p.apply === true, p);
     t.note("compose closed says: " + p?.notice);
+  });
+
+  // The address the mail program writes for a picture: its file name as a parameter, percent encoded.
+  await step("a picture named by the mail program", async () => {
+    const NAMED = "data:image/png;filename=%CE%B5%20(1).png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4oKAARww4OQDxpwwBoePZqAAAAABJRU5ErkJggg==";
+    const win = await fixture(MESSAGE.replace(">a1<", `><img src="${NAMED}" width="4" height="3"><`));
+    const view = await openWindow(win);
+    await press(view, "pick(1); tab('cells'); type('shading-hex', '#ffcc00');");
+    await okay(view);
+    await sleep(200);
+    const got = editorDoc(win).querySelector("td img")?.getAttribute("src");
+    t.ok("named picture: unchanged by the table window", got === NAMED && /background-color/.test(body(win)), String(got).slice(0, 80));
+  });
+
+  await step("selected cells, the foot and the sort form", async () => {
+    const win = await fixture(MESSAGE);
+    const d = editorDoc(win);
+    // two cells selected as the editor selects cells: one range for each
+    const selection = d.defaultView.getSelection();
+    selection.removeAllRanges();
+    for (const td of [d.querySelectorAll("td")[1], d.querySelectorAll("td")[5]]) {
+      const range = d.createRange();
+      range.selectNode(td);
+      selection.addRange(range);
+    }
+    await sleep(100);
+    const view = await openWindow(win);
+    const got = await inView(view, "return {selected: cells().filter((c) => c.getAttribute('aria-selected') === 'true').map((c) => c.textContent), "
+      + "stop: [...d.querySelectorAll('.foot button')].filter((b) => shown(b) && b.tabIndex === 0).map((b) => b.id), "
+      + "undo: d.getElementById('undo').title, redo: d.getElementById('redo').title};");
+    t.ok("several selected cells: all selected in the window", got.selected.join() === "b1,c1,b2,c2", got.selected);
+    t.ok("after loading: the foot's Tab stop is OK", got.stop.join() === "ok", got.stop);
+    t.ok("undo and redo name their keys", /Ctrl\+Z/.test(got.undo) && /Ctrl\+Y/.test(got.redo), got);
+
+    // Escape and Enter while a list of the sort form is open belong to the list.
+    await press(view, "d.getElementById('sort').click();");
+    const chrome = view.xulBrowser.ownerDocument.defaultView;
+    const tip = Cc["@mozilla.org/text-input-processor;1"].createInstance(Ci.nsITextInputProcessor);
+    const key = (name, keyCode, mods = {}) => {
+      if (!tip.beginInputTransaction(chrome, () => true)) throw new Error("no input transaction");
+      const event = new chrome.KeyboardEvent("", { key: name, code: name, keyCode, ...mods });
+      tip.keydown(event);
+      tip.keyup(event);
+    };
+    const popup = () => [...chrome.document.querySelectorAll("menupopup")].find((p) => p.state === "open");
+    const form = () => inView(view, "return {form: !!d.querySelector('[role=dialog]'), focus: d.activeElement && d.activeElement.id, "
+      + "value: d.getElementById('sort-direction-1') && d.getElementById('sort-direction-1').value};");
+    for (const [name, keyCode] of [["Escape", 27], ["Enter", 13]]) {
+      await press(view, "d.getElementById('sort-direction-1').focus();");
+      chrome.focus();
+      view.xulBrowser.focus();
+      await inView(view, "const e = d.getElementById('sort-direction-1'); d.notifyUserGestureActivation(); e.showPicker();").catch((e) => t.note(String(e)));
+      const opened = await waitFor(popup, "the drop-down list", 5000, 50).catch(() => null);
+      t.ok(`${name}: the list is open`, !!opened, await form());
+      if (!opened) continue;
+      key(name, keyCode);
+      await sleep(600);
+      const after = await form();
+      t.ok(`${name} in an open list: the list closes, the form stays`, !popup() && after.form, [after, !!popup()]);
+    }
+    await press(view, "d.getElementById('sort-cancel').click();");
+
+    const fill = await inView(view, "return content.getComputedStyle(cells()[1]).backgroundImage;");
+    t.ok("a selected cell that is not hidden is tinted, not hatched", /linear-gradient/.test(fill) && !/repeating/.test(fill), fill);
+    const size = async (width, height) => {
+      for (let i = 0; i < 3; i++) {
+        const [w, h] = await inView(view, "return [content.innerWidth, content.innerHeight];");
+        if (Math.abs(w - width) <= 1 && Math.abs(h - height) <= 1) break;
+        chrome.top.resizeBy(width - w, height - h);
+        await sleep(500);
+      }
+      return inView(view, "d.getElementById('tab-cells').click(); await rest(); const r = (e) => e.getBoundingClientRect(); "
+        + "const lines = [...d.querySelectorAll('.swatches')].filter(shown).map((row) => new Set([...row.querySelectorAll('button')]"
+        + ".filter((b) => b.offsetParent).map((b) => Math.round(r(b).top))).size); "
+        + "const m = d.querySelector('main'); return {view: [content.innerWidth, content.innerHeight], lines, "
+        + "forControls: Math.round(r(m).top + m.clientHeight - r(d.querySelector('.controls')).top), "
+        + "foot: Math.round(r(d.querySelector('.foot')).bottom)};");
+    };
+    const large = await size(900, 640);
+    t.ok("900 x 640: no swatch wraps alone", large.lines.length > 0 && large.lines.every((n) => n === 1), large);
+    const small = await size(480, 360);
+    t.note("480 x 360: " + JSON.stringify(small));
+    t.ok("480 x 360: the foot is in sight and more than a third of the height is for the controls",
+      small.foot <= small.view[1] && small.forControls > small.view[1] / 3, small);
   });
 
   // ---- the ways in ----

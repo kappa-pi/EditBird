@@ -58,6 +58,12 @@ export function settle(root) {
   }
 }
 
+// The Tab stop of a row goes to the first of these buttons that is in use.
+export function stopOn(element, ...preferred) {
+  const found = preferred.find(usable);
+  if (found) rove(element, found);
+}
+
 export const button = (key, onclick, props = {}) => h("button",
   { "type": "button", "data-i18n": key, onclick, ...props });
 

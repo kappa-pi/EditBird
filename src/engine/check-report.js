@@ -268,6 +268,42 @@
     return out;
   }
 
+  // A fix is offered for a finding only when running it on a copy lowers the number of findings of
+  // that id there. What the caller would measure is stood in for.
+  const STAND_IN = {
+    size: () => ({ width: 1000, height: 1000 }),
+    columns: (table) => new Array(CS.tableModel.read(table).colCount).fill(100),
+  };
+  // These change the element alone, so a copy of it without its content shows what they do.
+  const ALONE = new Set(["CS.cssText.setProps", "CS.picture.attributes"]);
+  const countsOf = (root) => CS.check.run(root, { skipFenced: false })
+    .reduce((counts, { id }) => counts.set(id, (counts.get(id) ?? 0) + 1), new Map());
+
+  // (id) => whether the fix is offered for a finding of that id. tried: the answers for elements
+  // that look the same.
+  function trialOf(root, found, tried) {
+    const target = elementAt(root, found.path);
+    const alone = ALONE.has(found.call);
+    const shape = alone ? JSON.stringify([found.call, target.cloneNode(false).outerHTML, found.args]) : null;
+    if (tried.has(shape)) return tried.get(shape);
+    // a document of its own: nothing is loaded for a picture there
+    const doc = root.ownerDocument.implementation.createHTMLDocument("");
+    const copy = doc.importNode(target, !alone);
+    doc.body.append(copy);
+    const before = countsOf(doc.body);
+    let ran = false;
+    try {
+      ran = run(copy, found, STAND_IN[found.needs]?.(copy)).ok;
+    } catch {
+      // it cannot be run
+    }
+    const after = ran ? countsOf(doc.body) : null;
+    // What cannot be judged on the copy stays offered: applyFix() says when it cannot be run.
+    const offers = (id) => (ran ? !before.has(id) || (after.get(id) ?? 0) < before.get(id) : found.needs !== null);
+    if (shape !== null) tried.set(shape, offers);
+    return offers;
+  }
+
   const itemOf = (finding, fenced) => {
     const { id, severity, path } = finding;
     return {
@@ -278,7 +314,7 @@
   // The findings in what the writer wrote, with their fixes.
   function itemsOf(root) {
     // Several findings can share one fix: it is one object, so that it is applied once.
-    const fixes = new Map();
+    const fixes = new Map(), trials = new Map(), tried = new Map();
     return CS.check.run(root, { skipFenced: true }).map((finding) => {
       const { id, path } = finding;
       const item = itemOf(finding, false);
@@ -286,8 +322,11 @@
         ? null : fixOf(id, { element: elementAt(root, path), path }, root);
       if (found) {
         const same = JSON.stringify(found);
-        if (!fixes.has(same)) fixes.set(same, found);
-        item.fix = fixes.get(same);
+        if (!fixes.has(same)) {
+          fixes.set(same, found);
+          trials.set(same, trialOf(root, found, tried));
+        }
+        if (trials.get(same)(id)) item.fix = fixes.get(same);
       }
       return item;
     });

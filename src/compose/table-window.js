@@ -200,8 +200,29 @@
     watched = null;
   }
 
-  function answerFor(table, cell, line = null) {
+  // The cells of this table at both ends of every range, in order: a selection of several cells is
+  // one range for each cell, or one that begins in one cell and ends in another.
+  function selectedCells(table) {
+    const found = [];
+    for (const [start, startOffset, end, endOffset] of CS.sel.current().ranges) {
+      const inRow = (node, offset) => (node.nodeName === "TR" ? node.childNodes[offset] ?? node : node);
+      const ends = [inRow(start, startOffset)];
+      // a range that ends before the first character of a cell does not hold it
+      if (end.nodeName === "TR" || endOffset > 0) ends.push(inRow(end, Math.max(0, end.nodeName === "TR" ? endOffset - 1 : endOffset)));
+      for (const node of ends) {
+        const cell = cellOf(table, node);
+        if (cell) found.push(cell);
+      }
+    }
+    return found;
+  }
+
+  function answerFor(table, cell, line = null, selected = []) {
     const model = CS.tableModel.read(table);
+    // several selected cells, the one that was named among them: from the first to the last
+    const several = selected.length > 1 && (!cell || selected.includes(cell));
+    const to = several && selected.at(-1) !== selected[0] ? model.byElement.get(selected.at(-1)) : null;
+    if (to) cell = selected[0];
     const at = cell && model.byElement.get(cell);
     const first = at ? cell : model.cells.find((c) => c.el)?.el;
     const text = first ? textIn(first) : table;
@@ -209,6 +230,7 @@
       ok: true, token: give(table, line), table: htmlOf(table), outer: !!table.parentElement.closest("table"),
       font: fontAt(text), lineWidthPx: lineWidth(table.parentNode), measured: columnsOf(table, model),
       ...(at ? { cell: { row: at.row, col: at.col } } : {}),
+      ...(at && to ? { cellTo: { row: to.row, col: to.col } } : {}),
     };
   }
 
@@ -250,7 +272,7 @@
     const error = readable(table);
     if (error) return refuse(error);
     return found ? { ...answerFor(table, cellOf(table, node), found.entry.line), was: found.entry.token }
-      : answerFor(table, cellOf(table, node));
+      : answerFor(table, cellOf(table, node), null, selectedCells(table));
   }
 
   // ---- what the window sends ----
@@ -444,9 +466,10 @@
     send: (message) => answer(HANDLERS[message.cs], message),
   };
   if (typeof browser === "undefined" || !browser.runtime?.onMessage) return;
-  browser.runtime.onMessage.addListener((message) => {
+  browser.runtime.onMessage.addListener((message, sender) => {
     if (message?.cs === "tableWin.at") return Promise.resolve(CS.tableWin.at());
-    if (Object.hasOwn(HANDLERS, message?.cs ?? "")) return Promise.resolve(CS.tableWin.send(message));
-    return undefined;
+    if (!Object.hasOwn(HANDLERS, message?.cs ?? "")) return undefined;
+    // only the table window of this compose window reads and changes
+    return CS.fromOwnWindow(sender, "ui/table/table.html").then((own) => (own ? CS.tableWin.send(message) : refuse("gone")));
   });
 })((globalThis.CS = globalThis.CS || {}));

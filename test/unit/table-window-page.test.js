@@ -751,3 +751,23 @@ test("every text of the page has the prefix of the window", () => {
     && name !== "decimalMark");
   assert.deepEqual(foreign, []);
 });
+
+test("after loading, the one Tab stop of the foot is OK, or Insert for a new table", async () => {
+  const stops = (page) => Array.from(page.document.querySelectorAll(".foot button"))
+    .filter((b) => !hidden(b) && b.tabIndex === 0).map((b) => b.id);
+  assert.deepEqual(stops(await open(composeSide({ table: TABLE }))), ["ok"]);
+  assert.deepEqual(stops(await open(composeSide({}), { query: "tab=3&new=1" })), ["insert"]);
+});
+
+test("several cells selected in the message are selected in the window", async () => {
+  const side = composeSide({ table: TABLE, cell: { row: 0, col: 1 } });
+  const send = side.send;
+  side.send = async (message) => {
+    const answer = await send(message);
+    return message.cs === "tableWin.read" ? { ...answer, cellTo: { row: 1, col: 2 } } : answer;
+  };
+  const page = await open(side);
+  assert.deepEqual(selected(page), ["b1", "c1", "b2", "c2"]);
+  assert.equal(byKey(page, "tableWinUndo").title, "tableWinUndoKeys");
+  assert.equal(byKey(page, "tableWinRedo").title, "tableWinRedoKeys");
+});

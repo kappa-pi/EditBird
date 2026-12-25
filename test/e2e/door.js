@@ -160,6 +160,26 @@ async function suite() {
     t.ok("leftovers", r.ok && html() === "<p style=\"margin-top: 6pt; margin-bottom: 3pt\">ab<span id=\"x\"></span>c</p>" && selStr(d) === "0.0:2", [r, html(), selStr(d)]);
   });
 
+  // A <template> between the blocks of a change left undo dead: it goes, as the sanitiser removes it,
+  // and undo brings the message back with it.
+  for (const [name, fixture] of [
+    ["between blocks", "<p>aa</p><template><p>unseen</p></template><p>bb</p>"],
+    ["inside a block", "<div><p>aa</p><template>unseen</template><p>bb</p></div><p>end</p>"],
+  ]) {
+    await step("template " + name, async () => {
+      await load(fixture, (x) => selText(x, "aa", "bb"));
+      const r = await run("font.size", { pt: 14 });
+      t.ok("template " + name + ": the command goes through, the template goes",
+        r.ok && r.steps === 1 && !b.querySelector("template") && !html().includes("unseen"), [r, html()]);
+      cmd(win, "cmd_undo");
+      await sleep(60);
+      t.ok("template " + name + ": undo, exact", html() === fixture && !editor.canUndo, html());
+      cmd(win, "cmd_redo");
+      await sleep(60);
+      t.ok("template " + name + ": redo", !b.querySelector("template") && html().includes("14pt"), html());
+    });
+  }
+
   closeAll();
   return t.result();
 }

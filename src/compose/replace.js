@@ -87,6 +87,31 @@
     return n;
   }
 
+  // A <template> goes with all that is in it, as the sanitiser removes it: nobody sees what it holds,
+  // and a change around one that writes it again cannot be undone.
+  function dropUnseen(root) {
+    const found = root.querySelectorAll("template");
+    for (const el of found) el.remove();
+    return found.length;
+  }
+
+  // A picture that the mail program put in has no size at all. A command that rewrites it anyway
+  // writes the size it is shown at into the copy, so it needs no undo step of its own.
+  function writeSizes(root, copies) {
+    const shown = CS.pictureCommands?.shownSize;
+    if (!shown) return;
+    const sizeless = (img) => ["width", "height"].every((side) => !img.hasAttribute(side)
+      && !CS.cssText.getProp(img.getAttribute("style") || "", side));
+    for (const [old, copy] of copies) {
+      if (old.nodeName !== "IMG" || !old.naturalWidth || !root.contains(copy) || !sizeless(old) || !sizeless(copy)
+        || copy.getAttribute("src") !== old.getAttribute("src")) continue;
+      const { width, height } = shown(old);
+      if (!(width > 0 && height > 0)) continue;
+      copy.setAttribute("width", String(width));
+      copy.setAttribute("height", String(height));
+    }
+  }
+
   // A cell with nothing to stand on (<td></td>) does not survive an insert: give it a <br>.
   function fillCells(root) {
     let n = 0;
@@ -310,6 +335,8 @@
     if (revision !== seen) return { ...rep, error: "changed" };
     const emptied = !view.hasChildNodes();
     view.replaceWith(...view.childNodes);
+    dropUnseen(holder);
+    writeSizes(holder, copies);
     for (const el of leftovers) {
       if (el !== caret && holder.contains(el) && CS.char.isLeftover(el) && !marks.flat().some((m) => m.m === el)) el.remove();
     }
@@ -448,7 +475,7 @@
   }
 
   CS.door = {
-    replace, native, normalise, fillCells, firstDiff,
+    replace, native, normalise, fillCells, firstDiff, dropUnseen,
     get revision() { return revision; },
   };
 })((globalThis.CS = globalThis.CS || {}));

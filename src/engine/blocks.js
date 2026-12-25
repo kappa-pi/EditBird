@@ -46,7 +46,7 @@
 
   const ID = /^[A-Za-z0-9_-]{1,64}$/;
   const CID = /^[^\s"'<>\\]+$/;
-  const PICTURE_DATA = /^data:image\/(?:png|jpeg|gif|bmp|webp)(?:;[a-z0-9=._-]+)*;base64,[A-Za-z0-9+/]+={0,2}$/i;
+  const PICTURE_DATA = /^data:image\/(?:png|jpeg|gif|bmp|webp)(?:;[a-z0-9=._%!~*'()-]+)*;base64,[A-Za-z0-9+/]+={0,2}$/i;
   // In the order in which a key is kept.
   const MODIFIERS = ["Ctrl", "MacCtrl", "Command", "Alt", "Shift"];
   const FUNCTION_KEY = /^F(?:[1-9]|1[0-2])$/;

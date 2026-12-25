@@ -374,6 +374,32 @@ async function suite() {
     await sleep(300);
     await open();
   });
+  await step("Normal follows the mail program's font again", async () => {
+    const changed = { font: "Georgia", sizePt: 10 };
+    load(block("normal", "abc") + block("normal", "d <b>e</b>") + block("heading2", "h") + table("<p>cc</p>"));
+    caretAt(d, "abc");
+    // the marked paragraphs take the look as it is stored
+    await run("style.change", { id: "normal", def: changed });
+    await sleep(100);
+    const from = b.innerHTML;
+    clearUndo(win);
+    const r = await run("style.followMail", {});
+    await sleep(100);
+    const kept = await stored(), own = await csEval(win, "return CS.styles.ownNormal()");
+    t.ok("follow: the paragraphs of Normal are bare again, the rest stays", r.ok && !b.querySelector('[data-cs-style="normal"]')
+      && b.innerHTML.startsWith("<p>abc</p><p>d <b>e</b></p>") && b.innerHTML.includes('data-cs-style="heading2"'), [r, b.innerHTML]);
+    t.ok("follow: the stored Normal is gone", !own && !kept.some((def) => def.id === "normal"), [own, kept]);
+    const counted = countUndo(win);
+    t.ok("follow: one undo step", counted.n === 1, [r, counted.n, counted.first]);
+    await undo();
+    t.ok("follow: undo", b.innerHTML === from, sdiff(from, b.innerHTML));
+    clearUndo(win);
+    const again = await run("style.followMail", {});
+    t.ok("follow: nothing to do without a changed Normal", again.ok && again.steps === 0 && steps() === 0, again);
+    await clearStore();
+    await sleep(200);
+  });
+
   await step("Normal with its built-in values is still the writer's", async () => {
     load("<p>x</p>");
     const r = await run("style.change", { id: "normal", def: { font: "Aptos", sizePt: 12 }, again: false });
@@ -553,7 +579,7 @@ async function suite() {
     tip.keyup(enter);
     t.ok("panel: Enter applies the style of the focused entry", await changedFrom(h0) === block("title", "abc"), b.innerHTML);
     const menuAt = await press("#gallery [data-style=heading1]", "F10", { shiftKey: true });
-    const items = await inPage("return [...d.querySelectorAll('#style-menu [role=menuitem]')].map((e) => [e.textContent, e.disabled]);");
+    const items = await inPage("return [...d.querySelectorAll('#style-menu [role=menuitem]:not([hidden])')].map((e) => [e.textContent, e.disabled]);");
     t.ok("panel: the menu of an entry", menuAt === "style-menu-apply" && items.length === 5 && !items[0][1] && !items[1][1] && !items[2][1] && items[3][1] && items[4][1], [menuAt, items]);
     const back = await press("style-menu-apply", "Escape");
     t.ok("panel: Escape goes back to the entry", back === "heading1", back);

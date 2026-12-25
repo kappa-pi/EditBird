@@ -233,3 +233,39 @@ test("a message of 300,000 characters is reported in under 300 ms", () => {
   assert.ok(report.items.length > 100);
   assert.ok(ms < 300, `${ms} ms`);
 });
+
+test("a fix that leaves the count of its own finding as it is, is not offered", () => {
+  // a background picture has no bgcolor to stand for it, a colour has one
+  const body = bodyOf('<table style="background: url(x.png)"><tbody><tr><td>x</td></tr></tbody></table>'
+    + '<table bgcolor="#eeeeee"><tbody><tr><td>x</td></tr></tbody></table>');
+  const found = R.build(body).items.filter((i) => i.id === "cell-bgcolor");
+  assert.deepEqual(found.map((i) => [i.path[0], !!i.fix]), [[0, false], [1, true]]);
+  // the other findings of the first table keep their fix, which is the same one
+  assert.ok(R.build(body).items.some((i) => i.path[0] === 0 && i.fix?.call === "CS.table.normalize"));
+  assert.equal(R.applyFix(body, found[1].fix, [50]).ok, true);
+  assert.equal(R.build(body).items.filter((i) => i.id === "cell-bgcolor").length, 1);
+});
+
+test("on hostile tables every offered fix lowers the count of its own finding", () => {
+  const widths = ["", ' width="50"', ' width="30%"', ' style="width: 3em"', ' style="width: calc(1px + 2em)"', ' width="-4"'];
+  const paints = ["", ' bgcolor="#eeeeee"', ' style="background-color: red"', ' style="background: url(x.png)"', ' bgcolor="no"'];
+  let seed = 7;
+  const next = (n) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+  const one = (list) => list[next(list.length)];
+  let applied = 0;
+  for (let t = 0; t < 120; t += 1) {
+    const cell = () => `<td${one(widths)}${one(paints)}${next(5) === 0 ? ` colspan="${next(4)}"` : ""}${next(6) === 0 ? ' rowspan="3"' : ""}>x</td>`;
+    const rows = Array.from({ length: 1 + next(3) }, () => `<tr>${Array.from({ length: next(4) }, cell).join("")}</tr>`).join("");
+    const html = `<table${one(widths)}${one(paints)}><tbody>${rows}</tbody></table>`;
+    for (const item of R.build(bodyOf(html)).items.filter((i) => i.fix && i.fix.needs !== "size")) {
+      const body = bodyOf(html);
+      const count = () => R.build(body).items.filter((i) => i.id === item.id).length;
+      const before = count();
+      const cols = CS.tableModel.read(body.querySelector("table")).colCount;
+      if (!R.applyFix(body, item.fix, item.fix.needs === "columns" ? new Array(cols).fill(90) : undefined).ok) continue;
+      applied += 1;
+      assert.ok(count() < before, `${item.id}: ${html}`);
+    }
+  }
+  assert.ok(applied > 100, `${applied}`);
+});

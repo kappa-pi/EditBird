@@ -284,3 +284,26 @@ test("changes stay when the message does not answer to reading again", async () 
   assert.equal((await session.load()).kind, "error");
   assert.equal(session.dirty(), true);
 });
+
+test("the shown copy keeps the empty lines a pre starts with", () => {
+  const table = createCopy(window, "<table><tr><td>a</td></tr></table>").table;
+  const pre = table.ownerDocument.createElement("pre");
+  pre.textContent = "\n\nsecond";
+  table.querySelector("td").replaceChildren(pre);
+  const shown = displayTable(window, table);
+  assert.equal(shown.querySelector("pre").innerHTML, "<br><br>second");
+  assert.equal(pre.textContent, "\n\nsecond");
+});
+
+test("a new table over an odd or an even line has columns of whole px that add up to it", () => {
+  for (const line of [710, 711, 799]) {
+    for (let cols = 1; cols <= 7; cols += 1) {
+      const built = buildTable(window, { rows: 1, cols, width: { kind: "line" },
+        start: { kind: "preset", name: "grid" } }, { lineWidthPx: line });
+      const widths = [...built.table.matchAll(/<td[^>]* width="([^"]+)"/g)].map((m) => Number(m[1]));
+      assert.equal(widths.length, cols);
+      assert.ok(widths.every(Number.isInteger), `${line} / ${cols}: ${widths}`);
+      assert.equal(widths.reduce((a, w) => a + w, 0), line, `${line} / ${cols}: ${widths}`);
+    }
+  }
+});

@@ -171,6 +171,7 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.pasteHook` | `compose/paste-hook.js` | `CS.paste`, `CS.sanitize`, `CS.sel`, `CS.state`, `CS.commands` | paste and drop: the listeners, the modes, `paste.next` and `paste.again`; `next()` is the chosen mode, `settled()` waits for a picture file (`docs/paste.md`) |
 | `CS.table.style` | `engine/table-style.js` | `CS.table`, `CS.tableOps` | table styles: apply, apply again, read, clear, validate; the paste engine asks it, when loaded, whether a style mark can be read |
 | `CS.table.model` | `engine/table-models.js` | `CS.table.style`, `CS.out` | saved tables: save, insert, validate, reason, fontStack |
+| `CS.fromOwnWindow` | `compose/own-window.js` | - | whether a message comes from the tool window of this compose tab; the listeners of the picture and table windows ask it first |
 | `CS.tableWin` | `compose/table-window.js` | `CS.door`, `CS.sanitize`, `CS.island`, `CS.cssText`, `CS.tableModel`, `CS.sel`, `CS.commands` | the compose side of the table window: `tableWin.read`, `.apply`, `.insert` (`docs/table-window.md`); the command `table.window` |
 | `CS.check` | `engine/check.js` | `CS.cssText`, `CS.out` | `run(root, {skipFenced})`, the findings of "Check for Outlook" |
 | `CS.style` | `engine/style.js` | `CS.cssText`, `CS.out`, `CS.island`, `CS.char`, `CS.para` | style definitions, apply, read, Normal repairs; see `styles.md` |

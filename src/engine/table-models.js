@@ -227,7 +227,7 @@
     },
     // Only pictures whose data is in the table itself, with both sizes.
     img: {
-      src: match(/^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/]+={0,2}$/),
+      src: match(/^data:image\/(png|jpeg|gif)(?:;[A-Za-z0-9=._%!~*'()-]+)*;base64,[A-Za-z0-9+/]+={0,2}$/),
       width: match(/^[1-9]\d{0,3}$/), height: match(/^[1-9]\d{0,3}$/),
       alt: (value) => value.length <= MAX_VALUE, align: match(/^(left|right|top|middle|bottom)$/i),
       style: textStyle,

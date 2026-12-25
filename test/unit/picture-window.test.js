@@ -531,3 +531,13 @@ test("the colours have a contrast of 4.5 : 1, light and dark", () => {
     }
   }
 });
+
+test("a size of the style wins over the attributes, as the editor shows it", () => {
+  const { state, picture, message } = opened(`<img src="${DATA}" width="80" height="40" style="width: 120px; height: 60px">`,
+    { shown: { width: 120, height: 60 } });
+  assert.deepEqual(sizeOf(state, picture), { width: 120, height: 60 });
+  assert.equal(changesNothing(message(state)), true);
+  // attributes and style that say the same are read from the attributes, whatever is shown
+  const same = opened(`<img src="${DATA}" width="80" height="40" style="width: 80px; height: 40px">`, { shown: { width: 40, height: 20 } });
+  assert.deepEqual(sizeOf(same.state, same.picture), { width: 80, height: 40 });
+});

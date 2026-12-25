@@ -76,7 +76,8 @@ button:hover:not(:disabled) { background: var(--hover); }
 button[aria-pressed="true"] { background: var(--on); border-color: var(--accent); }
 button:disabled, input:disabled, select:disabled { opacity: 0.55; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-#frame:focus-visible { outline: 0.1875rem solid var(--accent); }
+/* inside the frame: #view clips what lies outside it where the crop reaches the edge of the picture */
+#frame:focus-visible { outline: 0.1875rem solid var(--accent); outline-offset: -0.3125rem; }
 
 #notice:not(:empty), #busy, #error:not(:empty) { background: var(--note); border-radius: 0.25rem; padding: 0.25rem 0.5rem; margin-bottom: 0.25rem; }
 #error:not(:empty) { background: var(--error); }

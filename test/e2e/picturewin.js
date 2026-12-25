@@ -279,6 +279,22 @@ async function suite() {
     await oneStep("caption removed", win, from);
   });
 
+  await step("the focused crop frame", async () => {
+    await fixture(win, ONE);
+    const view = await open(win);
+    const at = await inView(view, "const e = d.getElementById('frame'); e.focus({focusVisible: true}); const s = content.getComputedStyle(e); "
+      + "return [e.matches(':focus-visible'), parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset), parseFloat(s.outlineWidth)];");
+    t.ok("the outline of the focused crop frame is drawn inside it, so the view clips none of it", at[0] === true && at[2] >= 2 && at[1] <= 0, at);
+  });
+
+  await step("size of the style", async () => {
+    await fixture(win, `<p><img src="${FOUR}" width="80" height="40" style="width: 120px; height: 60px"></p>`);
+    const from = html(win), view = await open(win);
+    const s = await look(view);
+    t.ok("a size of the style wins over the attributes: the window shows what the editor shows", s.width === "120" && s.height === "60"
+      && html(win) === from, [s.width, s.height]);
+  });
+
   await step("caption of a picture alone", async () => {
     await fixture(win, `<p>before</p><p><img src="${FOUR}" width="80" height="40"></p><p>after</p>`);
     const from = html(win), view = await open(win);
@@ -286,6 +302,9 @@ async function suite() {
     await applyNow(win, view);
     const kinds = [...editorDoc(win).body.children].map((e) => e.nodeName).join();
     t.ok("caption of a picture alone: the block takes the paragraph's place", kinds === "P,TABLE,P", [kinds, short(html(win))]);
+    const font = await csEval(win, "const cell = document.querySelector(\"table[data-cs-style='caption']\").rows[1].cells[0]; "
+      + "return [cell.style.fontFamily, cell.style.fontSize, CS.out.lintTree(document.body).filter((f) => f.rule === 'cell-font').length];");
+    t.ok("caption of a paragraph without a font: the cell has the font of Normal", !!font[0] && /pt$/.test(font[1]) && font[2] === 0, font);
     await oneStep("caption of a picture alone", win, from);
   });
 
@@ -406,9 +425,11 @@ async function suite() {
       + "const first = await CS.pictureWindow.read({cs: 'picture-read'}); const base = {cs: 'picture-apply', token: first.token, attrs: {}, style: {}, "
       + "paragraph: 'keep', link: null, caption: null}; return [{attrs: {onerror: 'x'}}, {attrs: {src: 'https://example.test/a.png'}}, "
       + "{attrs: {src: 'data:image/svg+xml,x'}}, {attrs: {src: null}}, {style: {position: 'fixed'}}, {style: {width: '1px; position: fixed'}}, "
-      + "{paragraph: 'middle'}, {link: 'javascript:alert(1)'}, {caption: {text: 'x'}}, {token: 'no such'}].map((part) => "
+      + "{paragraph: 'middle'}, {link: 'javascript:alert(1)'}, {caption: {text: 'x'}}, {attrs: {alt: 'a'.repeat(2001)}}, "
+      + "{attrs: {width: 'expression(alert(1))'}}, {style: {width: 'calc(100% + 5000px)'}}, {style: {'margin-left': '-9999px'}}, "
+      + "{link: 'https://user:pass@example.test/'}, {extra: 1}, {token: 'no such'}].map((part) => "
       + "CS.pictureWindow.apply({...base, ...part}).error);");
-    t.ok("what is not of the form is refused", answers.join() === `${"bad-argument,".repeat(9)}gone` && html(win) === from, answers);
+    t.ok("what is not of the form is refused", answers.join() === `${"bad-argument,".repeat(15)}gone` && html(win) === from, answers);
     editorDoc(win).defaultView.getSelection().collapse(editorDoc(win).body.lastChild, 0);
     const none = await run(win, "picture.window");
     t.ok("without a picture at the selection: refused, no window", !none.ok && none.error === "no-picture" && !pages().length, none);
@@ -423,6 +444,14 @@ async function suite() {
     const other = await open(second);
     const a = await look(first), b = await look(other);
     t.ok("two compose windows: a window each, each with its picture", pages().length === 2 && a.alt === "four" && b.alt === "second", [pages().length, a.alt, b.alt]);
+    // a page of the add-on is answered by its own compose window only
+    const tabOf = (view) => inView(view, "return Number(new content.URL(content.location.href).searchParams.get('tab'));");
+    const tabs = [await tabOf(first), await tabOf(other)];
+    const ask = (view, tab, cs) => inView(view, "const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(arg.tab, "
+      + "Components.utils.cloneInto({cs: arg.cs}, page)); return answer.ok ? 'ok' : answer.error;", { tab, cs });
+    const got = [await ask(first, tabs[0], "picture-read"), await ask(first, tabs[1], "picture-read"),
+      await ask(first, tabs[1], "picture-apply"), await ask(first, tabs[0], "tableWin.read")];
+    t.ok("its own compose tab answers the window; another compose tab, and another page, get gone", got.join() === "ok,gone,gone,gone", got);
     await act(other, ["set", "alt", "changed second"]);
     await applyNow(second, other);
     t.ok("two compose windows: applies to its own message", attrsOf(pics(second)[0]).alt === "changed second" && attrsOf(pics(win)[0]).alt === "four");
