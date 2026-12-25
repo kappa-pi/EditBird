@@ -113,6 +113,31 @@ test("the last of several loose lines takes the lines before it into the island"
   assert.equal(line(5).edge.lines, true);
 });
 
+test("an end in a line of loose text takes the whole line, and the next one that starts with a space", () => {
+  const ends = (html, name = "t") => {
+    const doc = page(html), { first, last } = CS.island.expand(id(doc, name), id(doc, name));
+    return names([first, last]);
+  };
+  const T = '<span id="t">x</span>';
+  assert.deepEqual(ends(`<p id="a">a</p>one ${T} two<p id="z">z</p>`), ["one ", " two"]);
+  assert.deepEqual(ends(`<p>a</p>one ${T}<p id="z">z</p>`), ["one ", "t"]);
+  assert.deepEqual(ends(`<p id="p"><b id="b">one </b>${T}<i id="i"> two</i></p>`), ["p", "p"]);
+  assert.deepEqual(ends(`<div>x<br id="b">one ${T} two<br id="c">next<p>z</p></div>`), ["one ", "c"]);
+  assert.deepEqual(ends(`<div>one ${T}<br>\n  next<br id="c">last<p>z</p></div>`), ["one ", "c"]);
+  // a block between lines: only a space right beside it takes the line in
+  assert.deepEqual(ends(`<div>one <p id="t">x</p> two<p>z</p></div>`), ["one ", " two"]);
+  assert.deepEqual(ends(`<div>one<p id="t">x</p>two<p>z</p></div>`), ["t", "t"]);
+  // never over a quote, nor over what holds one
+  assert.deepEqual(ends(`<blockquote type="cite">q</blockquote>one ${T} two<blockquote type="cite">q</blockquote>`), ["one ", " two"]);
+  assert.deepEqual(ends(`one ${T} two<span><blockquote type="cite">q</blockquote></span>`), ["one ", " two"]);
+});
+
+test("allLines goes to the next block or quote on both sides", () => {
+  const doc = page('<p>a</p>one<br>two<span id="t">x</span><br><br>three<blockquote type="cite">q</blockquote>');
+  const { first, last } = CS.island.allLines(id(doc, "t"), id(doc, "t"));
+  assert.deepEqual(names([first, last]), ["one", "three"]);
+});
+
 test("a target in a fence is refused", () => {
   const doc = page('<p>a</p><blockquote type="cite"><p id="q">q</p></blockquote>');
   assert.deepEqual(CS.island.of(doc, id(doc, "q")), { ok: false, reason: "fence" });

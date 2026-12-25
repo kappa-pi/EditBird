@@ -202,5 +202,26 @@
   },
   "optionsIoDiscardNo": {
     "message": "Go back"
+  },
+  "optionsIoRefusedInvalid": {
+    "message": "Left out, not valid: $1"
+  },
+  "optionsIoRefusedSameId": {
+    "message": "Left out, another entry of the file has the same identifier: $1"
+  },
+  "optionsIoRefusedNotRead": {
+    "message": "Left out, the file holds more entries than are read: $1"
+  },
+  "optionsIoRefusedNoRoom": {
+    "message": "Left out, the list is full: $1"
+  },
+  "optionsIoRefusedOption": {
+    "message": "Option left out, its name or value is not known: $1"
+  },
+  "optionsIoRefusedUnnamed": {
+    "message": "an entry without a name"
+  },
+  "optionsIoRefusedMore": {
+    "message": "And $1 more."
   }
 }

@@ -49,6 +49,8 @@
         "engine/table-style.js",
         "engine/table-models.js",
         "engine/check.js",
+        "engine/picture.js",
+        "engine/check-report.js",
         "compose/selection.js",
         "compose/replace.js",
         "compose/commands.js",
@@ -59,7 +61,8 @@
         "compose/styles.js",
         "compose/style-keys.js",
         "compose/lists.js",
-        "compose/list-keys.js"
+        "compose/list-keys.js",
+        "compose/check-window.js"
       ]
     }
   ],

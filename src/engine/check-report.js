@@ -248,6 +248,51 @@
     }
   }
 
+  // Several fixes in one pass over `root`, for a message that has many: what runs is checked as
+  // applyFix checks it, against one reading of the content. A fix on ground that a fix of this
+  // pass has rewritten does not run and answers "later": the next pass sees it anew.
+  // measureOf(needs, element) answers what applyFix takes as measured. One answer for each fix.
+  function applyFixes(root, given, measureOf) {
+    let wanted;
+    try {
+      const offered = new Map(itemsOf(root).filter((item) => item.fix).map((item) => [sameFix(item.fix), item.fix]));
+      // The elements are found before anything runs: a fix may move what stands after it.
+      wanted = given.map((one) => {
+        const fix = one ? offered.get(sameFix(one)) : undefined;
+        return fix ? { fix, element: elementAt(root, fix.path) } : null;
+      });
+    } catch {
+      return given.map(() => answer(false, "refused"));
+    }
+    const rewritten = new Set(); // elements whose content a fix has rebuilt
+    const touched = new Set(); // changed elements and all that hold one
+    const names = new Map(); // element -> the style properties set in this pass
+    const isRewritten = (element) => {
+      for (let n = element; n && n !== root; n = n.parentNode) if (rewritten.has(n)) return true;
+      return false;
+    };
+    return wanted.map((one) => {
+      if (!one) return answer(false, "not-offered");
+      const { fix, element } = one;
+      const styles = fix.call === "CS.cssText.setProps" ? Object.keys(fix.args[0]) : null;
+      const set = names.get(element);
+      if (!root.contains(element) || isRewritten(element)
+        || (styles ? styles.some((name) => set?.has(name)) : touched.has(element))) return answer(false, "later");
+      try {
+        const checked = measuredFor(fix.needs, fix.needs ? measureOf?.(fix.needs, element) : undefined);
+        if (!checked) return answer(false, "needs-measure");
+        const done = run(element, fix, checked.value);
+        if (!done.ok) return answer(false, done.reason ?? "refused");
+      } catch {
+        return answer(false, "refused");
+      }
+      if (styles) names.set(element, new Set([...(set ?? []), ...styles]));
+      else rewritten.add(element);
+      for (let n = element; n && n !== root && !touched.has(n); n = n.parentNode) touched.add(n);
+      return answer(true);
+    });
+  }
+
   // ---- the report ---------------------------------------------------------------
 
   // The findings in the parts of the message that are fenced. Those of quotes and forwarded
@@ -308,5 +353,5 @@
     return { items, counts };
   }
 
-  CS.checkReport = { build, applyFix, keyOf, ids };
+  CS.checkReport = { build, applyFix, applyFixes, keyOf, ids };
 })((globalThis.CS = globalThis.CS || {}));

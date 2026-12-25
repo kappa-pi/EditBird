@@ -233,3 +233,46 @@ test("a message of 300,000 characters is reported in under 300 ms", () => {
   assert.ok(report.items.length > 100);
   assert.ok(ms < 300, `${ms} ms`);
 });
+
+// The whole text of a message after its fixes, one at a time and many in one pass.
+function fixed(html, many) {
+  const body = bodyOf(html);
+  const measureOf = (needs) => (needs === "size" ? { width: 4, height: 3 } : undefined);
+  const tried = new Set();
+  for (let pass = 0; pass < 200; pass += 1) {
+    const open = R.build(body).items.filter((i) => i.fix && !i.fenced && !tried.has(JSON.stringify(i.fix)));
+    const fixes = [...new Map(open.map((i) => [JSON.stringify(i.fix), i.fix])).values()];
+    if (!fixes.length) return { body: body.innerHTML, passes: pass };
+    const answers = many ? R.applyFixes(body, fixes, measureOf)
+      : [R.applyFix(body, fixes[0], measureOf(fixes[0].needs))];
+    answers.forEach((done, i) => {
+      if (done.ok) tried.add(JSON.stringify(fixes[i]));
+      else assert.ok(["later", "not-offered"].includes(done.reason), `${done.reason} of ${fixes[i].call}`);
+    });
+  }
+  return { body: body.innerHTML, passes: Infinity };
+}
+
+test("many fixes in one pass leave what one at a time leaves", () => {
+  const messages = [
+    '<p style="font-size: 14px; color: rgb(1, 2, 3); margin: 4px 0px">a</p><p style="font-size: 16px">b</p>',
+    '<p style="line-height: 18pt; font-family: Segoe UI; border-top: 2px solid rgb(0, 0, 0)">a</p>',
+    '<table width="300" style="width: 225pt"><tbody><tr><td style="width: 150px; background-color: #ff0000; font-size: 14px">a</td>'
+      + '<td style="width: 150px; border-top: 2px solid red">b</td></tr></tbody></table><p style="font-size: 14px">c</p>',
+    `<p><img src="${PIXEL}">a<img src="${PIXEL}" width="20" height="20" style="float: left"></p><ul><li>one</li></ul>`
+      + '<ol start="3" type="1" style="list-style-type: decimal"><li>one</li></ol>',
+  ];
+  for (const html of messages) {
+    const one = fixed(html, false), many = fixed(html, true);
+    assert.equal(many.body, one.body, html);
+    assert.ok(many.passes <= 4, `${many.passes} passes for ${html}`);
+  }
+});
+
+test("a fix that the content does not offer is refused in a pass as alone", () => {
+  const body = bodyOf('<p style="font-size: 14px">a</p>');
+  const [item] = R.build(body).items;
+  const forged = { ...item.fix, args: [{ color: "#000000" }] };
+  assert.deepEqual(R.applyFixes(body, [forged, null, item.fix]).map((a) => [a.ok, a.reason]),
+    [[false, "not-offered"], [false, "not-offered"], [true, null]]);
+});

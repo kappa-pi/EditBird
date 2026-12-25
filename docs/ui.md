@@ -209,3 +209,13 @@ Keys, each one undo step:
 A key whose command is not there stays the editor's.
 
 Test: `test/e2e/listcmds.js`.
+
+## Check for Outlook
+
+The button "Check for Outlook" at the foot of the **Format text** tab and the command
+`check.window` open the window of `docs/check-window.md`, one for each compose window.
+
+## Export and import
+
+The last section of the options page: export of the chosen parts to a JSON file, and import of such a
+file with a preview before anything is written. See `docs/settings-io.md`.

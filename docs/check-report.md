@@ -63,6 +63,12 @@ and the finding stays. A table around `root` is not part of what is checked and 
 After a refusal the caller drops the copy. After a fix, build the report again: the other fixes are
 those of the old content.
 
+`CS.checkReport.applyFixes(root, fixes, measureOf)` runs many fixes in one pass, checking them against
+one reading of the content, and answers one `{ ok, reason, key }` for each. `measureOf(needs, element)`
+gives what `measured` is for `applyFix`. A fix on ground that another fix of the pass has rewritten
+answers `later` and does not run: build the report again and pass what is left. For many findings this
+takes far less time than one `applyFix` for each.
+
 `measured` is checked: for `size` `{ width, height }`, two numbers from 1 to 100,000; for `columns`
 a list of numbers from 0 to 100,000, one for each column, or nothing. A list that has another
 length or a 0 is not used by the table engine.

@@ -179,8 +179,17 @@
   "checkWinFixedSome": {
     "message": "Fixed: $1. Not fixed: $2."
   },
+  "checkWinFixedSteps": {
+    "message": "Fixed. Undo in the message takes it back in $1 steps."
+  },
+  "checkWinFixedSomeSteps": {
+    "message": "Fixed: $1. Not fixed: $2. Undo in the message takes it back in $3 steps."
+  },
   "checkWinChanged": {
     "message": "The message has changed since it was checked."
+  },
+  "checkWinUnseen": {
+    "message": "It would also fix findings that are not in this list: $1."
   },
   "checkWinGone": {
     "message": "The message window does not answer. Close this window and open it again."
@@ -209,7 +218,19 @@
   "checkWinUnknown": {
     "message": "A finding that this window cannot describe."
   },
+  "checkWinNoFixBody": {
+    "message": "There is no fix: it would replace the whole message."
+  },
+  "checkWinNoFixFenced": {
+    "message": "There is no fix: it would replace quoted or forwarded text or the signature."
+  },
   "checkWinMore": {
     "message": "Further findings that are not listed: $1. Fix some and check again."
+  },
+  "checkWinHeading": {
+    "message": "$1 ($2)"
+  },
+  "checkWinSignatureCount": {
+    "message": "In the signature: $1."
   }
 }

@@ -1438,5 +1438,467 @@
   },
   "tableSortUnread": {
     "message": "Cells that could not be read like the rest of the column: $1. They stand after the others."
+  },
+  "checkWinFound": {
+    "message": "Findings: $1."
+  },
+  "checkWinCount": {
+    "message": "$1: $2."
+  },
+  "checkWinSize": {
+    "message": "Size without pictures: $1 kB. Gmail cuts a message above $2 kB."
+  },
+  "checkWinShow": {
+    "message": "Show"
+  },
+  "checkWinFixKind": {
+    "message": "Fix all $1 of this kind"
+  },
+  "checkWinFixPlain": {
+    "message": "Fix all that need no measuring ($1)"
+  },
+  "checkWinAgain": {
+    "message": "Check again"
+  },
+  "checkWinClose": {
+    "message": "Close"
+  },
+  "checkWinCancel": {
+    "message": "Cancel"
+  },
+  "checkWinApplyNow": {
+    "message": "Fix it in the message as it is now"
+  },
+  "checkWinActions": {
+    "message": "Actions"
+  },
+  "checkWinFindingActions": {
+    "message": "Actions for this finding"
+  },
+  "checkWinWorking": {
+    "message": "Working…"
+  },
+  "checkWinShown": {
+    "message": "The place is selected in the message."
+  },
+  "checkWinFixed": {
+    "message": "Fixed."
+  },
+  "checkWinFixedSome": {
+    "message": "Fixed: $1. Not fixed: $2."
+  },
+  "checkWinFixedSteps": {
+    "message": "Fixed. Undo in the message takes it back in $1 steps."
+  },
+  "checkWinFixedSomeSteps": {
+    "message": "Fixed: $1. Not fixed: $2. Undo in the message takes it back in $3 steps."
+  },
+  "checkWinChanged": {
+    "message": "The message has changed since it was checked."
+  },
+  "checkWinUnseen": {
+    "message": "It would also fix findings that are not in this list: $1."
+  },
+  "checkWinGone": {
+    "message": "The message window does not answer. Close this window and open it again."
+  },
+  "checkWinNotReady": {
+    "message": "The message window is not ready yet. Check again in a moment."
+  },
+  "checkWinPlainText": {
+    "message": "This message is written as plain text. There is nothing to check."
+  },
+  "checkWinNotApplied": {
+    "message": "The change could not be made. The message was not changed."
+  },
+  "checkWinNotRestored": {
+    "message": "The change failed and the message could not be put back. Use Undo in the message."
+  },
+  "checkWinNoAnswer": {
+    "message": "The message window did not answer in time. Check again."
+  },
+  "checkWinTooLarge": {
+    "message": "The message is too large or too deeply nested to be checked."
+  },
+  "checkWinFailed": {
+    "message": "Something went wrong. Check again."
+  },
+  "checkWinUnknown": {
+    "message": "A finding that this window cannot describe."
+  },
+  "checkWinNoFixBody": {
+    "message": "There is no fix: it would replace the whole message."
+  },
+  "checkWinNoFixFenced": {
+    "message": "There is no fix: it would replace quoted or forwarded text or the signature."
+  },
+  "checkWinMore": {
+    "message": "Further findings that are not listed: $1. Fix some and check again."
+  },
+  "optionsIoTitle": {
+    "message": "Export and import settings"
+  },
+  "optionsIoExportHeading": {
+    "message": "Export"
+  },
+  "optionsIoImportHeading": {
+    "message": "Import"
+  },
+  "optionsIoParts": {
+    "message": "What to export:"
+  },
+  "optionsIoFileName": {
+    "message": "File name: $1"
+  },
+  "optionsIoExport": {
+    "message": "Export"
+  },
+  "optionsIoExported": {
+    "message": "Exported to the file $1."
+  },
+  "optionsIoCount": {
+    "message": "$1: $2"
+  },
+  "optionsIoExportSkipped": {
+    "message": "Entries left out because they do not pass their check: $1."
+  },
+  "optionsIoNothing": {
+    "message": "There is nothing to export."
+  },
+  "optionsIoExportFailed": {
+    "message": "The file could not be saved."
+  },
+  "optionsIoChoose": {
+    "message": "Choose a file…"
+  },
+  "optionsIoFileHolds": {
+    "message": "What importing the file $1 would do"
+  },
+  "optionsIoMode": {
+    "message": "What to do"
+  },
+  "optionsIoConflicts": {
+    "message": "Same name as yours, different content: $1."
+  },
+  "optionsIoForAll": {
+    "message": "For all of them"
+  },
+  "optionsIoEach": {
+    "message": "Choose for each"
+  },
+  "optionsIoRefused": {
+    "message": "Entries are left out when they do not pass their check or there is no room for them."
+  },
+  "optionsIoRemoteUnchecked": {
+    "message": "The Quick Parts were not searched for addresses on the internet."
+  },
+  "optionsIoImport": {
+    "message": "Import"
+  },
+  "optionsIoCancel": {
+    "message": "Cancel"
+  },
+  "optionsIoDone": {
+    "message": "The settings were imported."
+  },
+  "optionsIoUnchanged": {
+    "message": "Nothing was changed."
+  },
+  "optionsIoEmptyFile": {
+    "message": "The file holds no settings that this version knows."
+  },
+  "optionsIoChangedMeanwhile": {
+    "message": "Your settings have changed meanwhile. Look at the list again, then choose Import."
+  },
+  "optionsIoReadFailed": {
+    "message": "The settings could not be read."
+  },
+  "optionsIoSaveFailed": {
+    "message": "The settings could not be saved. Nothing was changed."
+  },
+  "optionsIoFailed": {
+    "message": "Something went wrong. Nothing was imported."
+  },
+  "optionsIoWorking": {
+    "message": "Working…"
+  },
+  "optionsIoDiscard": {
+    "message": "Discard your choices for this import?"
+  },
+  "optionsIoDiscardYes": {
+    "message": "Discard"
+  },
+  "optionsIoDiscardNo": {
+    "message": "Go back"
+  },
+  "settingsIoNotText": {
+    "message": "The file could not be read as text."
+  },
+  "settingsIoTooLarge": {
+    "message": "The file is too large to be a settings file."
+  },
+  "settingsIoNotJson": {
+    "message": "The file is damaged or is not a settings file."
+  },
+  "settingsIoNotSettings": {
+    "message": "This is not a Compose Studio settings file."
+  },
+  "settingsIoNewerVersion": {
+    "message": "The file was written by a newer version of Compose Studio. Update the add-on, then import it."
+  },
+  "settingsIoBadPart": {
+    "message": "This part of the file is damaged and was left out."
+  },
+  "settingsIoNewerPart": {
+    "message": "This part was written by a newer version of Compose Studio and was left out."
+  },
+  "settingsIoNothingUsable": {
+    "message": "Nothing in this part could be used. What you have was not changed."
+  },
+  "settingsIoNoValidator": {
+    "message": "This part cannot be checked here and was left out."
+  },
+  "settingsIoStoreFull": {
+    "message": "This part would need $1 MB and at most $2 MB fit. What you have was not changed."
+  },
+  "settingsIoTooMany": {
+    "message": "This part would have more entries than can be kept. What you have was not changed."
+  },
+  "settingsIoPartSettings": {
+    "message": "Options"
+  },
+  "settingsIoPartStyles": {
+    "message": "Text styles"
+  },
+  "settingsIoPartTableStyles": {
+    "message": "Table styles"
+  },
+  "settingsIoPartTables": {
+    "message": "Saved tables"
+  },
+  "settingsIoPartBorderStyles": {
+    "message": "Picture borders"
+  },
+  "settingsIoPartBlocks": {
+    "message": "Quick Parts"
+  },
+  "settingsIoModeMerge": {
+    "message": "Add to what I have"
+  },
+  "settingsIoModeReplace": {
+    "message": "Replace what I have"
+  },
+  "settingsIoModeSkip": {
+    "message": "Do not import"
+  },
+  "settingsIoSameKeep": {
+    "message": "Keep mine"
+  },
+  "settingsIoSameReplace": {
+    "message": "Take the one from the file"
+  },
+  "settingsIoSameBoth": {
+    "message": "Keep both"
+  },
+  "settingsIoConflict": {
+    "message": "Yours: \"$1\". In the file: \"$2\"."
+  },
+  "settingsIoPartResult": {
+    "message": "$1 added, $2 replaced, $3 kept, $4 left out."
+  },
+  "settingsIoSame": {
+    "message": "Already there: $1."
+  },
+  "settingsIoRemoved": {
+    "message": "Entries of yours that are not in the file and go: $1."
+  },
+  "settingsIoUnreadable": {
+    "message": "Entries of yours that this version cannot read: $1."
+  },
+  "settingsIoFields": {
+    "message": "Details of entries that this version does not take, left out: $1."
+  },
+  "settingsIoRepaired": {
+    "message": "Styles that named a missing style and now name Normal: $1."
+  },
+  "settingsIoChanged": {
+    "message": "Quick Parts that came in without their short name or shortcut: $1."
+  },
+  "settingsIoLostShortName": {
+    "message": "\"$1\" has no short name now: another Quick Part has it."
+  },
+  "settingsIoLostKey": {
+    "message": "\"$1\" has no shortcut now: it is taken or cannot be used."
+  },
+  "settingsIoRemote": {
+    "message": "\"$1\" loads from the internet when a mail with it is read. Addresses: $2."
+  },
+  "settingsIoRemoteUnknown": {
+    "message": "\"$1\" was not searched for addresses on the internet."
+  },
+  "settingsIoUnknown": {
+    "message": "Entries of the file that this version does not know, left out: $1."
+  },
+  "checkReportInlineOnly": {
+    "message": "This style sheet is dropped by some mail programs. Formatting that depends on it is lost."
+  },
+  "checkReportClassFormat": {
+    "message": "This text takes its formatting from a class, which the recipient may not get."
+  },
+  "checkReportPtSizes": {
+    "message": "The font size here is not in points. Classic Outlook may show another size."
+  },
+  "checkReportPtSpacing": {
+    "message": "The spacing here is not in points. Classic Outlook may space it differently."
+  },
+  "checkReportPtBorders": {
+    "message": "The border width here is not in points. Classic Outlook may draw it differently."
+  },
+  "checkReportPxSizes": {
+    "message": "The size of this table, cell or picture is not in pixels. Classic Outlook may size it differently."
+  },
+  "checkReportMarginBlocks": {
+    "message": "Classic Outlook ignores the margin around this piece of text."
+  },
+  "checkReportMarginNegative": {
+    "message": "Classic Outlook does not keep negative margins."
+  },
+  "checkReportMarginBoth": {
+    "message": "The space above and below is not set on both sides. Recipients may see different spacing."
+  },
+  "checkReportBoxOnCell": {
+    "message": "Classic Outlook keeps this padding, one-sided border or size only on table cells."
+  },
+  "checkReportBoxesAsTables": {
+    "message": "Classic Outlook does not draw a box around this. A one-cell table would keep it."
+  },
+  "checkReportTableAttrs": {
+    "message": "This table may get extra gaps or double lines in classic Outlook."
+  },
+  "checkReportCellWidth": {
+    "message": "The column widths of this table are not fixed. Classic Outlook may size the columns differently."
+  },
+  "checkReportCellFont": {
+    "message": "Text in this table may appear in another font in classic Outlook."
+  },
+  "checkReportCellBgcolor": {
+    "message": "The background colour of this table may be missing in some mail programs."
+  },
+  "checkReportImgSize": {
+    "message": "This picture has no fixed size. Classic Outlook may show it at another size."
+  },
+  "checkReportImgWrap": {
+    "message": "Text may not wrap around this picture as it does here, or may touch it."
+  },
+  "checkReportListStart": {
+    "message": "This list may start again at 1 for the recipient."
+  },
+  "checkReportLineHeightExact": {
+    "message": "Classic Outlook may not keep this exact line spacing."
+  },
+  "checkReportWordIgnored": {
+    "message": "Classic Outlook ignores an effect used here, such as a shadow or rounded corners."
+  },
+  "checkReportBorderMax": {
+    "message": "This border is thicker than classic Outlook draws."
+  },
+  "checkReportFontStack": {
+    "message": "No proper substitute font is named. A recipient without this font may see an unrelated one."
+  },
+  "checkReportColorHex": {
+    "message": "This colour is written in a way classic Outlook may not understand."
+  },
+  "checkReportHtmlSize": {
+    "message": "The message is $1 kB without pictures. Gmail cuts messages above $2 kB."
+  },
+  "checkReportGmailClip": {
+    "message": "The message is $1 kB without pictures. Gmail shows only the first $2 kB."
+  },
+  "checkReportAddressLocal": {
+    "message": "This points to a file on your computer. The recipient will not get it."
+  },
+  "checkReportUiMarkup": {
+    "message": "This content works only on your computer or is removed on the way. It will not arrive as you see it."
+  },
+  "checkReportPictureData": {
+    "message": "A picture of $1 kB is held inside the text of the message."
+  },
+  "checkReportPictureWide": {
+    "message": "This picture is $1 pixels wide, wider than most reading windows."
+  },
+  "checkReportFontUnsafe": {
+    "message": "The font $1 may be missing on the recipient's computer."
+  },
+  "checkReportTableWidth": {
+    "message": "This table has no width. Classic Outlook may size it differently."
+  },
+  "checkReportListType": {
+    "message": "The bullets or numbers of this list may look different for the recipient."
+  },
+  "checkReportWeightOutlook": {
+    "message": "Will look different in classic Outlook"
+  },
+  "checkReportWeightGmail": {
+    "message": "May be cut by Gmail"
+  },
+  "checkReportWeightLost": {
+    "message": "Will not arrive"
+  },
+  "checkReportWeightNote": {
+    "message": "For information"
+  },
+  "checkReportTitle": {
+    "message": "Check for Outlook"
+  },
+  "checkReportNone": {
+    "message": "Nothing found that would change for the recipient."
+  },
+  "checkReportFenced": {
+    "message": "Also found in quoted and forwarded text: $1."
+  },
+  "checkReportSignature": {
+    "message": "In your signature. Change it in the settings of the account."
+  },
+  "checkReportFix": {
+    "message": "Fix"
+  },
+  "checkReportFixStale": {
+    "message": "The message has changed since the check. Check it again."
+  },
+  "checkReportFixMeasure": {
+    "message": "The size could not be measured. Nothing was changed."
+  },
+  "checkReportFixRefused": {
+    "message": "This could not be fixed. Nothing was changed."
+  },
+  "optionsIoRefusedInvalid": {
+    "message": "Left out, not valid: $1"
+  },
+  "optionsIoRefusedSameId": {
+    "message": "Left out, another entry of the file has the same identifier: $1"
+  },
+  "optionsIoRefusedNotRead": {
+    "message": "Left out, the file holds more entries than are read: $1"
+  },
+  "optionsIoRefusedNoRoom": {
+    "message": "Left out, the list is full: $1"
+  },
+  "optionsIoRefusedOption": {
+    "message": "Option left out, its name or value is not known: $1"
+  },
+  "optionsIoRefusedUnnamed": {
+    "message": "an entry without a name"
+  },
+  "optionsIoRefusedMore": {
+    "message": "And $1 more."
+  },
+  "checkWinHeading": {
+    "message": "$1 ($2)"
+  },
+  "checkWinSignatureCount": {
+    "message": "In the signature: $1."
+  },
+  "groupCheck": {
+    "message": "Check"
   }
 }

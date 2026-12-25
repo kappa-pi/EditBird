@@ -2,7 +2,7 @@
 
 `src/ui/shared/settings-io.js` (`CS.settingsIo`) writes what the writer set up into one file and
 reads such a file back. It reads and writes no storage itself. It is a classic script and needs
-the engine files `css-text.js`, `output-rules.js`, `style.js`, `table-model.js`, `table.js`,
+the engine files `css-text.js`, `output-rules.js`, `style.js`, `para.js`, `table-model.js`, `table.js`,
 `table-style.js`, `table-models.js`, `picture.js` and `blocks.js`. The check of the options is in
 the module `ui/shared/settings.js`, so the caller hands it over as
 `opts.validators.settings`; without it the options are neither written nor read.
@@ -60,6 +60,12 @@ and `dropped`, the entries of storage that do not pass their check.
 | `unreadable` | `settingsIoUnreadable` | stored entries that do not pass their check |
 | `remote` | `settingsIoRemote`, `settingsIoRemoteUnknown` | blocks only, see below |
 | `error`, `key`, `subs` | `key` | why nothing of the part is written |
+| `refused` | `optionsIoRefused...` | what is left out, by name: `{ name, reason }`, at most 100 of a part |
+
+`reason` is `invalid` (does not pass its check), `same-id` (an earlier entry of the file has the
+id), `not-read` (beyond the entries of a list that are read), `no-room` (the list is full) or
+`option` (an option whose name or value is not known). `name` has at most 100 characters and is
+`""` for an entry without a name. It comes from the file: a page shows it as text.
 
 ## Which entries meet
 
@@ -144,14 +150,16 @@ internet each block loads from. The writer chooses `merge`, `replace` or not to 
 for each entry with a taken name, or for all of a part, to keep his own, to take the one of the file
 or to keep both; keep is the default. A change of a choice makes the preview again.
 
-"Import" reads the storage again. When a part the file holds was changed meanwhile, nothing is
-written, the preview is made again and the choices for that part are dropped. Else the answer of
-`importAll` is written in one `set`, and the section lists what was done: added, replaced, removed,
+"Import" reads the storage again. When a part the file holds was changed since the preview was
+made, nothing is written, the preview is made again and the choices for that part are dropped.
+Else the answer of `importAll` is made, the storage is read once more directly before the write,
+and only when the parts that are to be written are still the same is the answer written in one
+`set`. The section then lists what was done: added, replaced, removed,
 stored entries that do not pass their check, parts that were not written because they do not fit.
 A refused file shows the sentence of the engine.
 
-Enter runs "Export" in the export part and "Import" while a file is shown, except on a button, a
-list or a link. Escape drops the file; when a choice was made, it asks first. A row of buttons is
+Enter runs "Export" in the export part, except on a button, a list or a link. An import is run
+only by its button. Escape drops the file; when a choice was made, it asks first. A row of buttons is
 one Tab stop.
 
 ### What the options page has to add

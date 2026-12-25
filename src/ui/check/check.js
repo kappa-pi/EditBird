@@ -10,7 +10,8 @@ import { validSettings } from "../shared/settings.js";
 import { createSession, groupsOf, plainFixes, sameKind, sentenceOf, summaryOf } from "./model.js";
 
 const WORKING_MS = 300;
-const tab = Number.parseInt(new URLSearchParams(location.search).get("tab"), 10);
+const tabParam = new URLSearchParams(location.search).get("tab") ?? "";
+const tab = /^\d+$/.test(tabParam) ? Number(tabParam) : NaN;
 const byId = (id) => document.getElementById(id);
 
 function h(tag, props = {}, ...children) {
@@ -85,17 +86,19 @@ function draw(report) {
   summary.textContent = [
     ...(said.found ? [msg("checkWinFound", said.found)] : []),
     ...said.weights.map(({ key, count }) => msg("checkWinCount", msg(key), count)),
+    ...(said.signature ? [msg("checkWinSignatureCount", said.signature)] : []),
     ...(said.size ? [msg(...said.size)] : []),
   ].join(" ");
-  const { groups, more } = groupsOf(report);
+  const { groups } = groupsOf(report);
   if (!report.items.length) list.append(h("p", { id: "none" }, msg("checkReportNone")));
   for (const group of groups) {
     const heading = `group-${group.name}`;
+    const more = group.total - group.entries.length;
     list.append(h("section", { "aria-labelledby": heading },
-      h("h2", { id: heading }, msg(group.key)),
-      h("ul", {}, ...group.entries.map((item) => finding(item, report)))));
+      h("h2", { id: heading }, msg("checkWinHeading", msg(group.key), group.total)),
+      group.entries.length ? h("ul", {}, ...group.entries.map((item) => finding(item, report))) : null,
+      more > 0 ? h("p", { class: "more" }, msg("checkWinMore", more)) : null));
   }
-  if (more) list.append(h("p", { id: "more" }, msg("checkWinMore", more)));
   const plain = plainFixes(report);
   byId("fix-plain").hidden = plain === 0;
   byId("fix-plain").textContent = msg("checkWinFixPlain", plain);
@@ -125,6 +128,8 @@ function show(state) {
   const asking = byId("ask"), wasAsking = !asking.hidden;
   asking.hidden = !state.ask;
   byId("ask-apply").hidden = !state.ask?.possible;
+  byId("ask-unseen").hidden = !state.ask?.unseen;
+  byId("ask-unseen").textContent = state.ask?.unseen ? msg("checkWinUnseen", state.ask.unseen) : "";
   rove(asking.querySelector("[role=toolbar]"));
   // Not "disabled": a disabled button loses the keyboard.
   for (const b of document.querySelectorAll("button")) {

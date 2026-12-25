@@ -53,6 +53,7 @@ export function composeTab(html = MESSAGE) {
   const elementAt = (path) => path.reduce((node, index) => node?.childNodes[index], body);
   const stillOffered = (item, element) => elementAt(item.path) === element
     && CS.checkReport.build(body).items.some((other) => JSON.stringify(other.fix) === JSON.stringify(item.fix));
+  const isWanted = (item) => (other) => other.fix && (item ? other.id === item.id : other.fix.needs === null);
   const measuredFor = (fix) => (fix.needs === "size" ? { width: 40, height: 30 } : undefined);
 
   const tab = {
@@ -78,8 +79,10 @@ export function composeTab(html = MESSAGE) {
         return { ok: true };
       }
       if (changed && !message.force) {
-        const possible = message.cs === "checkWin.fix" && stillOffered(item, last.elements[message.index]);
-        return { ok: false, error: "changed", possible };
+        if (message.cs === "checkWin.fix") return { ok: false, error: "changed", possible: stillOffered(item, last.elements[message.index]) };
+        const now = CS.checkReport.build(body).items.filter(isWanted(item));
+        const unseen = now.filter((other) => !last.items.some((o, i) => o.id === other.id && last.elements[i] === elementAt(other.path))).length;
+        return { ok: false, error: "changed", possible: now.length > 0, unseen };
       }
       const copy = body.cloneNode(true);
       let fixed = 0, left = 0, refusal = null;
@@ -88,7 +91,7 @@ export function composeTab(html = MESSAGE) {
         if (done.ok) fixed = 1;
         else refusal = done.key;
       } else {
-        const wanted = (other) => other.fix && (item ? other.id === item.id : other.fix.needs === null);
+        const wanted = isWanted(item);
         const failed = new Set();
         for (let turn = 0; turn < 1000; turn += 1) {
           const next = CS.checkReport.build(copy).items.find((o) => wanted(o) && !failed.has(JSON.stringify(o.fix)));

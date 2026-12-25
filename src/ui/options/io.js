@@ -6,7 +6,7 @@
 // Every rule about a file is that of CS.settingsIo (docs/settings-io.md); this module shows what it
 // says and writes only what it answers, and only after "Import".
 // Needs, as classic scripts before it: engine/css-text.js, output-rules.js, style.js,
-// table-model.js, table.js, table-style.js, table-models.js, picture.js, blocks.js and
+// para.js, table-model.js, table.js, table-style.js, table-models.js, picture.js, blocks.js and
 // ui/shared/settings-io.js.
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
@@ -21,6 +21,10 @@ const PART_KEYS = {
 const MODES = [["merge", "settingsIoModeMerge"], ["replace", "settingsIoModeReplace"], ["skip", "settingsIoModeSkip"]];
 const CHOICES = [["keep", "settingsIoSameKeep"], ["replace", "settingsIoSameReplace"], ["both", "settingsIoSameBoth"]];
 const VALIDATORS = { settings: validSettings };
+const REFUSED_KEYS = {
+  "invalid": "optionsIoRefusedInvalid", "same-id": "optionsIoRefusedSameId", "not-read": "optionsIoRefusedNotRead",
+  "no-room": "optionsIoRefusedNoRoom", "option": "optionsIoRefusedOption",
+};
 const WORKING_MS = 300;
 // A character of a file takes three bytes at most.
 const BYTES_PER_CHAR = 3;
@@ -59,7 +63,10 @@ const sameStored = (a, b, parts) => parts.every((part) => JSON.stringify(a?.[par
 
 // The sentences about one part of a report, each [name of the message, ...substitutions].
 function linesOf(found) {
-  if (found.error) return [[found.key, ...(found.subs ?? [])]];
+  // Each entry that is left out, by its name and the reason.
+  const refused = (found.refused ?? []).map(({ name, reason }) => [
+    REFUSED_KEYS[reason] ?? "optionsIoRefusedInvalid", name || { key: "optionsIoRefusedUnnamed" }]);
+  if (found.error) return [[found.key, ...(found.subs ?? [])], ...refused];
   if (found.mode === "skip") return [["settingsIoModeSkip"]];
   const lines = [["settingsIoPartResult", found.added, found.replaced, found.kept, found.dropped]];
   const counted = (count, key) => { if (count > 0) lines.push([key, count]); };
@@ -69,6 +76,9 @@ function linesOf(found) {
   counted(found.fields, "settingsIoFields");
   counted(found.repaired, "settingsIoRepaired");
   if (found.dropped > 0) lines.push(["optionsIoRefused"]);
+  lines.push(...refused);
+  const unnamed = (found.dropped ?? 0) - (found.refused ?? []).filter((r) => r.reason !== "option").length;
+  if (unnamed > 0 && refused.length > 0) lines.push(["optionsIoRefusedMore", unnamed]);
   counted(found.changed, "settingsIoChanged");
   for (const { name, fields } of found.lost) {
     if (fields.includes("shortName")) lines.push(["settingsIoLostShortName", name]);
@@ -106,16 +116,21 @@ function createTransfer({ storage, download, pickFile, now = () => new Date(), w
     if (state.busy) return false;
     state.busy = true;
     state.status = [];
-    tell();
     try {
+      tell();
       await paint();
       await work();
     } catch {
       state.status = [["optionsIoFailed"]];
+    } finally {
+      state.busy = false;
+      state.heavy = false;
     }
-    state.busy = false;
-    state.heavy = false;
-    tell();
+    try {
+      tell();
+    } catch (e) {
+      console.error(e);
+    }
     return true;
   }
 
@@ -265,31 +280,44 @@ function createTransfer({ storage, download, pickFile, now = () => new Date(), w
     return true;
   }
 
+  // What is stored is not what the preview was made of: it is made again and shown. What was chosen
+  // for a part that changed may name another entry now.
+  function showAgain(fresh, parts) {
+    for (const part of parts.filter((p) => !sameStored(held.snapshot, fresh, [p]))) {
+      delete state.preview.conflicts[part];
+      for (const key of [...state.preview.choices.keys()]) {
+        if (key.startsWith(`${part}:`)) state.preview.choices.delete(key);
+      }
+    }
+    held.snapshot = fresh;
+    compute();
+    state.status = [["optionsIoChangedMeanwhile"]];
+  }
+
   async function doImport() {
     if (state.view !== "preview") return false;
     await flush();
     return alone(async () => {
+      // Waited before storage is read, so that the read is as late as it can be.
+      await heavy(held.text.length);
       const fresh = await stored();
       if (!fresh) return;
-      await heavy(held.text.length);
       const parts = Object.keys(state.preview.report.parts);
       if (!sameStored(held.snapshot, fresh, parts)) {
-        // What was chosen for a part that changed may name another entry now.
-        for (const part of parts.filter((p) => !sameStored(held.snapshot, fresh, [p]))) {
-          delete state.preview.conflicts[part];
-          for (const key of [...state.preview.choices.keys()]) {
-            if (key.startsWith(`${part}:`)) state.preview.choices.delete(key);
-          }
-        }
-        held.snapshot = fresh;
-        compute();
-        state.status = [["optionsIoChangedMeanwhile"]];
+        showAgain(fresh, parts);
         return;
       }
       const { modes, choices } = state.preview;
       const { next, report } = dryRun(held.text, fresh, { modes, choices, window, defaults });
       if (!report.ok) {
         state.status = [[report.key]];
+        return;
+      }
+      // Once more, directly before the write: reading and checking the file takes time.
+      const last = await stored();
+      if (!last) return;
+      if (!sameStored(fresh, last, Object.keys(next))) {
+        showAgain(last, parts);
         return;
       }
       const written = Object.keys(next).length > 0;
@@ -516,8 +544,8 @@ function mount(element, env = {}) {
     });
     status = h("div", { class: "status", role: "status" });
     preview = h("div", { class: "preview" });
-    discard = h("div", { class: "discard", role: "alertdialog", hidden: "" },
-      h("p", { "data-i18n": "optionsIoDiscard" }),
+    discard = h("div", { class: "discard", role: "alertdialog", hidden: "", "aria-labelledby": "options-io-discard-text" },
+      h("p", { "data-i18n": "optionsIoDiscard", id: "options-io-discard-text" }),
       row("optionsIoImportHeading", button("discard", "optionsIoDiscardYes", drop), button("back", "optionsIoDiscardNo", back)));
     const exporting = h("fieldset", { class: "export" }, h("legend", { "data-i18n": "optionsIoExportHeading" }),
       h("p", { "data-i18n": "optionsIoParts" }), ...parts, fileLine,
@@ -528,13 +556,13 @@ function mount(element, env = {}) {
       h("h2", { "data-i18n": "optionsIoTitle" }), status, h("div", { class: "working", role: "status" }), exporting, importing);
 
     // Enter runs the default action of where the keyboard is; a button and a list keep their own.
+    // An import is run only by its button: Enter elsewhere in that part does nothing.
     section.addEventListener("keydown", (event) => {
       if (event.key === "Enter") {
         if (event.repeat) event.preventDefault();
         else if (!event.target.closest("button, select, a")) {
           event.preventDefault();
           if (event.target.closest(".export")) exportNow();
-          else if (session.state.view === "preview" && discard.hidden) session.doImport();
         }
       } else if (event.key === "Escape" && session.state.view !== "idle") {
         event.preventDefault();
@@ -558,6 +586,14 @@ function mount(element, env = {}) {
     await useLanguage(next.settings.language);
     localize(doc);
     fileLine.textContent = msg("optionsIoFileName", fileName((env.now ?? (() => new Date()))()));
+  });
+
+  // The page's language was changed: the sentences made here are made again.
+  doc.addEventListener("cs:language", () => {
+    if (!section) return;
+    fileLine.textContent = msg("optionsIoFileName", fileName((env.now ?? (() => new Date()))()));
+    shown = null;
+    show(session.state);
   });
 
   session = createTransfer({

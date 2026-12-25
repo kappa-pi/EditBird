@@ -13,12 +13,19 @@ import { ACTIONS, MENU, PIN, TITLES } from "../../src/ui/shared/actions.js";
 import { BOUNDS, DEFAULTS, addRecent, validBounds, validRecent, validSettings } from "../../src/ui/shared/settings.js";
 import { FONTS, SIZES, follower, lineChoice, needsMark, parseColor, parseNumber, pressed, sentences, showNumber } from "../../src/ui/shared/view.js";
 
+import "../../src/engine/css-text.js";
+import "../../src/engine/output-rules.js";
+import "../../src/engine/check.js";
+import "../../src/engine/check-report.js";
+
+const { CS } = globalThis;
 const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
 const manifest = JSON.parse(read("manifest.json"));
 const en = JSON.parse(read("_locales/en/messages.json"));
 const el = JSON.parse(read("_locales/el/messages.json"));
 const UI = ["background.js", "ui/panel/panel.js", "ui/panel/styles-tab.js", "ui/panel/lists-tab.js", "ui/options/options.js",
-  "ui/panel/table-group.js", "ui/table-window-host.js",
+  "ui/panel/table-group.js", "ui/table-window-host.js", "ui/options/io.js", "ui/check/check.js", "ui/check/model.js",
+  "ui/panel/check-group.js", "ui/check-window-host.js",
   ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
 // The files of the table window. They read the outerHTML of a table and must not write any.
 const TABLE_UI = readdirSync(new URL("../../src/ui/table/", import.meta.url)).filter((f) => f.endsWith(".js"))
@@ -129,6 +136,7 @@ const commands = () => {
   vm.runInContext(read("compose/styles.js"), context);
   vm.runInContext(read("compose/lists.js"), context);
   vm.runInContext(read("compose/table-window.js"), context);
+  vm.runInContext(read("compose/check-window.js"), context);
   return context.CS.commands;
 };
 
@@ -175,15 +183,18 @@ test("both languages have the same texts, and every text that is named exists", 
       assert.ok(value.message.trim(), name);
     }
   }
-  const pages = read("ui/options/options.html") + read("ui/table/table.html");
+  const pages = read("ui/options/options.html") + read("ui/table/table.html") + read("ui/check/check.html");
   const named = new Set([...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g),
     ...pages.matchAll(/data-i18n="(\w+)"/g)].map((m) => m[1]));
   const code = [...UI, ...TABLE_UI].map(read).join("\n");
   for (const m of code.matchAll(/(?:msg\(|word\(|"data-i18n": )"(\w+)"/g)) named.add(m[1]);
   for (const name of named) assert.ok(en[name], name);
   // no text that nothing names: the whole name stands in a source file, or its stem does
-  const all = code + pages + JSON.stringify(manifest) + read("engine/table-sort.js");
+  const all = code + pages + JSON.stringify(manifest) + read("engine/table-sort.js") + read("engine/check-report.js");
+  // the sentence of a finding is named after its kind
+  const findings = new Set(CS.checkReport.ids().map(CS.checkReport.keyOf));
   for (const name of Object.keys(en)) {
+    if (findings.has(name)) continue;
     const stem = name.match(/^(glyph_|case_)/)?.[1] ?? (/^align[A-Z]/.test(name) ? "`align$" : null)
       ?? (/^tableWinColor/.test(name) ? "`tableWin${name" : null);
     assert.ok(all.includes(stem ?? name), `${name} is not used`);

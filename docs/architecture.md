@@ -109,14 +109,19 @@ commands do, which is why those are level B.
 
 `CS.door.replace(target, engine, opts)` copies the island, lets the engine change the copy, selects
 the originals and inserts the copy with one `insertHTML`. It then compares what is in the message
-with what was meant. On a difference it undoes, tries the next way (the content of the block, the
-island, the island with a white-space node behind it) and in the end says so in the report. It inserts
+with what was meant. The loose text beside the island is compared too. On a difference it undoes, tries the next
+way (the content of the block, the island, the island with all loose lines round it, the island with a
+white-space node behind it) and in the end says so in the report. It inserts
 what the engine wrote: HTML from outside must have passed the sanitiser before.
 
 - `CS.island` picks the island: the run of blocks, the outermost list or table, the picture. It is
   enlarged over white space and a neighbouring `<br>`, and out of inline, `<li>` and `<p>` parents.
   It is refused when the target is in a fence, and when the enlarged island would hold one (a quote
   inside a list or an inline element): quoted text is never written again.
+- Beside what `insertHTML` replaces, Gecko rewrites the spaces of loose text: to no-break ones next to
+  text, and next to a block or a `<br>` it drops them. So an island that ends in a line of loose text
+  takes the whole line with its `<br>`, and also the next line when that starts with white space, as in
+  source with line feeds.
 - An empty cell in the result gets a `<br>`; Gecko does not keep `<td></td>`.
 - After undo Gecko leaves the whole island selected. The door keeps a journal and puts the selection
   back on `historyUndo` and `historyRedo`.
@@ -189,6 +194,8 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | - | `compose/style-keys.js` | `CS.styles`, `CS.style`, `CS.door` | the Normal paragraph after a heading, after leaving a list and after everything was deleted |
 | `CS.lists` | `compose/lists.js` | `CS.list`, `CS.legal`, `CS.commands`, `CS.door` | the `list.*` and `legal.*` commands, what the panel shows, the mail program's list buttons (`docs/ui.md`) |
 | - | `compose/list-keys.js` | `CS.lists`, `CS.list`, `CS.para` | Tab, Shift+Tab, Enter and Backspace in lists and numbered paragraphs |
+| `CS.checkReport` | `engine/check-report.js` | `CS.check`, `CS.out`, `CS.cssText`, `CS.table`, `CS.list`, `CS.picture` | the findings as items with fixes (`docs/check-report.md`) |
+| `CS.checkWin` | `compose/check-window.js` | `CS.checkReport`, `CS.door`, `CS.island`, `CS.sel`, `CS.tableModel`, `CS.commands` | the compose side of the window "Check for Outlook" (`docs/check-window.md`); the command `check.window`. The window is opened by `ui/check-window-host.js` |
 
 `style` attributes are read and written as text through `CS.cssText`, never through
 `element.style`, which drops `mso-line-height-rule` and similar properties. Reading drops what a

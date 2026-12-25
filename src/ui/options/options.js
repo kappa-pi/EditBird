@@ -15,6 +15,8 @@ async function show() {
   await useLanguage(settings.language);
   localize();
   for (const name of NAMES) choice(name).value = settings[name];
+  // For what is made by another script of the page.
+  document.dispatchEvent(new Event("cs:language"));
 }
 
 for (const name of NAMES) {
