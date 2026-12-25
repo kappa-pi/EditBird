@@ -97,3 +97,14 @@ ul { padding-left: 18px; }
 #style-menu .caption { margin-top: 0; }
 #style-name { flex: 1; min-width: 6em; }
 #box { margin-top: 4px; }
+
+/* the clipboard group: the painter beside the two rows of paste, their words in one column */
+.clip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 3px; margin-top: 3px; }
+.clip > .row { display: contents; }
+.clip .caption { grid-column: 2; margin-top: 0; font-size: 0.92em; line-height: 1.15; }
+.clip [role="toolbar"] { grid-column: 3; margin-top: 0; }
+.clip > #painter { grid-column: 1; grid-row: 1 / span 2; align-self: stretch; padding: 0 4px; }
+.clip [role="toolbar"] button { padding-inline: 4px; }
+[data-group="review"] { border-top: 1px solid var(--line); }
+/* the longest kind of legal numbering is not cut */
+#legal-scheme { min-width: 7rem; }

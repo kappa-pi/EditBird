@@ -4,33 +4,7 @@
 
 /* The Quick Parts window. Sizes in rem, from 30rem x 22.5rem (480 x 360 px) upward. */
 
-:root {
-  color-scheme: light dark;
-  --back: #f9f9fb;
-  --field: #ffffff;
-  --text: #15141a;
-  --quiet: #52525c;
-  --line: #8f8f9d;
-  --hover: #e8e8ee;
-  --on: #cfe0fb;
-  --accent: #1a53a8;
-  --note: #fff3c4;
-  --error: #9b0000;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --back: #23222b;
-    --field: #2f2e39;
-    --text: #fbfbfe;
-    --quiet: #c6c6d0;
-    --line: #7c7b88;
-    --hover: #3d3c48;
-    --on: #2d4a7c;
-    --accent: #8ab4f8;
-    --note: #4d431c;
-    --error: #ffb3b3;
-  }
-}
+/* The colours: ../shared/theme.css. */
 
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; margin: 0; padding: 0.25rem 0.5rem; box-sizing: border-box; background: var(--back); color: var(--text); font: message-box; }

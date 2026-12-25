@@ -3700,5 +3700,14 @@
   },
   "sourceOpen": {
     "message": "Edit HTML source"
+  },
+  "groupClipboard": {
+    "message": "Clipboard"
+  },
+  "groupReview": {
+    "message": "Review"
+  },
+  "panelTabs": {
+    "message": "Sections of the panel"
   }
 }

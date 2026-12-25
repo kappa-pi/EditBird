@@ -3700,5 +3700,14 @@
   },
   "sourceOpen": {
     "message": "Επεξεργασία πηγαίου κώδικα HTML"
+  },
+  "groupClipboard": {
+    "message": "Πρόχειρο"
+  },
+  "groupReview": {
+    "message": "Αναθεώρηση"
+  },
+  "panelTabs": {
+    "message": "Ενότητες του πίνακα"
   }
 }

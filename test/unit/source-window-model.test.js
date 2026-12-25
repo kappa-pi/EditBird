@@ -301,7 +301,8 @@ test("no unsafe way to build the page, and nothing from the network", () => {
 
 test("colours have a contrast of 4.5 to 1, lines that mean something 3 to 1, light and dark", () => {
   const css = source("source.css");
-  const tables = [...css.matchAll(/:root \{([^}]*)\}/g)].map((m) => Object.fromEntries(
+  const theme = readFileSync(new URL("../../src/ui/shared/theme.css", import.meta.url), "utf8");
+  const tables = [...theme.matchAll(/:root \{([^}]*)\}/g)].map((m) => Object.fromEntries(
     [...m[1].matchAll(/--(\w+): (#[0-9a-f]{6});/g)].map((v) => [v[1], v[2]])));
   assert.equal(tables.length, 2);
   assert.match(css, /@media \(forced-colors: active\)/);

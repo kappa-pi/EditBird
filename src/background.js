@@ -6,6 +6,7 @@
 // button on the format toolbar opens. It changes a message only by {cs: "run"} to its compose tab.
 
 import { ACTIONS, MENU, PIN, TITLES } from "./ui/shared/actions.js";
+import { inOrder } from "./ui/shared/menu-order.js";
 import { msg, useLanguage } from "./ui/shared/i18n.js";
 import { validBounds, validSettings } from "./ui/shared/settings.js";
 import { needsMark, sentences } from "./ui/shared/view.js";
@@ -35,7 +36,7 @@ function setUp() {
     // null: the popup of the manifest; "": no popup, the click is an event
     await browser.composeAction.setPopup({ popup: open === "window" ? "" : null });
     await browser.menus.removeAll();
-    for (const entry of MENU) addEntry(entry);
+    for (const entry of inOrder(MENU)) addEntry(entry);
     [hidden, pictured] = [false, true];
   }).catch((e) => console.error(e));
   return ready;

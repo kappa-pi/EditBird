@@ -17,6 +17,7 @@ import { showStyles, stylesTab } from "./styles-tab.js";
 import { listsTab, showLists } from "./lists-tab.js";
 import { tableGroup } from "./table-group.js";
 import { checkGroup } from "./check-group.js";
+import { arrange, orderTabs } from "./layout.js";
 
 const query = new URLSearchParams(location.search);
 const pinned = query.has("window");
@@ -512,6 +513,7 @@ function showPicture(found, open) {
 const TABS = [["text", "tabText", textTab], ["insert", "tabInsert", insertTab], ["picture", "tabPicture", pictureTab]];
 TABS.push(["styles", "tabStyles", () => stylesTab({ h, button, word, run, row, msg })]);
 TABS.push(["lists", "tabLists", () => listsTab({ h, button, word, run, row, number, list, labelled, refuse })]);
+orderTabs(TABS);
 function showTab(name, focus) {
   for (const [id] of TABS) {
     const tab = document.getElementById(`tab-${id}`), on = id === name;
@@ -670,6 +672,7 @@ async function start() {
   await useLanguage(validSettings(stored.settings).language);
   if (pinned) document.body.dataset.pinned = "";
   build();
+  arrange({ h, row });
   localize();
   document.title = msg("extensionName");
   recent = validRecent(stored.recentColors);
