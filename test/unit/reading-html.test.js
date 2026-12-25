@@ -281,6 +281,23 @@ test("files that can run code are marked", () => {
     ["a.exe", "b.PDF.lnk", "c.html", "d.svg", "i.txt", "j.dat"]);
 });
 
+test("files that connect to another computer, fetch data or unpack programs are marked too", () => {
+  const names = ["desk.rdp", "query.iqy", "note.one", "sheet.slk", "box.wsb", "pack.cab", "find.search-ms", "link.odc", "base.accdb", "look.theme"];
+  const { files } = restore(winmail({ attachments: names.map((title) => ({ title, data: ascii("x") })) }));
+  assert.deepEqual(files.filter((f) => !f.risky), []);
+});
+
+test("an HTML body without a code page is UTF-8 when all of it is", () => {
+  const greek = "\u039a\u03b1\u03bb\u03b7\u03bc\u03ad\u03c1\u03b1";
+  assert.equal(body(`<p>${greek}</p>`).html, `<p>${greek}</p>`);
+  assert.equal(body(`<p>${greek}</p>`, [[0x3fde, PT.long, 28591]]).html, `<p>${greek}</p>`);
+  // a code page that says something else stays the last word
+  assert.notEqual(body(`<p>${greek}</p>`, [[0x3fde, PT.long, 1253]]).html, `<p>${greek}</p>`);
+  // Latin-1 text is no UTF-8
+  const latin = Uint8Array.from("<p>caf\u00e9</p>", (c) => c.charCodeAt(0));
+  assert.equal(restore(winmail({ props: [[0x1013, PT.binary, latin]] })).html, "<p>caf\u00e9</p>");
+});
+
 test("the meta element wins over a code page number that says ASCII or Latin-1", () => {
   const greek = "\u039a\u03b1\u03bb\u03b7\u03bc\u03ad\u03c1\u03b1";
   for (const [cpid, charset] of [[20127, "utf-8"], [28591, "utf8"], [20127, "utf-16"]]) {

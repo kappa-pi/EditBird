@@ -243,3 +243,26 @@ The paste engine is described in `docs/paste.md`, the table engine in `docs/tabl
 
 Quick Parts and fields are described in `docs/blocks.md`, legal numbering in `docs/legal-numbering.md`, pictures
 in `docs/pictures.md`.
+
+## The displayed message
+
+A second script, `src/ui/reading/display.js`, runs in shown messages (permission `messagesRead`). It
+adds to the document that is shown, never to a message being written and never to the stored one.
+See [reading.md](reading.md).
+
+## The reply header
+
+`src/compose/reply-header.js` asks the event page (`src/ui/reply-header/background.js`) once, when a
+window opens, whether it is a reply or forward that gets the header, and from which message. See
+[reply-header.md](reply-header.md). `src/compose/winmail.js` (event page: `src/ui/reading/quote.js`) then
+puts the content of a `winmail.dat` into the quote ([reading.md](reading.md)).
+
+These two are the only ones that change a fenced part. Both go through `CS.opening`
+(`src/compose/opening.js`): one `insertHTML`, checked and taken back when it did something else, and the
+window counts as "not modified" afterwards only when nothing but that insert changed the message.
+
+## Mentions
+
+`src/compose/mention.js` lists address book matches behind `@` in the writer's own text and asks the
+event page (`src/ui/mention/background.js`) for them and for the recipient changes. The list is drawn
+by an adopted style sheet and is no part of the document. See [mentions.md](mentions.md).

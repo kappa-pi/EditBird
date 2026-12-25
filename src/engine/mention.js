@@ -75,7 +75,8 @@
   }
 
   // 0: the name starts so; 1: a later word of it does, or each word typed starts a word of it;
-  // 2: the address starts so; 3: it is inside the name; 4: inside the address; -1: no match.
+  // 2: the address starts so; 3: it is inside the name; 4: inside the address before its "@" (the
+  // domain says nothing about a person, and "@example" may be plain text); -1: no match.
   // All folded; query and typed without apostrophes.
   function tierOf(query, typed, name, first, last, email) {
     if (query === "") return 0;
@@ -90,7 +91,7 @@
     const address = withoutApostrophes(email);
     if (address.startsWith(query)) return 2;
     if (names.some((one) => one.includes(query))) return 3;
-    return address.includes(query) ? 4 : -1;
+    return address.split("@")[0].includes(query) ? 4 : -1;
   }
 
   const displayName = (contact) => plain(contact?.name)
@@ -115,7 +116,7 @@
     const found = [];
     for (const contact of Array.isArray(contacts) ? contacts : []) {
       const address = text(contact?.email).trim().toLowerCase();
-      if (!address) continue;
+      if (!ADDRESS.test(address)) continue; // html() would refuse it
       const name = fold(displayName(contact));
       const tier = tierOf(wanted, typed, name, fold(contact.firstName), fold(contact.lastName),
         fold(address));
@@ -133,12 +134,20 @@
   const TITLES = new Set(["dr", "mr", "mrs", "ms", "prof", "δρ", "κ", "κα", "κοσ", "καθ"]);
   const SUFFIXES = new Set(["phd", "md", "msc", "bsc", "ma", "ba", "mba", "jr", "sr", "ii", "iii", "esq"]);
 
-  // The first name in a display name, a guess: of "Last, First" the part after the comma, titles
-  // and what follows a whole name ("Sam Sample, PhD") skipped.
+  // Words that start a family name of several words ("van der Test, Jan").
+  const PARTICLES = new Set(["de", "da", "del", "della", "di", "van", "von", "der", "den", "la", "le",
+    "bin", "al", "el"]);
+  const isTitle = (word) => TITLES.has(fold(word).replace(/\.$/, ""));
+
+  // The first name in a display name, a guess. A comma can stand in "Last, First" and in "First
+  // Last, something": several words before it are a whole name, unless a particle starts them; one
+  // word before it is the family name, unless a degree follows. Titles are skipped.
   function firstOf(name) {
     const [before, after = ""] = name.split(",", 2).map((part) => part.trim());
     const isSuffix = SUFFIXES.has(fold(after).replace(/[. ]/g, ""));
-    const words = (after && !isSuffix ? after : before).split(" ").filter(Boolean);
+    const named = before.split(" ").filter((word) => word && !isTitle(word));
+    const whole = named.length > 1 && !PARTICLES.has(fold(named[0]));
+    const words = (after && !isSuffix && !whole ? after : before).split(" ").filter(Boolean);
     return words.find((word) => !word.endsWith(".") && !TITLES.has(fold(word))) || words[0] || "";
   }
 
@@ -146,8 +155,9 @@
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[c]);
   const link = (href, name) => `<a href="${escapeHtml(href)}">@${escapeHtml(name)}</a>`;
 
-  // Characters that would end the address or add fields to a mailto: link are encoded.
-  const ADDRESS = /^[^\s<>()[\]\\,;:"@]+@[^\s<>()[\]\\,;:"@?#&=/%]+$/u;
+  // Characters that would end the address or add fields to a mailto: link are encoded. Controls, those
+  // that turn the reading direction too, are in no address.
+  const ADDRESS = /^[^\s\p{Cc}\p{Cf}<>()[\]\\,;:"@]+@[^\s\p{Cc}\p{Cf}<>()[\]\\,;:"@?#&=/%]+$/u;
   const mailto = (address) => "mailto:" + encodeURIComponent(address.toWellFormed())
     .replace(/%40/g, "@").replace(/%2B/g, "+");
 

@@ -96,8 +96,36 @@ begin and end with `--` (a delimiter the user has changed) stays, and so does a 
 `find` cannot tell whether the writer has typed into the reply line: the caller replaces the header
 only in a window that has just opened.
 
-## Not here
+## In a compose window
 
-The reply line and the forward container are fenced parts for `CS.door`, which refuses them. The code
-that applies the block in a window has to select `first` to `last` (for a reply: the content of
-`prefix`) and insert the result with one `insertHTML`.
+`src/compose/reply-header.js` applies the block when a reply or forward opens.
+
+- `Content-Language` is read from the message and, where the mail program lists it, from its first part
+  (down to a message inside the message). Without a readable `Date` header there is no Sent line: the
+  mail program then gives the time the message was stored.
+- The event page gives the message (`compose.getComposeDetails().relatedMessageId`, then
+  `messages.get` and `messages.getFull`) only for a window of type `reply` or `forward` that writes
+  HTML, opened while the add-on runs and the option for its kind is on. It is asked once: a window
+  opened while the header was off stays as it is, and so does a draft that is opened again, a forward
+  as an attachment, and a window that was open when the add-on started.
+- The reply line and the forward container are fenced parts for `CS.door`, which refuses them. So the
+  script selects `first` to `last` itself (for a reply: the content of `prefix`, up to its last `<br>`)
+  and inserts the block with one `insertHTML`. Then it checks that every other node, the original among
+  them, is as it was; if not, it takes the step back.
+- When the writer's caret already stands in the reply line or header table and something is typed,
+  nothing is changed.
+- The caret, the keyboard focus and the scroll position stay as they were. A window nothing was
+  changed in still counts as not written in afterwards, so closing it asks nothing. No answer of the
+  mail program says "not modified" and "since when" in one, so `src/compose/opening.js` measures it:
+  the mark is taken off only when the message text is the one right after the block went in and the
+  subject, the recipients, the attachments and the other values are those from before it. The same is
+  compared again when the mark is off, and it is put back when something was changed in between: for
+  a few milliseconds (up to about 45 on a loaded computer) such a window can count as not written in.
+  A name half typed into a recipient field is not among the values the mail program gives.
+- The block comes a moment after the window, later on a loaded computer. What was typed by then stays,
+  and Ctrl+Z then takes the header first.
+- The step is in the editor's history. With nothing typed, the first Ctrl+Z brings back Thunderbird's
+  own line or table (the caret stays where it was), and Ctrl+Y puts the block back. After typing,
+  Ctrl+Z takes the typed text first.
+- In a forward the line break of the source text directly after the header table goes with the table;
+  it shows nothing.

@@ -84,3 +84,12 @@
 - `srcset`, `action`, `formaction` and the `background` attribute are always removed from foreign HTML.
 - The mode chosen for the next paste is used up by the next paste of any kind.
 - Pictures copied from a received message keep their address, as with the mail program's own paste.
+- A reply to a message with `winmail.dat` quotes the restored text, and a forward carries the restored files.
+- A message with `winmail.dat` shows its content: body, pictures, files to save and open, meeting and
+  contact cards, with a switch back to the original.
+- Replies and forwards open with Outlook's header block (From, Sent, To, Cc, Subject) where Thunderbird
+  writes its "wrote:" line or header table: in the language of the original or a chosen one, with three
+  date forms, switched off per kind on the options page. Ctrl+Z brings back Thunderbird's text.
+- Mentions: `@` and letters list address book matches at the caret; the chosen name is written as a mail link and the
+  person is added to To or Cc, and taken off again with the mention. Backspace cuts a name to the first name. The
+  options page switches them off. New permission: `addressBooks`.

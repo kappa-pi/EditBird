@@ -646,5 +646,266 @@
   },
   "optionOff": {
     "message": "Off"
+  },
+  "readingRestoring": {
+    "message": "Restoring winmail.dat ..."
+  },
+  "readingAsk": {
+    "message": "This message holds a winmail.dat."
+  },
+  "readingShow": {
+    "message": "Show its content"
+  },
+  "readingTitle": {
+    "message": "Restored from winmail.dat"
+  },
+  "readingViewRestored": {
+    "message": "Restored"
+  },
+  "readingViewOriginal": {
+    "message": "Original"
+  },
+  "readingFiles": {
+    "message": "Files"
+  },
+  "readingSave": {
+    "message": "Save"
+  },
+  "readingOpen": {
+    "message": "Open"
+  },
+  "readingSaveAll": {
+    "message": "Save all"
+  },
+  "readingSaved": {
+    "message": "Saved: $1"
+  },
+  "readingSavedAll": {
+    "message": "Files saved in the download folder: $1"
+  },
+  "readingSavedSome": {
+    "message": "$1 of $2 files were saved in the download folder. Not saved: $3"
+  },
+  "readingFrame": {
+    "message": "Content restored from winmail.dat"
+  },
+  "readingSaveFailed": {
+    "message": "The file could not be saved."
+  },
+  "readingRisky": {
+    "message": "$1 can run programs. Save it anyway?"
+  },
+  "readingRiskyAll": {
+    "message": "Files that can run programs: $1. Save them too?"
+  },
+  "readingConfirm": {
+    "message": "Save"
+  },
+  "readingOthers": {
+    "message": "Save the others only"
+  },
+  "readingCancel": {
+    "message": "Cancel"
+  },
+  "readingTooBig": {
+    "message": "It is too large to be read."
+  },
+  "readingBroken": {
+    "message": "It is damaged and cannot be read."
+  },
+  "readingNothing": {
+    "message": "There is nothing in it to show."
+  },
+  "readingFailed": {
+    "message": "It could not be read."
+  },
+  "readingDamaged": {
+    "message": "The winmail.dat is damaged: something may be missing."
+  },
+  "readingLargeBody": {
+    "message": "The formatted text is too large to show. It is shown as plain text; the HTML is among the files."
+  },
+  "readingRemote": {
+    "message": "Remote pictures left out: $1"
+  },
+  "readingBytes": {
+    "message": "$1 bytes"
+  },
+  "readingKilobytes": {
+    "message": "$1 KB"
+  },
+  "readingMegabytes": {
+    "message": "$1 MB"
+  },
+  "readingIncomplete": {
+    "message": "incomplete"
+  },
+  "readingKindPicture": {
+    "message": "picture"
+  },
+  "readingKindPdf": {
+    "message": "PDF"
+  },
+  "readingKindDocument": {
+    "message": "document"
+  },
+  "readingKindSheet": {
+    "message": "spreadsheet"
+  },
+  "readingKindSlides": {
+    "message": "presentation"
+  },
+  "readingKindDrawing": {
+    "message": "drawing or model"
+  },
+  "readingKindArchive": {
+    "message": "archive"
+  },
+  "readingKindText": {
+    "message": "text"
+  },
+  "readingKindMessage": {
+    "message": "message"
+  },
+  "readingKindCalendar": {
+    "message": "calendar entry"
+  },
+  "readingKindContact": {
+    "message": "contact"
+  },
+  "readingKindRuns": {
+    "message": "can run programs"
+  },
+  "readingKindFile": {
+    "message": "file"
+  },
+  "readingMeeting": {
+    "message": "Meeting"
+  },
+  "readingMeetingCancel": {
+    "message": "Meeting cancelled"
+  },
+  "readingMeetingAnswer": {
+    "message": "Answer to a meeting"
+  },
+  "readingWhen": {
+    "message": "When"
+  },
+  "readingWhere": {
+    "message": "Where"
+  },
+  "readingOrganizer": {
+    "message": "Organiser"
+  },
+  "readingAttendees": {
+    "message": "Attendees"
+  },
+  "readingRepeats": {
+    "message": "Repeats"
+  },
+  "readingAllDay": {
+    "message": "all day"
+  },
+  "readingMore": {
+    "message": "and $1 more"
+  },
+  "readingContact": {
+    "message": "Contact"
+  },
+  "readingCompany": {
+    "message": "Company"
+  },
+  "readingMail": {
+    "message": "E-mail"
+  },
+  "readingPhone": {
+    "message": "Telephone"
+  },
+  "readingOpenReady": {
+    "message": "$1 is saved in the download folder."
+  },
+  "readingOpenNow": {
+    "message": "Open"
+  },
+  "readingOpenFailed": {
+    "message": "The file could not be opened."
+  },
+  "readingOptions": {
+    "message": "Reading winmail.dat"
+  },
+  "readingEnabled": {
+    "message": "Show what a winmail.dat holds"
+  },
+  "readingMode": {
+    "message": "In the message"
+  },
+  "readingModeNow": {
+    "message": "show it at once"
+  },
+  "readingModeAsk": {
+    "message": "show a line with a button"
+  },
+  "replyHeaderOptions": {
+    "message": "Reply header"
+  },
+  "replyHeaderReplies": {
+    "message": "Outlook header in replies"
+  },
+  "replyHeaderForwards": {
+    "message": "Outlook header in forwards"
+  },
+  "replyHeaderLanguage": {
+    "message": "Language of the header"
+  },
+  "replyHeaderLanguageAuto": {
+    "message": "as the original message"
+  },
+  "replyHeaderLanguageEn": {
+    "message": "English"
+  },
+  "replyHeaderLanguageEl": {
+    "message": "Greek"
+  },
+  "replyHeaderLanguageDe": {
+    "message": "German"
+  },
+  "replyHeaderLanguageFr": {
+    "message": "French"
+  },
+  "replyHeaderLanguageIt": {
+    "message": "Italian"
+  },
+  "replyHeaderLanguageEs": {
+    "message": "Spanish"
+  },
+  "replyHeaderDate": {
+    "message": "Date of the header"
+  },
+  "replyHeaderDateLong": {
+    "message": "long, as Outlook writes it"
+  },
+  "replyHeaderDateIso": {
+    "message": "year-month-day and time"
+  },
+  "replyHeaderDateLocale": {
+    "message": "long, in the format of this computer"
+  },
+  "mentionOptions": {
+    "message": "Mentions"
+  },
+  "mentionEnabled": {
+    "message": "List names from the address books after @"
+  },
+  "mentionField": {
+    "message": "Add a mentioned person to"
+  },
+  "mentionFieldTo": {
+    "message": "To"
+  },
+  "mentionFieldCc": {
+    "message": "Cc"
+  },
+  "mentionFieldNone": {
+    "message": "Do not add"
   }
 }

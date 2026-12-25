@@ -9,6 +9,10 @@ Compose Studio collects no data.
   at first use; you can refuse it.
 - Settings, and later your own styles and text blocks, are kept in the add-on's local storage
   inside your mail profile.
+- The address books are read, on your machine only, while you type an @mention: the matching names and
+  addresses are listed, and the one you take is written into the message and, if you chose so, into
+  the recipients. A copy of names and addresses is held in memory until the mail program closes or
+  the add-on's background page rests; nothing of it is stored.
 - What you write is sent by Thunderbird or Betterbird as usual. The add-on adds no tracking to it.
 
 The package from GitHub Releases is updated by the mail program itself, which asks the update

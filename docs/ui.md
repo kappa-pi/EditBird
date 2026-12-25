@@ -130,3 +130,21 @@ shortcuts in the Add-ons Manager follow the language of the mail program.
 `test/unit/ui.test.js` covers the pure parts, the texts and the manifest's shortcuts.
 `test/e2e/ui.js` drives the popup, the pinned window, the menu, the shortcuts and the options page in
 a running mail program.
+
+## winmail.dat in a shown message
+
+See [reading.md](reading.md). Texts have the prefix `reading`; the options page has the section
+"Reading winmail.dat"; the setting is `storage.local` `reading`.
+
+## Reply header
+
+A reply or forward opens with the header block (see [reply-header.md](reply-header.md)). Texts have
+the prefix `replyHeader`; the options page has the section "Reply header"; the setting is
+`storage.local` `replyHeader`.
+
+## Mentions
+
+`@` and letters in the writer's own text open a list of address book matches at the caret (Up, Down,
+Enter, Tab, Escape, click; see [mentions.md](mentions.md)). Texts have the prefix `mention`; the
+options page has the section "Mentions" (names after `@` on or off, and the field a person is added to); the
+setting is `storage.local` `mention`. There is nothing in the panel.

@@ -62,9 +62,80 @@
         </select>
       </label>
     </p>
+    <section>
+      <h2 data-i18n="readingOptions"></h2>
+      <p>
+        <label class="pair"><span data-i18n="readingEnabled"></span>
+          <input type="checkbox" id="readingEnabled">
+        </label>
+      </p>
+      <p>
+        <label class="pair"><span data-i18n="readingMode"></span>
+          <select id="readingMode">
+            <option value="now" data-i18n="readingModeNow"></option>
+            <option value="ask" data-i18n="readingModeAsk"></option>
+          </select>
+        </label>
+      </p>
+    </section>
+    <section>
+      <h2 data-i18n="replyHeaderOptions"></h2>
+      <p>
+        <label class="pair"><span data-i18n="replyHeaderReplies"></span>
+          <input type="checkbox" id="replyHeaderReplies">
+        </label>
+      </p>
+      <p>
+        <label class="pair"><span data-i18n="replyHeaderForwards"></span>
+          <input type="checkbox" id="replyHeaderForwards">
+        </label>
+      </p>
+      <p>
+        <label class="pair"><span data-i18n="replyHeaderLanguage"></span>
+          <select id="replyHeaderLanguage">
+            <option value="auto" data-i18n="replyHeaderLanguageAuto"></option>
+            <option value="en" data-i18n="replyHeaderLanguageEn"></option>
+            <option value="el" data-i18n="replyHeaderLanguageEl"></option>
+            <option value="de" data-i18n="replyHeaderLanguageDe"></option>
+            <option value="fr" data-i18n="replyHeaderLanguageFr"></option>
+            <option value="it" data-i18n="replyHeaderLanguageIt"></option>
+            <option value="es" data-i18n="replyHeaderLanguageEs"></option>
+          </select>
+        </label>
+      </p>
+      <p>
+        <label class="pair"><span data-i18n="replyHeaderDate"></span>
+          <select id="replyHeaderDate">
+            <option value="long" data-i18n="replyHeaderDateLong"></option>
+            <option value="iso" data-i18n="replyHeaderDateIso"></option>
+            <option value="locale" data-i18n="replyHeaderDateLocale"></option>
+          </select>
+        </label>
+      </p>
+    </section>
+    <section>
+      <h2 data-i18n="mentionOptions"></h2>
+      <p>
+        <label class="pair"><span data-i18n="mentionEnabled"></span>
+          <input type="checkbox" id="mentionEnabled">
+        </label>
+      </p>
+      <p>
+        <label class="pair"><span data-i18n="mentionField"></span>
+          <select id="mentionField">
+            <option value="to" data-i18n="mentionFieldTo"></option>
+            <option value="cc" data-i18n="mentionFieldCc"></option>
+            <option value="none" data-i18n="mentionFieldNone"></option>
+          </select>
+        </label>
+      </p>
+    </section>
     <div id="saved" role="status"></div>
     <p data-i18n="optionsNames"></p>
     <p data-i18n="optionsShortcuts"></p>
     <script type="module" src="options.js"></script>
+    <script type="module" src="../reading/options.js"></script>
+    <script type="module" src="../reply-header/options.js"></script>
+    <script type="module" src="../mention/options.js"></script>
   </body>
 </html>

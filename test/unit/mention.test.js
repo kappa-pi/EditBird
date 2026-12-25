@@ -109,17 +109,17 @@ test("rank: accents, case and the final sigma do not matter", () => {
 
 test("rank: how a contact matches comes first, recent use only among equals", () => {
   const list = [
-    person("Tom", "Baker", "tom@omar.example.com"), // inside the address
+    person("Tom", "Baker", "tom.omar@example.com"), // inside the address
     person("Tamar", "Test", "tt@example.com"), // inside the name
     person("Robin", "Demo", "mark@example.com"), // the address starts so
     person("Alex", "Marsh", "alex@example.com"), // a later word of the name
     person("Maria", "Sample", "ms@example.com"), person("Mara", "Demo", "md@example.com"), // the name
   ];
   const byMatch = ["md@example.com", "ms@example.com", "alex@example.com", "mark@example.com",
-    "tt@example.com", "tom@omar.example.com"];
+    "tt@example.com", "tom.omar@example.com"];
   assert.deepEqual(emails(rank(list, "mar")), byMatch);
-  assert.deepEqual(emails(rank(list, "mar", { recent: ["tom@omar.example.com"] })), byMatch);
-  assert.deepEqual(emails(rank(list, "mar", { recent: ["tom@omar.example.com", "ms@example.com"] })),
+  assert.deepEqual(emails(rank(list, "mar", { recent: ["tom.omar@example.com"] })), byMatch);
+  assert.deepEqual(emails(rank(list, "mar", { recent: ["tom.omar@example.com", "ms@example.com"] })),
     ["ms@example.com", "md@example.com", ...byMatch.slice(2)]);
 });
 
@@ -260,6 +260,24 @@ test("the guess of a first name: families of several words, titles, what follows
   }
 });
 
+test("the guess of a first name: a comma behind a whole name", () => {
+  const first = (name) => element(html({ name, email: "x@example.com" }, { form: "first" })).textContent;
+  for (const [name, expected] of [["Sam Sample, Architect", "Sam"], ["Dr Sam Sample, Civil Engineer", "Sam"],
+    ["Sam J. Sample, Partner", "Sam"], ["Γιώργος Παπαδοκιμής, Αρχιτέκτων", "Γιώργος"],
+    ["Δρ Άννα Demo, Πολιτικός Μηχανικός", "Άννα"], ["Παπαδοκιμής, Γιώργος", "Γιώργος"],
+    ["Sample, Sam", "Sam"], ["Dr Sample, Anna", "Anna"], ["Prof. Sample, Anna", "Anna"],
+    ["van der Test, Jan", "Jan"], ["Van Demo, Anna", "Anna"], ["de la Test, Maria", "Maria"],
+    ["Al Demo, Omar", "Omar"], ["Dr von Test, Jan", "Jan"], ["Jan van Test, Architect", "Jan"],
+    ["Sam Sample, MBA", "Sam"], ["Sample Engineering, Athens Office", "Sample"],
+    ["Sample Engineering Ltd", "Sample"], ["info@example.net", "info@example.net"]]) {
+    assert.equal(first(name), `@${expected}`, name);
+  }
+  const link = element("<a href=\"mailto:s@example.com\">@Sam Sample, Architect</a>");
+  assert.equal(shorten(link), "<a href=\"mailto:s@example.com\">@Sam</a>");
+  assert.equal(element(html({ email: "info@example.net" }, { form: "first" })).textContent,
+    "@info@example.net");
+});
+
 test("broken data gives nothing, never an exception", () => {
   const link = element("<a href=\"mailto:s@example.com\">@Sam Sample</a>");
   const added = [{ field: "to", entry: "s@example.com" }];
@@ -317,4 +335,15 @@ test("recipientsAfterDelete: only what a mention added, after its last mention i
   // a mention that was already gone before this change removes nothing
   assert.deepEqual(recipientsAfterDelete({ mentions: [], added: [sam] }, { ...fields, mentions: [] }), []);
   assert.deepEqual(recipientsAfterDelete({}, {}), []);
+});
+
+test("rank: a word of the domain finds nobody, and no contact is listed that cannot be taken", () => {
+  const contacts = [{ name: "Sam Sample", email: "first.sam@example.com" }];
+  for (const query of ["example", "com", "xample.c"]) assert.deepEqual(CS.mention.rank(contacts, query), [], query);
+  assert.equal(CS.mention.rank(contacts, "rst").length, 1);
+  assert.equal(CS.mention.rank(contacts, "first.sam@exa").length, 1);
+  for (const email of ["a@example.com>, <b@example.com", "a@example.com\u202e", "a\u200bb@example.com", "nobody"]) {
+    assert.deepEqual(CS.mention.rank([{ name: "Sam Sample", email }], "sam"), [], email);
+    assert.equal(CS.mention.html({ name: "Sam Sample", email }), null, email);
+  }
 });
