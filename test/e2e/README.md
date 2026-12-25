@@ -57,6 +57,7 @@ and asks in a dialog; on a hidden desktop nobody answers it, and the program han
 | `ui.js` | the panel, the pinned window, the context menu, the shortcuts, the options and the Greek texts |
 | `styles.js` | styles and paragraph boxes: every built-in style, own styles, boxes, the keyboard repairs, the quote, the stored messages, their shortcuts, menu entries and the panel page; needs `CS_E2E_OUT` |
 | `listcmds.js` | the `list.*` and `legal.*` commands, the keys in lists, the mail program's own list buttons, a list pasted from Word, the stored messages, the menu entries and the panel page; needs `CS_E2E_OUT` |
+| `tablewin.js` | the table window: one action of each group with apply, undo and redo, the stored message, a saved and a new table, hidden rows, a hostile table, changes behind its back, a quoted table, undo in the message after an apply, a table deleted and undone, the caret after an apply, new tables in list items and with a window open, two compose windows, closing, the menu and panel entries; needs `CS_E2E_OUT` |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not

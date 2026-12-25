@@ -54,6 +54,7 @@
         "compose/commands.js",
         "compose/state.js",
         "compose/paste-hook.js",
+        "compose/table-window.js",
         "compose/main.js",
         "compose/styles.js",
         "compose/style-keys.js",

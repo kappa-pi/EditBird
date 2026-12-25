@@ -97,9 +97,11 @@ select[size] { width: 100%; }
 .paper table td, .paper table th { outline: 1px dashed #b4b4be; outline-offset: -1px; }
 /* What the message does not show: hatched. */
 .paper .tw-hidden { background-image: repeating-linear-gradient(45deg, #8a8a94 0 1px, transparent 1px 7px) !important; }
-/* Over the cell's own shading, so with a light and a dark tone: one of the two is seen on every
-   colour. !important because the shading is written inline. */
-.paper .tw-selected { background-image: repeating-linear-gradient(135deg, rgba(31, 95, 191, 0.45) 0 3px, rgba(255, 255, 255, 0.45) 3px 6px) !important; outline: 2px solid #1f5fbf; outline-offset: -2px; box-shadow: inset 0 0 0 3px #ffffff; }
+/* Selected: a plain tint over the cell's own shading, and a dark line with a light one inside it:
+   one of the two is seen on every colour. Never hatched, that is the mark of hidden cells; a hidden
+   cell that is selected has both. !important because the shading is written inline. */
+.paper .tw-selected { background-image: linear-gradient(rgba(31, 95, 191, 0.3), rgba(31, 95, 191, 0.3)) !important; outline: 2px solid #1f5fbf; outline-offset: -2px; box-shadow: inset 0 0 0 3px #ffffff; }
+.paper .tw-selected.tw-hidden { background-image: linear-gradient(rgba(31, 95, 191, 0.3), rgba(31, 95, 191, 0.3)), repeating-linear-gradient(45deg, #8a8a94 0 1px, transparent 1px 7px) !important; }
 .paper td:focus-visible, .paper th:focus-visible { outline: 3px solid #101018; outline-offset: -3px; box-shadow: inset 0 0 0 6px #ffffff; }
 .tw-picture { display: inline-block; max-width: 100%; box-sizing: border-box; border: 1px solid #8a8a94; background: #f0f0f4; color: #3a3a44; font-size: 8pt; overflow: hidden; overflow-wrap: anywhere; }
 .heads { position: absolute; margin: 0; }
@@ -113,7 +115,7 @@ select[size] { width: 100%; }
 .veil { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); }
 .dialog { background: var(--back); border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.8rem 1rem; max-width: 30rem; margin: 0.5rem; }
 /* The sort form is taller than a small window: it scrolls, its buttons stay in sight. */
-.dialog.sort { max-height: calc(100% - 1rem); overflow: auto; box-sizing: border-box; }
-.dialog.sort .foot { position: sticky; bottom: 0; background: var(--back); }
+.dialog.sort { max-height: calc(100% - 1rem); overflow: auto; box-sizing: border-box; padding-bottom: 0; }
+.dialog.sort .foot { position: sticky; bottom: 0; background: var(--back); padding-bottom: 0.8rem; }
 .dialog h2 { font-size: 1.1em; margin: 0 0 0.4rem; }
 .dialog select { max-width: 12rem; }

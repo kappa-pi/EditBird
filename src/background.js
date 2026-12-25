@@ -9,6 +9,7 @@ import { ACTIONS, MENU, PIN, TITLES } from "./ui/shared/actions.js";
 import { msg, useLanguage } from "./ui/shared/i18n.js";
 import { validBounds, validSettings } from "./ui/shared/settings.js";
 import { needsMark, sentences } from "./ui/shared/view.js";
+import { fitTables } from "./ui/table-window-host.js";
 
 const settings = async () => validSettings((await browser.storage.local.get("settings")).settings);
 
@@ -57,6 +58,7 @@ async function fitLists(tab, plain) {
   const state = plain ? null : await browser.tabs.sendMessage(tab.id, { cs: "lists" }).catch(() => null);
   await browser.menus.update("menu-groupLists", { visible: state?.inList === true });
   await browser.menus.refresh();
+  await fitTables(tab, plain);
 }
 
 // ---- compose windows that were open before the add-on was installed, updated or switched on ----

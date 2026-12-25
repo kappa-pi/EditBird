@@ -15,6 +15,7 @@ import {
 } from "../shared/view.js";
 import { showStyles, stylesTab } from "./styles-tab.js";
 import { listsTab, showLists } from "./lists-tab.js";
+import { tableGroup } from "./table-group.js";
 
 const query = new URLSearchParams(location.search);
 const pinned = query.has("window");
@@ -383,6 +384,7 @@ const insertTab = () => [
     pasteRow("paste-again", "paste.again", "pasteAgainLabel", (next, again) => again)),
   h("p", { "data-i18n": "insertNative" }),
   h("ul", {}, ...["nativeLink", "nativeSymbols", "nativeUnderline", "nativePage"].map((name) => h("li", { "data-i18n": name }))),
+  tableGroup({ h, button, word, row, target }),
 ];
 
 const TABS = [["text", "tabText", textTab], ["insert", "tabInsert", insertTab]];

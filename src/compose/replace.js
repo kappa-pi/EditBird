@@ -347,7 +347,7 @@
     const pad = end && end.padding ? end.br : null;
     const padParent = pad && pad.parentNode;
     if (pad) { pad.remove(); edge.endBr = true; }
-    const html = box.innerHTML;
+    const html = CS.sanitize.markup(box, true);
     if (pad) padParent.append(pad);
 
     // select the originals (this also clears a cell selection), one insertHTML
