@@ -121,10 +121,19 @@ test("file:, blob:, javascript: and relative addresses are removed", () => {
     { "address src": 3, "address href": 2 });
 });
 
-test("srcset is kept only when every address is allowed", () => {
-  unchanged("<img srcset=\"https://example.com/a.png 1x, https://example.com/b.png 2x\">");
-  const result = clean("<img srcset=\"https://example.com/a.png 1x, file:///tmp/b.png 2x\">");
-  assert.equal(result.html, "<img>");
+test("srcset, background, action and formaction are removed whatever their address", () => {
+  const remote = "https://example.com/a.png";
+  for (const [html, want, name] of [
+    [`<img src="${remote}" srcset="${remote} 1x">`, `<img src="${remote}">`, "srcset"],
+    [`<table background="${remote}"><tbody><tr><td background="${remote}" bgcolor="#ff0000">x</td></tr></tbody></table>`,
+      "<table><tbody><tr><td bgcolor=\"#ff0000\">x</td></tr></tbody></table>", "background"],
+    [`<div background="${remote}">x</div>`, "<div>x</div>", "background"],
+    [`<div action="${remote}" formaction="${remote}">x</div>`, "<div>x</div>", "action"],
+  ]) {
+    const result = clean(html, { keepUrls: [remote] });
+    assert.equal(result.html, want, html);
+    assert.ok(removedNames(result, "address").includes(name), html);
+  }
 });
 
 test("addresses in keepUrls pass unchanged", () => {
@@ -154,12 +163,19 @@ test("a data: picture in keepUrls still passes on img only", () => {
     `<img src="${url}"><a>x</a>`);
 });
 
-test("keepUrls cannot carry a file: address inside a srcset", () => {
-  const list = "https://example.com/a.png 1x, file:///tmp/b.png 2x";
+test("messagePictures keeps the address of a stored message's picture, on img src only", () => {
+  const url = "mailbox:///~/Inbox?number=1&part=1.2";
+  const html = `<img src="${url.replace(/&/g, "&amp;")}">`;
+  assert.equal(clean(html, { messagePictures: true }).html, html);
+  assert.equal(clean("<img src=\"imap://example.com/INBOX?part=1.2\">", { messagePictures: true }).html,
+    "<img src=\"imap://example.com/INBOX?part=1.2\">");
+  assert.equal(clean(html).html, "<img>");
+  assert.equal(clean(`<a href="${url}">x</a>`, { messagePictures: true }).html, "<a>x</a>");
+});
+
+test("keepUrls does not keep a srcset", () => {
+  const list = "imap://example.com/INBOX?part=1.2 1x";
   assert.equal(clean(`<img srcset="${list}">`, { keepUrls: [list] }).html, "<img>");
-  const kept = "imap://example.com/INBOX?part=1.2";
-  const html = `<img srcset="${kept} 1x">`;
-  assert.equal(clean(html, { keepUrls: [kept] }).html, html);
 });
 
 test("a link to a place inside the message stays", () => {

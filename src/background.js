@@ -25,7 +25,7 @@ function addEntry(entry, parentId) {
   for (const item of entry.items) addEntry(item, id);
 }
 
-let ready = Promise.resolve(), hidden = false;
+let ready = Promise.resolve(), hidden = false, pictured = true;
 function setUp() {
   ready = ready.then(async () => {
     const { open, language } = await settings();
@@ -34,19 +34,23 @@ function setUp() {
     await browser.composeAction.setPopup({ popup: open === "window" ? "" : null });
     await browser.menus.removeAll();
     for (const entry of MENU) addEntry(entry);
-    hidden = false;
+    [hidden, pictured] = [false, true];
   }).catch((e) => console.error(e));
   return ready;
 }
 
-// In a plain-text message the menu has no entries of the add-on.
+// In a plain-text message the menu has no entries of the add-on, and those of a picture are there
+// only on a picture.
 async function fitMenu(info, tab) {
   if (!tab || !info.contexts.includes("compose_body")) return;
   await ready;
   const plain = (await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false)) === true;
-  if (plain === hidden) return;
-  hidden = plain;
-  for (const entry of MENU) await browser.menus.update(idOf(entry), { visible: !plain });
+  const onPicture = info.mediaType === "image";
+  if (plain === hidden && onPicture === pictured) return;
+  [hidden, pictured] = [plain, onPicture];
+  for (const entry of MENU) {
+    await browser.menus.update(idOf(entry), { visible: !plain && (onPicture || entry.title !== "groupPicture") });
+  }
   await browser.menus.refresh();
 }
 
@@ -123,22 +127,55 @@ async function shortcut(name, tab) {
   if (!(await browser.runtime.sendMessage({ cs: "shortcut", name }).catch(() => false))) await act(name, tab, true);
 }
 
+// ---- the formatting the painter took: the same in every compose window ----
+async function painted(format, from) {
+  await browser.storage.session.set({ painted: format });
+  for (const tab of (await browser.tabs.query({})).filter((x) => x.type === "messageCompose" && x.id !== from)) {
+    browser.tabs.sendMessage(tab.id, { cs: "painted", format }).catch(() => {});
+  }
+}
+
+// ---- the check before sending ----
+// The window that names the pictures: one for a message.
+async function openSendCheck(tabId) {
+  const there = await browser.runtime.sendMessage({ cs: "send-check?", tabId }).catch(() => null);
+  if (there?.windowId) await browser.windows.update(there.windowId, { focused: true });
+  else await browser.windows.create({ type: "popup", url: browser.runtime.getURL(`ui/send/send.html?tab=${tabId}`), width: 480, height: 360 });
+}
+
 // ---- events, registered at once so that each of them wakes the page ----
 browser.runtime.onMessage.addListener((message, sender) => {
   // {cs: "hello"} from a compose script: does its window write plain text?
   if (message?.cs === "hello" && sender.tab) {
-    return browser.compose.getComposeDetails(sender.tab.id).then((details) => ({ plainText: !!details.isPlainText }));
+    return Promise.all([browser.compose.getComposeDetails(sender.tab.id), browser.storage.session.get("painted")])
+      .then(([details, found]) => ({ plainText: !!details.isPlainText, painted: found.painted ?? null }));
   }
+  if (message?.cs === "painted-format" && sender.tab) return painted(message.format, sender.tab.id);
   // {cs: "report"} from a compose script: what came of a command that no panel sent
   if (message?.cs === "report" && sender.tab) return report(sender.tab.id, message.result);
   if (message?.cs === "pin") return openPinned(message.windowId);
   if (message?.cs === "last-result") return lastResult(message.tabId);
   return undefined;
 });
-// A message sent right after a paste waits, 1 s at most, for the picture files that came with the clip.
+// Before a message leaves, its compose script waits for a paste that is not finished and looks at the
+// pictures. What it finds stops the send (option "sendCheck"); a message that lacks a picture of a paste
+// is never sent. The message itself is not changed here: a new body would take the undo history with it.
 browser.compose.onBeforeSend.addListener(async (tab) => {
-  const body = await browser.tabs.sendMessage(tab.id, { cs: "settled" }).catch(() => null);
-  return body ? { details: { body } } : {};
+  const answer = await browser.tabs.sendMessage(tab.id, { cs: "presend" }).catch(() => null);
+  if (!answer) return {};
+  let stop = answer.late > 0;
+  if (answer.stop && !answer.passed) {
+    const { settings } = await browser.storage.local.get("settings");
+    stop ||= validSettings(settings).sendCheck === "on";
+  }
+  if (!stop) return {};
+  openSendCheck(tab.id);
+  return { cancel: true };
+});
+// The popup of a compose window holds a port open as long as it is there.
+browser.runtime.onConnect.addListener((port) => {
+  const tabId = Number(/^popup:(\d+)$/.exec(port.name)?.[1]);
+  if (tabId) port.onDisconnect.addListener(() => { browser.tabs.sendMessage(tabId, { cs: "popup-closed" }).catch(() => {}); });
 });
 browser.menus.onClicked.addListener((info, tab) => act(info.menuItemId, tab));
 browser.menus.onShown.addListener(fitMenu);

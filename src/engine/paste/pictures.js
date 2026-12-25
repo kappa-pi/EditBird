@@ -12,6 +12,8 @@
 
   const RASTER = /^data:image\/(?:png|jpeg|jpg|gif|bmp|webp)(?:;[^;,]*)*,/i;
   const REMOTE = /^(?:https?|cid):/i;
+  // A picture of a stored message: the mail program's own paste leaves its address as it is.
+  const STORED = /^(?:mailbox|imap):/i;
   // A temporary file, as Office writes it. Only these are looked for in the RTF.
   const FILE = /^(?:file:|[a-z]:[\\/]|\\\\)/i;
   // One grey pixel, stretched to the size of the picture that is missing.
@@ -217,7 +219,7 @@
     const shown = new Set();
     for (const img of images) {
       const src = (img.getAttribute("src") || "").trim();
-      if (RASTER.test(src) || (REMOTE.test(src) && !isForeign(src, known))) {
+      if (RASTER.test(src) || STORED.test(src) || (REMOTE.test(src) && !isForeign(src, known))) {
         status.set(img, "kept");
         if (RASTER.test(src)) shown.add(src.slice(src.indexOf(",") + 1).replace(/\s+/g, ""));
         continue;

@@ -389,6 +389,45 @@
     }));
   }
 
+  // Character formatting of the text selected and the formatting of its paragraphs, in one step; at a
+  // caret the whole paragraph. Nothing is written instead: what shows then is the reader's own look.
+  register("format.clearAll", {
+    level: "C",
+    run(args, { range, cells }) {
+      const ranges = cells ? cells.map(rangeIn) : [range];
+      const found = ranges.flatMap((r) => CS.para.paragraphsIn(document.body, r));
+      const nodes = found.flat();
+      if (!nodes.length) return fail("no-block");
+      const run = document.createRange();
+      run.setStartBefore(nodes[0]);
+      run.setEndAfter(nodes[nodes.length - 1]);
+      const where = CS.island.of(document, run);
+      if (!where.ok) return fail("fence");
+      const blocks = found.filter((p) => !Array.isArray(p));
+      // the text, counted from the start of what is replaced
+      const [first] = where.target, parent = first.parentNode;
+      const at = (node, offset) => CS.char.offsetOf(parent, node, offset);
+      const start = at(parent, Array.prototype.indexOf.call(parent.childNodes, first));
+      const texts = ranges.map((r) => {
+        if (!r.collapsed) return [at(r.startContainer, r.startOffset) - start, at(r.endContainer, r.endOffset) - start];
+        const all = document.createRange();
+        all.setStartBefore(nodes[0]);
+        all.setEndAfter(nodes[nodes.length - 1]);
+        return [at(all.startContainer, all.startOffset) - start, at(all.endContainer, all.endOffset) - start];
+      });
+      return outcome(CS.door.replace(where.target, (view, map) => {
+        const before = view.innerHTML, copies = blocks.map(map);
+        for (const [from, to] of texts) CS.char.clear(view, Math.max(0, from), to);
+        for (const span of view.querySelectorAll("span[data-cs-style]")) {
+          // the mark of a character style whose look is gone
+          if (!span.getAttribute("style")) span.replaceWith(...span.childNodes);
+        }
+        for (const copy of copies) if (copy) CS.para.clearOwn(copy);
+        return view.innerHTML === before ? false : undefined;
+      }, { units: true }));
+    },
+  });
+
   register("para.space", {
     level: "C",
     run({ beforePt, afterPt }, { range, cells }) {
@@ -571,5 +610,5 @@
     },
   });
 
-  CS.commands = { register, run, isPlainText, setPlainText, has: (id) => registry.has(id) };
+  CS.commands = { register, run, isPlainText, setPlainText, has: (id) => registry.has(id), singleBlock, shownMargins };
 })((globalThis.CS = globalThis.CS || {}));

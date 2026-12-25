@@ -41,9 +41,11 @@
   ]);
 
   const URL_ATTRIBUTES = new Set([
-    "href", "src", "srcset", "background", "poster", "cite", "longdesc", "usemap",
-    "action", "formaction", "xlink:href",
+    "href", "src", "poster", "cite", "longdesc", "usemap", "xlink:href",
   ]);
+  // Never kept, whatever their address: further pictures the writer does not see, and targets of
+  // forms. The colour form of a background is bgcolor and stays.
+  const REMOVED_ATTRIBUTES = new Set(["srcset", "background", "action", "formaction"]);
 
   const SCHEMES = new Set(["http", "https", "mailto", "tel", "cid"]);
   // Not even keepUrls lets these through. data: still has to pass the picture rule.
@@ -53,16 +55,10 @@
   // eslint-disable-next-line no-control-regex
   const IGNORED = /[\u0000-\u0020\u00a0\u1680\u180e\u2000-\u2029\u205f\u3000]/g;
 
-  function addressAllowed(tag, attribute, value, keep) {
+  function addressAllowed(tag, attribute, value, keep, messagePictures) {
     const compact = value.replace(IGNORED, "");
     if (compact === "") return true;
     // Before keepUrls: every address of the list is looked at by itself.
-    if (attribute === "srcset") {
-      return value.split(",").every((entry) => {
-        const url = entry.trim().split(/\s+/)[0];
-        return url === "" || addressAllowed(tag, "src-candidate", url, keep);
-      });
-    }
     if (keep.has(value) && !NEVER_KEPT.test(compact)) return true;
     if (attribute === "usemap" && compact.startsWith("#")) return true;
     // A link to a place inside the message.
@@ -70,6 +66,8 @@
     const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(compact);
     if (!scheme) return false;
     const name = scheme[1].toLowerCase();
+    // A picture of a stored message, as the mail program's own paste leaves it.
+    if (messagePictures && tag === "img" && attribute === "src" && (name === "mailbox" || name === "imap")) return true;
     if (name === "data") return tag === "img" && attribute === "src" && RASTER_DATA.test(compact);
     // Thunderbird names the quoted message with cite="mid:...".
     if (name === "mid") return attribute === "cite";
@@ -201,9 +199,13 @@
         if (node.nodeName.toLowerCase() === "img" && /^(?:true|false)$/.test(getAttribute.call(node, name))) {
           data.forceKeepAttr = true;
         }
+      } else if (REMOVED_ATTRIBUTES.has(name)) {
+        report("address", name);
+        own();
+        data.keepAttr = false;
       } else if (URL_ATTRIBUTES.has(name) && data.allowedAttributes[name]) {
         const tag = node.nodeName.toLowerCase();
-        if (addressAllowed(tag, name, data.attrValue, keep)) {
+        if (addressAllowed(tag, name, data.attrValue, keep, entry.call.messagePictures)) {
           data.forceKeepAttr = true;
         } else {
           report("address", name);
@@ -217,7 +219,7 @@
   }
 
   function clean(html, options) {
-    const { window, keepUrls } = options || {};
+    const { window, keepUrls, messagePictures } = options || {};
     if (!window) throw new TypeError("clean() needs a window");
     const entry = instanceFor(window);
     const counts = new Map();
@@ -227,7 +229,7 @@
       counts.get(key).count += 1;
     };
     const handled = new Map();
-    entry.call = { report, keep: new Set(keepUrls || []), handled };
+    entry.call = { report, keep: new Set(keepUrls || []), messagePictures, handled };
     const input = String(html ?? "");
     let result;
     try {

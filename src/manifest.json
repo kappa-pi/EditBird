@@ -46,11 +46,17 @@
         "engine/table-style.js",
         "engine/table-models.js",
         "engine/check.js",
+        "engine/style.js",
+        "engine/painter.js",
+        "engine/picture.js",
         "compose/selection.js",
         "compose/replace.js",
         "compose/commands.js",
         "compose/state.js",
+        "compose/painter.js",
+        "compose/picture.js",
         "compose/paste-hook.js",
+        "compose/send-check.js",
         "compose/main.js"
       ]
     }
@@ -104,6 +110,14 @@
     "align-justify": {
       "suggested_key": { "default": "Alt+Shift+J" },
       "description": "__MSG_alignJustify__"
+    },
+    "painter-pick": {
+      "suggested_key": { "default": "Alt+Shift+G" },
+      "description": "__MSG_painterCopy__"
+    },
+    "painter-apply": {
+      "suggested_key": { "default": "Alt+Shift+B" },
+      "description": "__MSG_painterPaste__"
     }
   },
   "permissions": [

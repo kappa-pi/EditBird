@@ -129,6 +129,23 @@
     return true;
   }
 
+  // Makes a paragraph one that nobody formatted; answers the element that stands for it. A heading
+  // becomes a <p>; a list item, and a paragraph in one, keeps its place in the list. Its text is not looked at.
+  const PARAGRAPH = /^(text-align|text-indent|line-height|border|background|(margin|padding|border|background)-.*|margin|padding)$/;
+  const IN_LIST = /^(text-align|line-height|border|background|(border|background)-.*)$/;
+  function clearOwn(el) {
+    const mine = el.closest("li") ? IN_LIST : PARAGRAPH;
+    const names = CS.cssText.parseDecls(el.getAttribute("style") || "").map((d) => d.name).filter((name) => mine.test(name));
+    if (names.length) setStyle(el, Object.fromEntries(names.map((name) => [name, null])));
+    for (const name of ["align", "class", "data-cs-style"]) el.removeAttribute(name);
+    if (!/^H[1-6]$/.test(el.nodeName)) return el;
+    const p = el.ownerDocument.createElement("p");
+    for (const { name, value } of el.attributes) p.setAttribute(name, value);
+    p.append(...el.childNodes);
+    el.replaceWith(p);
+    return p;
+  }
+
   // The alignment a computed style shows. Covers what the align attribute gives (-moz-center) and the
   // writing direction.
   function alignOf(computed) {
@@ -221,6 +238,6 @@
 
   CS.para = {
     isBlock, blockOf, paragraphsIn, wrapLine, marginOf, setMargins, setSpace, alignOf, setAlign, lineSpacing,
-    setLineSpacing, setIndent, rule, formatAll,
+    setLineSpacing, setIndent, clearOwn, rule, formatAll,
   };
 })((globalThis.CS = globalThis.CS || {}));

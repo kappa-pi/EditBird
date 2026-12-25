@@ -166,6 +166,29 @@ async function suite() {
     caret(win);
     await fire(win, { html: "<p>one <b>two</b></p>", plain: "one two" });
     t.ok("paste.next default: the chosen mode is taken back", /<b>two<\/b>/.test(await changed(win, SOURCE)), html(win));
+    // A paste that stays with the mail program uses the choice up as well.
+    fixture(win, SOURCE);
+    caret(win);
+    await run(win, "paste.next", { mode: "keep" });
+    const left = await fire(win, { html: "<p>one <b>two</b></p>", plain: "one two" });
+    const after = await csEval(win, "return CS.pasteHook.next();");
+    t.ok("paste.next: a paste left to the mail program uses it up", left === false && after === null, { left, after });
+  });
+
+  // ---- pictures of a received message ----
+  // The mail program's own paste keeps their address and the stored draft carries it as it is.
+  await step("pictures of a received message", async () => {
+    const win = await freshWin();
+    const source = "mailbox:///~/Inbox?number=1&part=1.2&type=image/png&filename=a.png";
+    const other = "imap://someone@example.test:993/fetch%3EUID%3E/INBOX%3E1?part=1.2&filename=b.png";
+    const tag = (src) => `<img src="${src.replace(/&/g, "&amp;")}" width="20" height="20">`;
+    fixture(win, SOURCE);
+    caret(win);
+    const taken = await fire(win, { html: `<p>from a message ${tag(source)} and ${tag(other)} end</p>`, plain: "from a message" });
+    await changed(win, SOURCE);
+    const kept = [...editorDoc(win).querySelectorAll("img")].map((img) => img.getAttribute("src"));
+    t.ok("a taken paste keeps mailbox: and imap: pictures as the mail program does", taken === true
+      && kept.includes(source) && kept.includes(other), { taken, kept });
   });
 
   // ---- a local address is never left to the mail program ----
@@ -386,6 +409,50 @@ async function suite() {
       && countUndo(win).n === 1, h2);
   });
 
+  // ---- what the stored message keeps of the clips ----
+  await step("stored clips", async () => {
+    for (const name of ["excel", "word"]) {
+      const win = await freshWin();
+      fixture(win, SOURCE);
+      caret(win);
+      await csEval(win, "return await CS.commands.run('paste.next', {mode: 'keep'})");
+      await fire(win, clips[name]);
+      await changed(win, SOURCE);
+      const d = editorDoc(win);
+      const table = d.querySelector("table");
+      const shownWidth = table?.getBoundingClientRect().width;
+      // the columns with their padding, as the row without a merged cell shows them
+      const columns = [...(table?.rows[1]?.cells ?? [])].reduce((sum, cell) => sum + cell.clientWidth, 0);
+      const path = await sendLaterTo(win, `clip-${name}`);
+      eml.push(path);
+      const raw = readBinary(path).replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/g, (m, x) => String.fromCharCode(parseInt(x, 16)));
+      const source = raw.slice(raw.search(/<html/i), raw.search(/<\/html>/i));
+      const stored = new (mainWindow().DOMParser)().parseFromString(source, "text/html");
+      const withText = (tag, text) => [...stored.querySelectorAll(tag)].find((el) => el.textContent.replace(/\s+/g, " ").trim() === text);
+      const prop = (el, p) => (el ? el.style.getPropertyValue(p) : "");
+      t.ok(`${name} stored: no file: address`, !/file:/i.test(source), /.{80}file:.{80}/i.exec(source)?.[0]);
+      if (name === "excel") {
+        const title = withText("td", "TitleMerged"), item = withText("td", "Item");
+        const found = [title?.getAttribute("colspan"), title?.getAttribute("bgcolor"), prop(title, "font-size"), prop(title, "font-weight"),
+          prop(title, "color"), prop(title, "border-top-style"), item?.getAttribute("bgcolor")];
+        t.ok("excel stored: title font, fill, white bold text, borders and the merge",
+          JSON.stringify(found) === '["5","#1f3f7f","16pt","700","rgb(255, 255, 255)","solid","#ffe5cc"]', found);
+      } else {
+        const heading = withText("h1", "Heading One Test"), between = withText("p", "Between lists.");
+        t.ok("word stored: the fonts and the spacing of the style block", /Aptos Display/.test(prop(heading, "font-family"))
+          && prop(heading, "font-size") === "20pt" && prop(between, "line-height") === "115%" && prop(between, "margin-bottom") === "8pt",
+        [prop(heading, "font-family"), prop(heading, "font-size"), prop(between, "line-height"), prop(between, "margin-bottom")]);
+        const images = [...stored.querySelectorAll("img")].map((img) => img.getAttribute("src").slice(0, 4));
+        t.ok("word stored: the picture is a part of the message", images.length > 0 && images.every((src) => src === "cid:"), images);
+        const out = [...stored.querySelectorAll("p")].map((p) => (parseFloat(p.style.marginLeft) || 0) + (parseFloat(p.style.textIndent) || 0));
+        t.ok("word stored: no bullet stands left of the edge", out.every((x) => x >= 0), out);
+        // the clip's table is 360 px wide: columns of 160, 120 and 80
+        t.note(`word table: columns ${columns} px, the box with its borders ${shownWidth} px, in the clip 360 px`);
+        t.ok("word stored: the columns are as wide as in the clip, 2 px", Math.abs(columns - 360) <= 2, [columns, shownWidth]);
+      }
+    }
+  });
+
   // ---- nothing is waited for ----
   await step("a picture that never answers", async () => {
     const slow = "https://example.org/slow.png";
@@ -409,8 +476,7 @@ async function suite() {
     await fire(win, web("SENT"));
     const path = await sendLaterTo(win, "paste-unsized");
     t.ok("a message stored at once holds the paste", /end-SENT/.test(readBinary(path)), readBinary(path).slice(-900));
-    // width and height of such a picture are the matter of the check before sending
-    eml.push({ path, errors: ["img-size"] });
+    eml.push({ path, errors: ["img-size"] }); // nobody knows the size of a picture that did not load
   });
 
   await step("a picture file of the clip", async () => {

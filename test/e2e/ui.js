@@ -72,6 +72,9 @@ async function suite() {
     + ".dispatchEvent(new content.KeyboardEvent(n, {key: 'Enter', bubbles: true, cancelable: true}));";
   const DO = {
     click: "e.click();",
+    // what a browser sends for a double click
+    double: "e.click(); e.click(); e.dispatchEvent(new content.MouseEvent('dblclick', {bubbles: true}));",
+    set: "e.value = arg.value; fire(e, 'change');",
     type: "e.value = arg.value; fire(e, 'input'); " + ENTER,
     pick: "e.value = arg.value; if (e.value !== arg.value) throw new Error('no option ' + arg.value); fire(e, 'change');",
     space: "const a = d.getElementById('space-after'); e.value = arg.value[0]; fire(e, 'input'); a.value = arg.value[1]; fire(a, 'input'); " + ENTER,
@@ -197,6 +200,7 @@ async function suite() {
     ["subscript", ["click", "sub"], /<sub>|vertical-align: sub/],
     ["superscript", ["click", "sup"], /<sup>|vertical-align: super/],
     ["clear", ["click", "clear"], none("<b>"), { prepare: [["font.bold"]] }],
+    ["clear all", ["click", "clear-all"], none("(<b>|center)"), { prepare: [["font.bold"], ["para.align", { value: "center" }]] }],
     ["case", ["pick", "case", "upper"], /BETA/],
     ["colour swatch", ["click", "color-ff0000"], /color: (#ff0000|rgb\(255, 0, 0\))/],
     ["colour automatic", ["click", "color-auto"], none("color:"), { prepare: [["font.color", { color: "#ff0000" }]] }],
@@ -274,7 +278,7 @@ async function suite() {
       + "key('ArrowLeft'); const unnamed = [...d.querySelectorAll('button, input, select')].filter((x) => !(x.getAttribute('aria-label') "
       + "|| x.textContent.trim() || x.closest('label'))).map((x) => x.id); return {stops, right, end, round, tab, unnamed};");
     t.ok("keyboard: one tab stop in each row", got.stops.length > 5 && got.stops.every((n) => n <= 1), got);
-    t.ok("keyboard: arrow keys in a row", got.right === "italic" && got.end === "clear" && got.round === "bold", got);
+    t.ok("keyboard: arrow keys in a row", got.right === "italic" && got.end === "clear-all" && got.round === "bold", got);
     t.ok("keyboard: arrow keys in the tabs", got.tab === "tab-insert", got);
     t.ok("keyboard: every control has a name", got.unnamed.length === 0, got.unnamed);
     const h0 = html(win);
@@ -559,7 +563,115 @@ async function suite() {
     { before, after: [again.outerWidth, again.outerHeight, again.screenX, again.screenY] });
   });
 
+  // ---- the painter's button ----
+  const SOURCE = '<p><span style="color: #c00000"><b>alpha</b></span> one</p><p>beta gamma</p>';
+  const painter = (target) => csEval(target, "return CS.paint.mode()");
+  const drag = async (target, word) => {
+    const d = editorDoc(target), el = d.querySelectorAll("p")[1];
+    mouse(d, "mousedown", el, 0, 1, 0);
+    selText(d, word, word);
+    mouse(d, "mouseup", el, 0, 1, 0);
+    await sleep(500);
+  };
+  const isPainted = (target, word) => new RegExp(`c00000[^<]*<b>${word}`).test(html(target));
+  await step("painter button", async () => {
+    await fixture(win, SOURCE);
+    caretAt(editorDoc(win), "alpha", 2);
+    await sleep(500);
+    await act(pin, ["click", "painter"]);
+    await sleep(700);
+    const on = await inView(pin, "return d.getElementById('painter').getAttribute('aria-pressed');");
+    t.ok("painter: a click, pressed and on once", on === "true" && await painter(win) === "once", [on, await painter(win)]);
+    await drag(win, "beta");
+    t.ok("painter: the selection is painted, off again", isPainted(win, "beta") && await painter(win) === "idle" && countUndo(win).n === 1, html(win));
+    await fixture(win, SOURCE);
+    caretAt(editorDoc(win), "alpha", 2);
+    await sleep(500);
+    await act(pin, ["double", "painter"]);
+    await sleep(700);
+    t.ok("painter: a double click, on until Escape", await painter(win) === "locked", await painter(win));
+    await drag(win, "beta");
+    await drag(win, "gamma");
+    t.ok("painter: two selections painted, still on", isPainted(win, "beta") && isPainted(win, "gamma") && await painter(win) === "locked", html(win));
+    await sleep(500);
+    await inView(pin, "d.dispatchEvent(new content.KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));");
+    await sleep(700);
+    t.ok("painter: Escape in the panel ends it", await painter(win) === "idle", await painter(win));
+  });
+
+  // ---- the "Picture" tab ----
+  await step("picture tab", async () => {
+    const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4oKAARww4OQDxpwwBoePZqAAAAABJRU5ErkJggg==";
+    const values = (...ids) => inView(pin, "return arg.map((i) => d.getElementById(i).value);", ids);
+    const picture = () => editorDoc(win).querySelector("img");
+    const usable = () => inView(pin, "return [d.getElementById('picture-shadow').disabled, d.getElementById('picture-none').hidden];");
+    await fixture(win, `<p>alpha <img src="data:image/png;base64,${PNG}" alt="square" width="40" height="30"> end</p>`);
+    caretAt(editorDoc(win), "alpha", 2);
+    await act(pin, ["click", "tab-picture"]);
+    await sleep(900);
+    t.ok("picture tab: without a picture it says so", JSON.stringify(await usable()) === "[true,false]", await usable());
+    const range = editorDoc(win).createRange();
+    range.selectNode(picture());
+    editorDoc(win).defaultView.getSelection().removeAllRanges();
+    editorDoc(win).defaultView.getSelection().addRange(range);
+    await sleep(900);
+    t.ok("picture tab: shows the picture that is selected", JSON.stringify(await usable()) === "[false,true]"
+      && JSON.stringify(await values("picture-w", "picture-h")) === '["40","30"]', [await usable(), await values("picture-w", "picture-h")]);
+    const style = () => picture().getAttribute("style") || "", size = () => `${picture().getAttribute("width")}x${picture().getAttribute("height")}`;
+    // one after the other on the same picture: [name, actions, what is there then]
+    const STEPS = [
+      ["border", [["set", "picture-style", "dashed"], ["set", "picture-color", "#c00000"], ["type", "picture-width-pt", "1.5"]], () => style() === "border: 1.5pt dashed #c00000"],
+      ["shadow", [["click", "picture-shadow"]], () => /box-shadow/.test(style())],
+      ["shadow off", [["click", "picture-shadow"]], () => !/box-shadow/.test(style())],
+      ["corners", [["type", "picture-radius", "6"]], () => /border-radius: 6px/.test(style())],
+      ["width", [["type", "picture-w", "80"]], () => size() === "80x60"],
+      ["height", [["type", "picture-h", "30"]], () => size() === "40x30"],
+      ["height without the lock", [["click", "picture-lock"], ["type", "picture-h", "50"]], () => size() === "40x50"],
+      ["width in cm", [["click", "picture-lock"], ["set", "picture-unit", "cm"], ["type", "picture-w", "2"]], () => size() === "76x57"],
+      ["original size", [["click", "picture-original"]], () => size() === "4x3"],
+      ["no border", [["click", "picture-border-none"]], () => !/border:/.test(style())],
+      ["border by its button", [["click", "picture-border"]], () => /border: \d/.test(style())],
+    ];
+    for (const [name, actions, expect] of STEPS) {
+      const before = html(win), n0 = countUndo(win).n;
+      for (const action of actions) await act(pin, action);
+      await waitFor(expect, name, 5000, 50).catch(() => null);
+      await sleep(600);
+      t.ok(`picture tab: ${name}`, expect() && countUndo(win).n === n0 + 1 && html(win) !== before, [style(), size(), countUndo(win).n - n0]);
+    }
+    const saved = () => background("return (await b.storage.local.get(clone('borderStyles'))).borderStyles;");
+    const had = style();
+    await inView(pin, "d.getElementById('picture-name').value = 'thin';");
+    await act(pin, ["click", "picture-saved-save"]);
+    await sleep(500);
+    const kept = await saved();
+    t.ok("picture tab: a border is saved under a name", kept.length === 1 && kept[0].name === "thin" && (await values("picture-saved"))[0] === "thin", kept);
+    await act(pin, ["click", "picture-border-none"]);
+    await sleep(900);
+    await act(pin, ["click", "picture-saved-apply"]);
+    await waitFor(() => style() === had, "the saved border", 5000, 50).catch(() => null);
+    t.ok("picture tab: the saved border is put on", style() === had, [style(), had]);
+    await sleep(600);
+    await act(pin, ["click", "picture-saved-delete"]);
+    await sleep(500);
+    t.ok("picture tab: the saved border is deleted", (await saved()).length === 0, await saved());
+    await act(pin, ["set", "picture-unit", "px"]);
+    await act(pin, ["click", "tab-text"]);
+  });
+
   // ---- shortcuts ----
+  await step("Alt+Shift+G and B", async () => {
+    await fixture(win, SOURCE);
+    focusEditor(win);
+    caretAt(editorDoc(win), "alpha", 2);
+    await sleep(300);
+    pressKey(win, "G", { Alt: true, Shift: true });
+    await sleep(900);
+    selText(editorDoc(win), "beta", "beta");
+    pressKey(win, "B", { Alt: true, Shift: true });
+    await waitFor(() => isPainted(win, "beta"), "the formatting", 6000, 50).catch(() => null);
+    t.ok("shortcuts Alt+Shift+G and Alt+Shift+B: formatting copied and pasted", isPainted(win, "beta") && countUndo(win).n === 1, html(win));
+  });
   const KEYS = [
     ["Y", /background-color: (#ffff00|rgb\(255, 255, 0\))/],
     ["N", none("background"), [["font.highlight", { color: "#ffff00" }]]],
@@ -628,10 +740,10 @@ async function suite() {
   });
 
   // ---- the context menu ----
-  const openMenu = async () => {
+  const openMenu = async (on = "p") => {
     const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");
     focusEditor(win);
-    rightClick(d, d.querySelector("p"));
+    rightClick(d, d.querySelector(on));
     await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
     await sleep(200);
     return menu;
@@ -648,6 +760,35 @@ async function suite() {
     menu.hidePopup();
     const h1 = await changed(win, h0), n = countUndo(win).n;
     t.ok("menu: an entry runs its command", /text-align: right/.test(h1) && n === 1, { h1, steps: n });
+  });
+
+  await step("context menu: painter, clear all and pictures", async () => {
+    const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4oKAARww4OQDxpwwBoePZqAAAAABJRU5ErkJggg==";
+    // selects the text of an element and right-clicks it
+    const choose = async (on, name) => {
+      const d = editorDoc(win), el = d.querySelector(on);
+      if (on !== "img") d.defaultView.getSelection().selectAllChildren(el);
+      const menu = await openMenu(on), n0 = countUndo(win).n;
+      const item = ours(menu).find((e) => e.id.endsWith(`_${name}`));
+      const there = item && !item.hidden && !item.parentNode.parentNode.hidden;
+      item.doCommand();
+      menu.hidePopup();
+      await sleep(900);
+      return { there, steps: countUndo(win).n - n0 };
+    };
+    await fixture(win, SOURCE.replace("beta", "<i>beta</i>"));
+    const none = await choose("b", "painter-pick");
+    const one = await choose("i", "painter-apply");
+    t.ok("menu: copy and paste formatting", none.steps === 0 && one.steps === 1 && isPainted(win, "beta"), [none, one, html(win)]);
+    const all = await choose("p:last-child b", "clear-all");
+    t.ok("menu: clear all formatting", all.steps === 1 && html(win).endsWith("<p>beta gamma</p>"), [all, html(win)]);
+    await fixture(win, `<p>alpha <img src="data:image/png;base64,${PNG}" alt="square" width="40" height="30"> end</p>`);
+    const picture = () => editorDoc(win).querySelector("img").outerHTML;
+    for (const [name, expect] of [["picture-border", /border: 1pt solid #000000/], ["picture-shadow", /box-shadow/], ["picture-corners", /border-radius: 8px/],
+      ["picture-border-none", /^(?!.*border:)/], ["picture-size-original", /width="4" height="3"/]]) {
+      const got = await choose("img", name);
+      t.ok(`menu: ${name}`, got.there && got.steps === 1 && expect.test(picture()), [got, picture().slice(-160)]);
+    }
   });
 
   // ---- options and Greek ----
@@ -687,6 +828,33 @@ async function suite() {
   });
 
   // ---- the popup: numbers of the language, and all of it in the 600 px a popup gets ----
+  await step("painter button in the popup", async () => {
+    closeAll();
+    await background("await b.storage.local.set(clone({settings: {open: 'popup', language: 'en'}}));");
+    await sleep(600);
+    win = await freshWin();
+    await fixture(win, SOURCE);
+    caretAt(editorDoc(win), "alpha", 2);
+    await act(await openPopup(win), ["click", "painter"]);
+    await sleep(900);
+    t.note(`popup still open after the click on the painter: ${!!panelView(false)}`);
+    await closePopup();
+    await sleep(700);
+    t.ok("the popup is closed: the painter is off", await painter(win) === "idle", await painter(win));
+    await drag(win, "beta");
+    t.ok("painter in the popup: a selection after it closed is left as it is", !isPainted(win, "beta") && countUndo(win).n === 0, html(win));
+    caretAt(editorDoc(win), "alpha", 2);
+    await act(await openPopup(win), ["click", "painter"]);
+    await sleep(500);
+    const d = editorDoc(win), el = d.querySelectorAll("p")[1];
+    mouse(d, "mousedown", el, 0, 1, 0);
+    await closePopup();
+    await sleep(700);
+    selText(d, "beta", "beta");
+    mouse(d, "mouseup", el, 0, 1, 0);
+    await sleep(500);
+    t.ok("painter in the popup: a selection begun before it closed is painted", isPainted(win, "beta") && await painter(win) === "idle", html(win));
+  });
   for (const [lang, number, points] of [["en", "10.5", "8 pt"], ["el", "10,5", "8 στ."]]) {
     await step("popup " + lang, async () => {
       closeAll();

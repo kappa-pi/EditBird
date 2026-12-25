@@ -10,14 +10,14 @@ import test from "node:test";
 import vm from "node:vm";
 
 import { ACTIONS, MENU, PIN, TITLES } from "../../src/ui/shared/actions.js";
-import { BOUNDS, DEFAULTS, addRecent, validBounds, validRecent, validSettings } from "../../src/ui/shared/settings.js";
+import { BOUNDS, DEFAULTS, addRecent, validBounds, validRecent, validSettings, validBorderStyles } from "../../src/ui/shared/settings.js";
 import { FONTS, SIZES, follower, lineChoice, needsMark, parseColor, parseNumber, pressed, sentences, showNumber } from "../../src/ui/shared/view.js";
 
 const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
 const manifest = JSON.parse(read("manifest.json"));
 const en = JSON.parse(read("_locales/en/messages.json"));
 const el = JSON.parse(read("_locales/el/messages.json"));
-const UI = ["background.js", "ui/panel/panel.js", "ui/options/options.js",
+const UI = ["background.js", "ui/panel/panel.js", "ui/options/options.js", "ui/send/send.js",
   ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
 
 test("settings are checked when read", () => {
@@ -122,6 +122,8 @@ const commands = () => {
   const context = vm.createContext({ CS: {} });
   vm.runInContext(read("compose/commands.js"), context);
   vm.runInContext(read("compose/paste-hook.js"), context);
+  vm.runInContext(read("compose/painter.js"), context);
+  vm.runInContext(read("compose/picture.js"), context);
   return context.CS.commands;
 };
 
@@ -131,7 +133,7 @@ test("every action runs a command that exists and has a title", () => {
     assert.ok(known.has(id), `${name}: ${id}`);
     assert.ok(en[TITLES[name]], `title of ${name}`);
   }
-  const panel = [...read("ui/panel/panel.js").matchAll(/"((?:font|para|insert|message|paste)\.[A-Za-z]+)"/g)].map((m) => m[1]);
+  const panel = [...read("ui/panel/panel.js").matchAll(/"((?:font|para|insert|message|paste|painter|picture)\.[A-Za-z]+)"/g)].map((m) => m[1]);
   assert.ok(panel.length > 15);
   for (const id of panel) assert.ok(known.has(id), id);
   const entries = [];
@@ -167,7 +169,7 @@ test("both languages have the same texts, and every text that is named exists", 
       assert.ok(value.message.trim(), name);
     }
   }
-  const pages = read("ui/options/options.html");
+  const pages = read("ui/options/options.html") + read("ui/send/send.html");
   const named = new Set([...JSON.stringify(manifest).matchAll(/__MSG_(\w+)__/g),
     ...pages.matchAll(/data-i18n="(\w+)"/g)].map((m) => m[1]));
   const code = UI.map(read).join("\n");
@@ -176,7 +178,7 @@ test("both languages have the same texts, and every text that is named exists", 
   // no text that nothing names: the whole name stands in a source file, or its stem does
   const all = code + pages + JSON.stringify(manifest);
   for (const name of Object.keys(en)) {
-    const stem = name.match(/^(glyph_|case_)/)?.[1] ?? (/^align[A-Z]/.test(name) ? "`align$" : null);
+    const stem = name.match(/^(glyph_|case_|pictureLine_)/)?.[1] ?? (/^align[A-Z]/.test(name) ? "`align$" : null);
     assert.ok(all.includes(stem ?? name), `${name} is not used`);
   }
 });
@@ -189,4 +191,12 @@ test("lists of the panel are those of the commands", () => {
 
 test("no unsafe way to build a page", () => {
   for (const path of UI) assert.doesNotMatch(read(path), /innerHTML|insertAdjacentHTML|outerHTML|new Function|\beval\(/, path);
+});
+
+test("saved borders of pictures are checked when read", () => {
+  const good = { name: " Thin  red ", border: { width: 1, style: "solid", color: "#C00000" } };
+  assert.deepEqual(validBorderStyles([good, { name: "x", border: { width: 9, style: "solid", color: "#000000" } },
+    { name: "", border: good.border }, { name: "y", border: { width: 1, style: "groove", color: "#000000" } }, null]),
+  [{ name: "Thin red", border: { width: 1, style: "solid", color: "#c00000" } }]);
+  assert.deepEqual(validBorderStyles("no list"), []);
 });

@@ -171,7 +171,8 @@ test("every address a block loads is named under its preview", async () => {
   const page = await openPage({ data: stored([block("a", "A", hidden), BLOCKS[2]]) });
   const loads = page.$("preview-loads");
   await until(() => !loads.hidden, "addresses");
-  assert.deepEqual([...loads.querySelectorAll("li")].map((li) => li.textContent), ["https://example.com/a.png", "https://example.com/t.png"]);
+  // The srcset is taken away by the sanitiser and loads nothing.
+  assert.deepEqual([...loads.querySelectorAll("li")].map((li) => li.textContent), ["https://example.com/a.png"]);
   page.key("list", "End");
   await until(() => page.$("preview").textContent === "Plain words", "preview");
   assert.equal(loads.hidden, true);

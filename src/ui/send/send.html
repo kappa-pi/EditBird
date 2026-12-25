@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title data-i18n="sendTitle"></title>
+    <link rel="stylesheet" href="../panel/panel.css">
+  </head>
+  <body class="options">
+    <h1 data-i18n="sendTitle"></h1>
+    <p id="late" data-i18n="sendLate" hidden></p>
+    <p data-i18n="sendText"></p>
+    <ul id="pictures"></ul>
+    <div id="notice" role="status"></div>
+    <div class="row">
+      <button type="button" id="fix" data-i18n="sendFix" hidden></button>
+      <button type="button" id="anyway" data-i18n="sendAnyway"></button>
+      <button type="button" id="cancel" data-i18n="sendCancel"></button>
+    </div>
+    <script type="module" src="send.js"></script>
+  </body>
+</html>

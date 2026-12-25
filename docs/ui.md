@@ -14,9 +14,10 @@ All of it changes a message only by `{cs: "run", id, args}` to the compose tab, 
 
 ## Panel
 
-Two tabs. **Format text**: font, size (typed or from the list), grow, shrink, bold, italic, underline,
-strikethrough, subscript, superscript, clear, change case, font colour, highlight, alignment, indents,
-line spacing (multiple or exact), space before and after, horizontal line, and the format of the whole
+Three tabs. **Picture** (active when a picture is meant, see `docs/pictures.md`): border and saved
+borders, shadow, corners, size in px or cm. **Format text**: font, size (typed or from the list), grow, shrink, bold, italic, underline,
+strikethrough, subscript, superscript, clear, clear all, change case, font colour, highlight, alignment, indents,
+line spacing (multiple or exact), space before and after, horizontal line, the format painter, and the format of the whole
 message. **Insert**: says where the mail program's own features are (link, symbols, plain underline,
 page colour). Above that the group **Paste**: the mode of the next paste, and the last paste again in another
 mode (`docs/paste.md`).
@@ -58,7 +59,8 @@ window. Its size and place are stored (`toolBounds`).
 ## Context menu
 
 In the message, under the add-on's name: Font, Text highlight colour, Alignment, Line spacing, indent
-more and less, clear formatting, horizontal line, Paste (next paste and last paste again, each in three
+more and less, clear formatting, clear all formatting, copy and paste formatting, horizontal line, on a picture a "Picture"
+group (border, no border, shadow, corners, original size), Paste (next paste and last paste again, each in three
 modes), and opening the pinned window. The entries act on the
 selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden
 (`menus.onShown`). The entries do not show which formats are on.
@@ -76,6 +78,7 @@ The user changes them in the Add-ons Manager (gear menu, Manage Extension Shortc
 | Alt+Shift+S | strikethrough |
 | Alt+Shift+X | clear formatting |
 | Alt+Shift+L, M, R, J | align left, center, right, justify |
+| Alt+Shift+G, Alt+Shift+B | copy formatting, paste formatting |
 
 Bold, italic, underline, indent and font size already have keys of the mail program. Its keys, toolbar
 buttons and Format menu entries for bold, italic, underline, strikethrough, superscript and subscript
@@ -109,7 +112,8 @@ Checked against the compose window of the 153 series:
 
 | Key | Value |
 |---|---|
-| `settings` | `{language: "auto" \| "en" \| "el", open: "popup" \| "window", pasteWord, pasteExcel, pasteOther}`; the last three `"keep" \| "merge" \| "text"` |
+| `settings` | `{language: "auto" \| "en" \| "el", open: "popup" \| "window", pasteWord, pasteExcel, pasteOther, sendCheck}`; the paste modes `"keep" \| "merge" \| "text"`, `sendCheck` `"on" \| "off"` |
+| `borderStyles` | the saved borders of pictures, see `docs/pictures.md` |
 | `toolBounds` | `{left, top, width, height}` of the pinned window |
 | `recentColors` | up to eight `#rrggbb`, the last used first |
 

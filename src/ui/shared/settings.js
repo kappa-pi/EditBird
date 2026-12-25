@@ -4,17 +4,17 @@
 
 // What the add-on keeps in storage.local, checked when it is read. Pure.
 //   settings    {language: "auto" | "en" | "el", open: "popup" | "window",
-//                pasteWord, pasteExcel, pasteOther: "keep" | "merge" | "text"}
+//                pasteWord, pasteExcel, pasteOther: "keep" | "merge" | "text", sendCheck: "on" | "off"}
 //   toolBounds  {left, top, width, height} of the pinned window
 //   recentColors  ["#rrggbb", ...], the last used first
 
 export const PASTE_MODES = Object.freeze(["keep", "merge", "text"]);
 export const DEFAULTS = Object.freeze({
-  language: "auto", open: "popup", pasteWord: "keep", pasteExcel: "keep", pasteOther: "merge",
+  language: "auto", open: "popup", pasteWord: "keep", pasteExcel: "keep", pasteOther: "merge", sendCheck: "on",
 });
 const CHOICES = {
   language: ["auto", "en", "el"], open: ["popup", "window"],
-  pasteWord: PASTE_MODES, pasteExcel: PASTE_MODES, pasteOther: PASTE_MODES,
+  pasteWord: PASTE_MODES, pasteExcel: PASTE_MODES, pasteOther: PASTE_MODES, sendCheck: ["on", "off"],
 };
 
 export function validSettings(value) {
@@ -44,3 +44,20 @@ export function validRecent(value) {
   return [...new Set(value.filter((c) => typeof c === "string" && HEX.test(c)))].slice(0, RECENT_MOST);
 }
 export const addRecent = (list, color) => validRecent([color.toLowerCase(), ...validRecent(list)]);
+
+// The saved borders of pictures, as storage.local "borderStyles" holds them: at most 200 of
+// { name, border: { width in pt, style, color } }, one for each name.
+export const BORDER_STYLES_MOST = 200;
+export const PICTURE_BORDER_STYLES = Object.freeze(["solid", "dashed", "dotted", "double"]);
+export function validBorderStyles(value) {
+  const out = new Map();
+  for (const entry of Array.isArray(value) ? value : []) {
+    const name = typeof entry?.name === "string" ? entry.name.replace(/[\s\p{Cc}]+/gu, " ").trim() : "";
+    const { width, style, color } = entry?.border ?? {};
+    const hex = typeof color === "string" ? color.toLowerCase() : "";
+    if (!name || name.length > 100 || out.size >= BORDER_STYLES_MOST && !out.has(name)) continue;
+    if (!Number.isFinite(width) || width < 0.25 || width > 6 || !PICTURE_BORDER_STYLES.includes(style) || !HEX.test(hex)) continue;
+    out.set(name, { name, border: { width, style, color: hex } });
+  }
+  return [...out.values()];
+}

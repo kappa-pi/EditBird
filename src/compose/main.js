@@ -5,15 +5,20 @@
 // Compose script entry point: answers the messages of the other parts of the add-on.
 //   {cs: "run", id, args}  runs a command and answers {ok, steps, notice, error}; with typed: true
 //                          only while the message has the keyboard, else the answer is null
-//   {cs: "state"}          answers the formatting at the selection, and pasteNext, the mode chosen for
-//                          the next paste or null
+//   {cs: "state"}          answers the formatting at the selection, pasteNext, the mode chosen for the
+//                          next paste or null, and painter, the mode of the format painter
+//   {cs: "painted", format} the formatting the painter took in another window
+//   {cs: "popup-closed"}   the panel over this window was closed
+// The state also has picture, what the picture meant by the picture commands shows, or null.
 //   {cs: "plain"}          answers whether the window writes plain text
 //   {cs: "focus"}          gives the keyboard back to the message
-//   {cs: "settled"}        answers when no picture of a paste is on its way any more: null, or the HTML
-//                          to send instead when the window was locked before a picture was there
+//   {cs: "presend"}        the check before sending, see compose/send-check.js
+//   {cs: "pictures"}, {cs: "picture-go", n}, {cs: "picture-remove", n}, {cs: "picture-sizes"},
+//   {cs: "send-anyway"}    for the window of that check: what it found, go to one, remove one, write
+//                          the sizes that are missing, let the next send pass
 // takes over the mail program's own bold, italic, ... on a selection, and tells the background page
 // what came of it, {cs: "report", result}; and asks the background page once, {cs: "hello"}, whether
-// this window writes plain text.
+// this window writes plain text and what formatting the painter holds.
 (function (CS) {
   "use strict";
   if (typeof browser === "undefined" || !browser.runtime?.onMessage) return;
@@ -23,14 +28,26 @@
   CS.listening = true;
   if (first) browser.runtime.onMessage.addListener((message) => {
     if (message?.cs === "run") {
-      return Promise.resolve(message.typed && !document.hasFocus() ? null : CS.commands.run(message.id, message.args));
+      if (message.typed && !document.hasFocus()) return Promise.resolve(null);
+      const work = () => CS.commands.run(message.id, message.args);
+      return message.id.startsWith("painter.") ? CS.paint.during(work) : Promise.resolve(work());
     }
     if (message?.cs === "plain") return Promise.resolve(CS.commands.isPlainText() === true);
     if (message?.cs === "state") {
       const state = CS.state.read();
-      return Promise.resolve(state && { ...state, pasteNext: CS.pasteHook.next() });
+      return Promise.resolve(state && { ...state, pasteNext: CS.pasteHook.next(), painter: CS.paint.mode(), picture: CS.pictureCommands.state() });
     }
-    if (message?.cs === "settled") return CS.pasteHook.settled();
+    if (message?.cs === "painted") {
+      CS.paint.receive(message.format);
+      return Promise.resolve(true);
+    }
+    if (message?.cs === "popup-closed") return Promise.resolve(CS.paint.popupClosed());
+    if (message?.cs === "presend") return CS.sendCheck.presend();
+    if (message?.cs === "pictures") return CS.sendCheck.report();
+    if (message?.cs === "picture-go") return Promise.resolve(CS.sendCheck.show(message.n));
+    if (message?.cs === "picture-remove") return Promise.resolve(CS.sendCheck.remove(message.n));
+    if (message?.cs === "picture-sizes") return Promise.resolve(CS.sendCheck.size());
+    if (message?.cs === "send-anyway") return Promise.resolve(CS.sendCheck.pass());
     if (message?.cs === "focus") {
       window.focus();
       return Promise.resolve(true);
@@ -66,5 +83,8 @@
   const byStyle = () => document.body?.style.whiteSpace === "pre-wrap";
   const noAnswer = new Promise((resolve) => { setTimeout(resolve, 5000); });
   Promise.race([browser.runtime.sendMessage({ cs: "hello" }), noAnswer]).catch(() => null)
-    .then((answer) => CS.commands.setPlainText(answer?.plainText ?? byStyle()));
+    .then((answer) => {
+      CS.commands.setPlainText(answer?.plainText ?? byStyle());
+      if (answer?.painted) CS.paint.receive(answer.painted);
+    });
 })((globalThis.CS = globalThis.CS || {}));

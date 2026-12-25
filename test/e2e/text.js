@@ -197,6 +197,16 @@ async function suite() {
     P(red("ab ") + "<span style=\"color: #0000ff\">cd </span>ef<span style=\"color: #0000ff\"> gh</span>" + red(" ij")));
   await exact("clear in a paragraph with a format of its own", "<p style=\"font-size: 14pt\">abc def</p>", pick("def"), "font.clear", {},
     P(S("font-size: 14pt", "abc ") + "def"));
+  await exact("clear all: a part of a paragraph", '<p style="text-align: center; color: #ff0000; margin: 6pt 0pt 6pt 36pt"><b>abc def</b></p>', pick("def"), "format.clearAll", {},
+    '<p><b><span style="color: #ff0000">abc </span></b>def</p>');
+  await exact("clear all at a caret: the whole paragraph", '<p style="text-align: right">x</p><h1 style="color: #ff0000">abc <i>def</i></h1>', (d) => caretAt(d, "abc", 1), "format.clearAll", {},
+    '<p style="text-align: right">x</p><p>abc def</p>');
+  await exact("clear all over a heading, a paragraph and loose text", '<h2 align="center">one</h2><p style="line-height: 2; text-indent: 9pt"><i>two</i></p><b>three</b>', pick("one", "three"), "format.clearAll", {},
+    "<p>one</p><p>two</p>three");
+  await exact("clear all in a list", '<ul style="margin-left: 40pt"><li style="text-align: right"><b>one</b></li><li><i>two</i></li></ul>', pick("one", "two"), "format.clearAll", {},
+    '<ul style="margin-left: 40pt"><li>one</li><li>two</li></ul>');
+  await exact("clear all in a cell", '<table><tbody><tr><td><p style="text-align: center"><u>one</u></p></td><td><b>x</b></td></tr></tbody></table>', pick("one"), "format.clearAll", {},
+    "<table><tbody><tr><td><p>one</p></td><td><b>x</b></td></tr></tbody></table>");
   await exact("clear over two paragraphs", "<p style=\"color: #ff0000\"><b>one two</b></p><p><i>three four</i></p>", pick("two", "three"), "font.clear", {},
     "<p><b>" + red("one ") + "</b>two</p><p>three<i> four</i></p>");
   await exact("size in a coloured span keeps it", P(red("abc def")), pick("def"), "font.size", { pt: 14 }, P(red("abc " + S("font-size: 14pt", "def"))));

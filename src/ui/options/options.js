@@ -7,7 +7,7 @@
 import { localize, msg, useLanguage } from "../shared/i18n.js";
 import { validSettings } from "../shared/settings.js";
 
-const NAMES = ["language", "open", "pasteWord", "pasteExcel", "pasteOther"];
+const NAMES = ["language", "open", "pasteWord", "pasteExcel", "pasteOther", "sendCheck"];
 const choice = (name) => document.getElementById(name);
 
 async function show() {

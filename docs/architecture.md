@@ -50,6 +50,7 @@ spacing of its own).
 | `font.grow`, `font.shrink` | - | the next step of 8, 9, 10, 10.5, 11, 12, 14 ... 72 pt, for each run of one size |
 | `font.color` | `{color}` | `#rrggbb`, or `auto` to take the colour away |
 | `font.highlight` | `{color}` | `background-color` as `#rrggbb`, or `none` |
+| `format.clearAll` | - | takes the character formatting of the selected text and the formatting of its paragraphs away, one undo step; at a caret the whole paragraph. A heading becomes a `<p>`, a list stays a list. No value is written instead |
 | `font.clear` | - | takes character formatting away; links, pictures and the block's own layout stay |
 | `font.case` | `{mode}` | `upper`, `lower`, `sentence`, `title`, `toggle`: changes the text only; at a caret the word there |
 | `para.space` | `{beforePt, afterPt}` | `margin-top`, `margin-bottom` |
@@ -189,6 +190,14 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 `element.style`, which drops `mso-line-height-rule` and similar properties. Reading drops what a
 browser drops too: comments, declarations without a value (`color: ;`) and parts without a readable
 name. `CS.cssText.scan` counts them in `dropped`. Everything else survives a round trip.
+
+## Compose window: painter, pictures, sending
+
+| File | Commands or calls |
+|---|---|
+| `compose/painter.js` | `painter.*` (`docs/painter.md`) |
+| `compose/picture.js` | `picture.*` (`docs/pictures.md`) |
+| `compose/send-check.js` | `CS.sendCheck.presend()`, asked by `compose.onBeforeSend`; the window is `ui/send/` |
 
 ## Sanitiser
 

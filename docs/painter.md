@@ -7,7 +7,9 @@ style set also `CS.style`. No function throws, whatever it is given.
 
 | Function | What it does |
 |---|---|
-| `pick(node, offset, root, base, source)` | the format at a point, as plain data |
+| `pick(node, offset, root, base, source, rules)` | the format at a point, as plain data |
+| `UNDECLARED` | the `base` for `pick` that says "nobody declares it" |
+| `declaredAt(element, root, rules)`, `mustGo(element, format)` | the character part declared for the text directly in an element; whether an element declares something that a format takes away |
 | `validate(format)` | checks a format that comes from storage or another window |
 | `apply(root, range, format, opts)` | puts the format on a range |
 | `machine.initial()`, `machine.next(state, event)` | the states of the button |
@@ -26,6 +28,10 @@ style set also `CS.style`. No function throws, whatever it is given.
 `color` is `#rrggbb`, `highlight` is `#rrggbb` or `none`. `align` is `left`, `center`, `right` or
 `justify`. `lineSpacing` is a multiple (0.5 to 10) or `{exactPt}`. Lengths are in points.
 
+`"default"` stands for "nobody declares it" in `font`, `sizePt`, `color`, `align`, the spaces and the
+indents: painting it takes the declaration away and writes no value. The value that shows then is that of
+the reader's program, which the painter does not know.
+
 `validate(format)` returns `{ok, format, errors}`. A good format comes back as a clean copy with
 every field. A wrong value or an unknown field makes `ok` false, `format` null and `errors` the
 names of what is wrong.
@@ -34,23 +40,24 @@ names of what is wrong.
 
 | Argument | Content | Without it |
 |---|---|---|
-| `base` of `pick` | `{font, sizePt, bold, italic, underline, strike, script, color, highlight}`: what the mail program shows at that point (the computed style) | undeclared fields are `null` |
-| `opts.base` of `apply` | the same fields: what the mail program shows for text of the message that nobody formats | undeclared text counts as not bold, not italic, without lines, not raised and without highlight; its font, size and colour as not known |
+| `base` of `pick` | `UNDECLARED`, or `{font, sizePt, bold, italic, underline, strike, script, color, highlight}` | undeclared fields are `null` |
+| `rules` of `pick` | `rules(element)`: what the style sheets of the message declare for it, as a style text; it counts below the `style` attribute | style sheets are not read |
+| `opts.base` of `apply` | the same fields: what is declared round `root` | undeclared text counts as not bold, not italic, without lines, not raised and without highlight; its font, size and colour as not known |
 | `source` of `pick` | the range the user picked from, `{startNode, startOffset, endNode, endOffset}` | the paragraph part is read |
 | `opts.set` | the style set | styles are not applied, warning `style-set` |
 | `opts.margins(block)` | `{topPt, bottomPt}`: the space the program shows round a paragraph that declares none | `0pt`, warning `margins` |
 | `opts.paragraph` | `true` or `false`: with or without the paragraph part | the range decides |
 
-The two are the same for text in a plain paragraph. They differ in a heading or a link, whose size or
-colour comes from the mail program: `pick` needs the look there, `apply` that of the message body.
+Never a computed value of the window: its colours and font are the writer's own (light text on a dark
+ground, for example) and are wrong for the reader. With `UNDECLARED` the size of a heading and the colour
+of a link, which the mail program sets, stay `null`, as does a declared value that cannot be read.
 
 ## Reading
 
 `pick` reads what the message declares: inline styles (with the `font` and `background`
 shorthands), the tags `b`, `strong`, `i`, `em`, `u`, `ins`, `s`, `strike`, `del`, `sub`, `sup`,
 `mark`, `font`, `small`, `big`, and the look that headings and `th` cells have (bold, centred
-`th`). It does not read style sheets or computed styles, so what only a style sheet or the reader's
-program sets comes from `base`, or is `null`.
+`th`). It reads style sheets only through `rules` and never a computed style.
 
 - A point between two nodes means the text after it, or the last text when nothing follows.
 - The paragraph part is read when the source was a caret, held a whole paragraph or the end of one, or
@@ -103,7 +110,7 @@ written from memory and not measured against Word. Only fields that differ from 
 shows are written.
 
 - A line of loose text ended by `<br>` becomes a `<p>` without margins; the `<p>` stands in the place
-  of the `<br>`.
+  of the `<br>`. Not when the format has nothing to write on a paragraph; the text of a cell neither.
 - A list item, and a `<p>` in one, keeps its list indent: side margins and `text-indent` are not written.
 - Top and bottom margins are always written together. One that the paragraph does not declare comes from
   `opts.margins`.
@@ -173,6 +180,7 @@ at that moment (`{type, format}`).
 | `dblclick` | locked, `cursor-on` | locked, `cursor-on` | locked |
 | `selected` | - | idle, `apply`, `cursor-off` | locked, `apply` |
 | `esc`, `compose-closed` | - | idle, `cursor-off` | idle, `cursor-off` |
+| `typed`, `popup-closed` | - | idle, `cursor-off` | locked |
 | `source-gone` | - | idle, `cursor-off`, `notice` | idle, `cursor-off`, `notice` |
 
 `selected` means that a selection or a click in the message has ended. Effects are data:
@@ -180,3 +188,23 @@ at that moment (`{type, format}`).
 `{type: "notice", code}` with the codes `source-gone` and `no-format` (a click that brought no good
 format; the button stays idle). A browser sends two clicks before a double click; the machine ends
 `locked` after that sequence too, with the format of the double click.
+
+## In the compose window
+
+`compose/painter.js` registers `painter.pick` ("Copy formatting"), `painter.apply` ("Paste
+formatting"), `painter.click` and `painter.dblclick` (the panel's button) and `painter.stop`.
+
+- `pick` takes what the message declares at the start of the selection: styles, format elements and
+  attributes, and the message's own `<style>` (not rules inside `@media`). The rest is `"default"`, so a plain
+  paragraph painted onto a centred, indented or coloured one makes it plain. The message is the same in a
+  dark and in a light window.
+- A part of a paragraph whose own style declares what has to go: the declaration moves to the rest of the text.
+- `apply` writes through the door: one undo step. A selection inside a quote or signature is refused;
+  picking from there is allowed.
+- While the painter is on, a selection made with the mouse (or a click on a word) gets the formatting.
+  Escape in the message or the panel ends it. The panel's button shows pressed; nothing else marks it.
+- On once, it also ends with typing and when the popup closes, unless the mouse is down in the message at
+  that moment (the click that closes the popup is then the selection). A selection that takes nothing (a
+  quote, no word at the click) does not use it up.
+- The formatting taken goes to the background page, which hands it to the other compose windows.
+- For a message above 300,000 characters of HTML the panel says that it is working before painting starts.

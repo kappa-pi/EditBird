@@ -141,7 +141,9 @@
   // null (or "") removes every declaration of that name. An existing name is
   // replaced where its effective (last) declaration stands; earlier duplicates
   // go away. A new name is appended. A name that is not a property name is
-  // ignored, as in CSSStyleDeclaration.setProperty.
+  // ignored, as in CSSStyleDeclaration.setProperty. A value with a string or bracket that is not
+  // closed would take in what comes behind it: it goes when something does.
+  const isOpen = (d) => /["'(\\]/.test(d.value) && parseDecls(`${d.name}: ${d.value}; x: y`).length < 2;
   function setProps(text, changes) {
     let decls = parseDecls(text);
     for (const [rawName, rawValue] of Object.entries(changes)) {
@@ -163,7 +165,7 @@
       if (last < 0 && next) result.push(next);
       decls = result;
     }
-    return serializeDecls(decls);
+    return serializeDecls(decls.filter((d, i) => i === decls.length - 1 || !isOpen(d)));
   }
 
   // Splits one value at top level: on white space, or on the given character.

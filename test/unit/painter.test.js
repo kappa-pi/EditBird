@@ -82,6 +82,45 @@ test("pick fills with the base what nobody declares, and only that", () => {
   assert.deepEqual([odd.bold, odd.sizePt, odd.color, "other" in odd], [null, null, "#ff0000", false]);
 });
 
+test("pick: with UNDECLARED as the base what nobody declares is the default, not a value", () => {
+  const root = make('<p>plain <a href="https://example.org/">link</a></p><h2>head</h2><p style="color: var(--x); text-align: center; margin-left: 2em">odd</p>');
+  const none = (word) => P.pick(...find(root, word), root, P.UNDECLARED);
+  assert.deepEqual(none("plain").char, { font: "default", sizePt: "default", bold: false, italic: false, underline: false, strike: false,
+    script: "none", color: "default", highlight: "none" });
+  assert.deepEqual({ ...none("plain").para }, { ...P.UNDECLARED.para, styleId: null });
+  // the mail program sets these, and what is declared in a way that is not read is left alone
+  assert.equal(none("head").char.sizePt, null);
+  assert.equal(none("link").char.color, null);
+  assert.deepEqual([none("odd").char.color, none("odd").para.align, none("odd").para.indentLeftPt], [null, "center", null]);
+  assert.ok(P.validate(none("plain")).ok);
+  assert.equal(P.validate({ char: { bold: "default" } }).ok, false);
+});
+
+test("pick: the style sheets of the message count below the style of the element", () => {
+  const root = make('<p class="house">one <b style="color: #ff0000">two</b></p>');
+  const rules = (el) => (el.className === "house" ? "color: #1f4e79; font-family: Verdana; margin-left: 24pt; text-align: center" : "");
+  const from = (word) => P.pick(...find(root, word), root, P.UNDECLARED, undefined, rules);
+  assert.deepEqual([from("one").char.color, from("one").char.font, from("one").para.indentLeftPt, from("one").para.align], ["#1f4e79", "Verdana", 24, "center"]);
+  assert.equal(from("two").char.color, "#ff0000");
+  assert.equal(P.pick(...find(root, "one"), root, P.UNDECLARED).char.color, "default");
+});
+
+test("the default takes away and writes nothing", () => {
+  const plain = P.validate(P.UNDECLARED.para ? { char: Object.fromEntries(Object.entries(P.UNDECLARED).filter(([k]) => k !== "para")), para: P.UNDECLARED.para } : {}).format;
+  const styled = '<p style="font-family: Georgia; font-size: 14pt; color: #c00000; text-align: center; margin: 6pt 0pt 6pt 36pt; text-indent: 9pt">one two <b>three</b></p>';
+  const bare = (html, a, b) => paint(html, a, b, plain, { base: undefined, margins: () => ({ topPt: 12, bottomPt: 12 }) }).html;
+  assert.equal(bare(styled, "one", "three"), "<p>one two three</p>");
+  assert.equal(bare('<p>one <span style="color: #c00000; font-size: 20pt">two</span> <font face="Georgia" color="#008000">three</font></p>', "one", "three"), "<p>one two three</p>");
+  assert.match(bare(styled, "two", "two"), /^<p style="text-align: center[^"]*"><span style="[^"]*#c00000[^"]*">one <\/span>two<span/);
+  // loose text and the text of a cell get no paragraph for nothing
+  for (const html of ["one two three<br>", "<table><tbody><tr><td>one two three</td></tr></tbody></table>"]) assert.equal(bare(html, "one", "three"), html);
+  // a table and a list lose it, and the rest of their text gets it back
+  assert.equal(bare('<table style="color: #c00000"><tbody><tr><td>one two three</td><td>x</td></tr></tbody></table>', "one", "three"),
+    '<table><tbody><tr><td>one two three</td><td><span style="color: #c00000">x</span></td></tr></tbody></table>');
+  // what is declared round the root stays, and is said
+  assert.deepEqual(paint("<p>one two three</p>", "one", "three", plain, { base: { ...BASE, color: "#c00000" } }).result.warnings, ["kept"]);
+});
+
 test("pick: the align attribute of a table places the table, not its text", () => {
   const root = make('<table align="center"><tbody><tr><td>cell</td><td align="right">own</td></tr></tbody></table>'
     + '<div align="center"><p>block</p></div><table style="text-align: center"><tbody><tr><td>css</td></tr></tbody></table>');
@@ -613,9 +652,41 @@ test("the format lives in the state, checked and as data", () => {
   assert.deepEqual(bad, { state: { mode: "idle", format: null }, effects: [{ type: "notice", code: "no-format" }] });
 });
 
+test("typing and a closed popup end the painter that is on once, not the locked one", () => {
+  const { machine } = P, format = F({ bold: true });
+  for (const type of ["typed", "popup-closed"]) {
+    assert.equal(machine.next({ mode: "once", format }, { type }).state.mode, "idle");
+    assert.equal(machine.next({ mode: "locked", format }, { type }).state.mode, "locked");
+    assert.deepEqual(machine.next(machine.initial(), { type }).effects, []);
+  }
+});
+
 test("a state without a good format is idle", () => {
   for (const state of [{ mode: "locked" }, { mode: "once", format: null }, { mode: "locked", format: { char: { bold: 1 } } }]) {
     assert.deepEqual(P.machine.next(state, { type: "selected" }), { state: { mode: "idle", format: null }, effects: [] });
     assert.equal(P.machine.next(state, { type: "click", format }).state.mode, "once");
   }
+});
+
+test("a plain paragraph painted onto a centred and indented one makes it plain", () => {
+  const source = make("<p>plain source</p>");
+  const para = { align: "left", lineSpacing: "normal", spaceBeforePt: 0, spaceAfterPt: 0, indentLeftPt: 0, indentRightPt: 0, firstLinePt: 0 };
+  const picked = P.pick(...find(source, "plain"), source, { ...BASE, para });
+  assert.deepEqual([picked.para.align, picked.para.indentLeftPt, picked.para.lineSpacing], ["left", 0, "normal"]);
+  assert.equal(P.validate(picked).ok, true);
+  const shown = () => ({ align: "left", spaceBeforePt: 0, spaceAfterPt: 0, indentLeftPt: 0, indentRightPt: 0, firstLinePt: 0 });
+  const target = make("<p style=\"text-align: center; margin-left: 36pt; line-height: 2; margin-top: 0pt; margin-bottom: 0pt\">target</p>");
+  const result = P.apply(target, over(target, "target"), picked, { base: BASE, shown });
+  assert.equal(result.changed, true);
+  assert.equal(target.innerHTML, "<p style=\"text-align: left; margin-left: 0pt; margin-top: 0pt; margin-bottom: 0pt;\">target</p>".replace(/;">/, "\">"));
+  // what already looks like the source is left alone
+  const same = make("<p>target</p>");
+  assert.equal(P.apply(same, over(same, "target"), picked, { base: BASE, shown }).changed, false);
+  assert.equal(same.innerHTML, "<p>target</p>");
+});
+
+test("pick without base.para leaves the paragraph fields that are not declared empty", () => {
+  const source = make("<p>plain source</p>");
+  const picked = P.pick(...find(source, "plain"), source, BASE);
+  assert.deepEqual([picked.para.align, picked.para.indentLeftPt], [null, null]);
 });

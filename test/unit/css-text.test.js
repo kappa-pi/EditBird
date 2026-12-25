@@ -294,3 +294,10 @@ test("long runs of white space are read in one pass", () => {
   assert.equal(css.parseDecls("font-family: a  b \n\n  c")[0].value, "a  b c");
   assert.deepEqual(css.parseDecls("color: red  !  important"), [{ name: "color", value: "red", important: true }]);
 });
+
+test("setProps: a string that is not closed does not take in new declarations", () => {
+  const once = css.setProps("color: red; content: '\\'", { "margin-top": "0pt" });
+  assert.equal(once, "color: red; margin-top: 0pt");
+  assert.equal(css.setProps(once, { "margin-top": "0pt" }), once);
+  assert.equal(css.setProps("content: ';'; width: 1px", { color: "red" }), "content: ';'; width: 1px; color: red");
+});

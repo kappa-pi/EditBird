@@ -23,7 +23,7 @@
   const READ_MS = 1000;
 
   let stored = {};
-  let nextMode = null; // from paste.next, until a paste is taken or another mode is chosen
+  let nextMode = null; // from paste.next, for the next paste outside quote and signature
   let ownCopy = ""; // the text of the last copy made in this message, without its spaces
   // The last paste: {clip, before, after, saved}. Gone with the next edit.
   let last = null;
@@ -165,7 +165,8 @@
 
   // ---- picture files of the clip ----
   let reading = Promise.resolve(); // done when no picture file is being read
-  let owed = []; // [placeholder, address]: pictures that came while the window was locked for sending
+  let owed = []; // [placeholder, html]: pictures that came while the window was locked, as for sending
+  let landing = Promise.resolve(); // done when these are in the message
   const dataUrlOf = (file) => new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve({ name: file.name, type: file.type, dataUrl: reader.result });
@@ -198,43 +199,50 @@
     result.pictures.forEach(({ status }, i) => {
       if (status === "placeholder") left += 1;
       if (status !== "file" || !placed[i].isConnected) return;
-      if (locked) {
-        owed.push([placed[i], images[i].getAttribute("src")]);
-        return;
-      }
-      const range = document.createRange();
-      range.selectNode(placed[i]);
-      CS.sel.set([[range.startContainer, range.startOffset, range.endContainer, range.endOffset]]);
-      inserting = true;
-      try {
-        if (document.execCommand("insertHTML", false, images[i].outerHTML)) steps += 1;
-        else left += 1;
-      } finally {
-        inserting = false;
-      }
+      if (locked) owed.push([placed[i], images[i].outerHTML]);
+      else if (put(placed[i], images[i].outerHTML)) steps += 1;
+      else left += 1;
     });
+    if (locked) landing = land();
     CS.sel.restore(caret);
     return { ...answer, steps, warnings: answer.warnings.filter((id) => left || id !== "picture-missing") };
   }
 
-  // For a message about to be sent: waits for the pictures. The window is locked then and the editor
-  // takes nothing, so the answer is the whole message with them, or null when it holds them already.
-  async function settled() {
-    await reading;
+  // Puts a picture in the place of its placeholder.
+  function put(placeholder, html) {
+    const range = document.createRange();
+    range.selectNode(placeholder);
+    CS.sel.set([[range.startContainer, range.startOffset, range.endContainer, range.endOffset]]);
+    inserting = true;
+    try {
+      return document.execCommand("insertHTML", false, html);
+    } finally {
+      inserting = false;
+    }
+  }
+
+  // The window is locked while a message is sent or saved: the pictures owed wait for its end.
+  async function land() {
+    while (!document.queryCommandEnabled("insertHTML")) await new Promise((resolve) => { setTimeout(resolve, 50); });
     const due = owed.filter(([img]) => img.isConnected);
     owed = [];
-    if (!due.length) return null;
-    const copy = document.documentElement.cloneNode(true);
-    const all = [...document.querySelectorAll("img")], copies = copy.querySelectorAll("img");
-    for (const [img, address] of due) copies[all.indexOf(img)].setAttribute("src", address);
-    return copy.outerHTML;
+    if (!due.length) return;
+    const caret = CS.sel.save();
+    for (const [img, html] of due) put(img, html);
+    CS.sel.restore(caret);
+  }
+
+  // For a message about to be sent: waits for the pictures and says how many the message still lacks,
+  // because the editor takes nothing before the sending has ended.
+  async function settled() {
+    await reading;
+    return owed.filter(([img]) => img.isConnected).length;
   }
 
   const tell = (result) => browser.runtime?.sendMessage({ cs: "report", result }).catch((e) => console.error(e));
 
   // A paste or drop that the add-on does itself: the answer goes to the panel.
   function take(event, clip, mode, range) {
-    nextMode = null;
     event.preventDefault();
     event.stopImmediatePropagation();
     let result;
@@ -255,6 +263,13 @@
     waiting = { clip, before: snapshot(), saved: CS.sel.save() };
   }
 
+  // The mode chosen for the next paste is used up by it, whether the add-on takes that paste or not.
+  function chosenOnce() {
+    const chosen = nextMode;
+    nextMode = null;
+    return chosen;
+  }
+
   function onPaste(event) {
     if (!event.clipboardData || isPlain()) return;
     const s = getSelection();
@@ -262,7 +277,7 @@
     let range = s.getRangeAt(0).cloneRange();
     if (fenced(range)) return;
     const clip = readClip(event.clipboardData);
-    const mode = takenAs(clip, nextMode);
+    const mode = takenAs(clip, chosenOnce());
     if (!mode) {
       if (clip.html || clip.plain) leave(clip);
       return;
@@ -283,7 +298,7 @@
     const point = document.caretPositionFromPoint(event.clientX, event.clientY);
     if (!point || !document.body.contains(point.offsetNode) || CS.island.fenceOf(point.offsetNode)) return;
     const clip = readClip(event.dataTransfer);
-    const mode = takenAs(clip, nextMode);
+    const mode = takenAs(clip, chosenOnce());
     if (!mode) return;
     const range = document.createRange();
     range.setStart(point.offsetNode, point.offset);
@@ -354,6 +369,7 @@
     }
   }
 
-  // next(): the mode chosen for the next paste, or null. settled(): see above.
-  CS.pasteHook = { next: () => nextMode, settled };
+  // next(): the mode chosen for the next paste, or null. settled(): see above. landed(): done when no
+  // picture is owed.
+  CS.pasteHook = { next: () => nextMode, settled, landed: () => landing };
 })((globalThis.CS = globalThis.CS || {}));

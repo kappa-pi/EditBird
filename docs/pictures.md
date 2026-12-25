@@ -84,3 +84,42 @@ that takes the mark away leaves an ordinary table, which looks the same.
 
 `needsCompress()` says yes above 2 MiB, and above 200 KiB when the file has more than 2 bytes for
 each pixel of the size it is shown at.
+
+## The commands
+
+`compose/picture.js` registers `picture.border` (`{width, style, color}` or `{none: true}`),
+`picture.shadow` (`{on}`), `picture.corners` (`{radius}` in px) and `picture.size`
+(`{width, height, unit: "px" | "cm" | "mm" | "in" | "pt" | "%", lock, original}`; `%` is of the size of the
+file). Any other unit, and a side that is no number above 0, is refused. Each changes one picture through the door, as
+one undo step: the one under the context menu, else the one picture the selection holds. A picture of a
+quote or signature is refused.
+
+A command changes only its own declarations of the style; alignment, wrapping and margins stay. A size
+is written as `width` and `height` attributes and takes CSS sizes away; the caption block of the picture
+gets the same width. A side is 10,000 px at most; a locked size keeps its ratio then. A picture that did
+not load has the ratio its own `width` and `height` give; without them a size needs both sides. Shadow (`2pt 2pt 4pt #808080`) and rounded corners are style that classic Outlook
+does not show; the panel says so once for a window when corners are first set.
+
+The panel saves borders under a name in `storage.local` `borderStyles`:
+`[{name, border: {width, style, color}}]`, at most 200.
+
+## Before sending
+
+`compose/send-check.js` looks at the pictures and changes nothing: not the message, not its undo history
+or selection, and not what is sent. `presend()` answers `{pictures, stop, passed, late, ms}`.
+
+| Kind | Pictures | Stops the send |
+|---|---|---|
+| `address` | `file:`, `blob:`, `mailbox:`, `imap:`, also in a quote: only this computer has them | yes |
+| `unloaded` | the writer's, not from the web, that did not load | yes |
+| `size` | the writer's, loaded, without `width` or `height`; not one with a width in percent | yes |
+| `remote` | the writer's, from the web, that did not load here | no |
+
+The window (`ui/send/`) lists them with the reason: go to it, remove it, write the sizes, send anyway,
+cancel. "Write the sizes" writes `width` and `height` as shown, as one undo step. A picture that did not
+load never gets a size: the box in its place says nothing about it. "Send anyway" lets the next send of
+that message pass when the message is still the one that the window looked at. The window closes with its
+message. The option `sendCheck` switches the stop off.
+
+A picture of a message that is shown has a `mailbox:` or `imap:` address when it is copied. The compose
+window cannot load it, the mail program does not send it along, and a compose script cannot read it.

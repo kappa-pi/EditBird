@@ -83,6 +83,9 @@
   "superscript": {
     "message": "Superscript"
   },
+  "clearAll": {
+    "message": "Clear all formatting, also of the paragraph"
+  },
   "clearFormatting": {
     "message": "Clear formatting"
   },
@@ -481,5 +484,167 @@
   },
   "modeText": {
     "message": "text only"
+  },
+  "painterCopy": {
+    "message": "Copy formatting"
+  },
+  "painterPaste": {
+    "message": "Paste formatting"
+  },
+  "formatPainterHint": {
+    "message": "Format painter. Click: the next selection gets this formatting. Double-click: every selection, until Escape or this button."
+  },
+  "errorNoFormat": {
+    "message": "No formatting has been copied yet."
+  },
+  "noticePainterPicked": {
+    "message": "Formatting copied."
+  },
+  "noticePainterKept": {
+    "message": "Some formatting of the text could not be changed."
+  },
+  "noticePainterStyle": {
+    "message": "The copied style could not be applied; the rest was."
+  },
+  "noticePainterNoWord": {
+    "message": "There is no word at the cursor to format."
+  },
+  "working": {
+    "message": "Working…"
+  },
+  "tabPicture": {
+    "message": "Picture"
+  },
+  "groupPicture": {
+    "message": "Picture"
+  },
+  "pictureBorder": {
+    "message": "Border (1 pt)"
+  },
+  "pictureBorderNone": {
+    "message": "No border"
+  },
+  "pictureShadow": {
+    "message": "Shadow"
+  },
+  "pictureCorners": {
+    "message": "Rounded corners"
+  },
+  "pictureOriginal": {
+    "message": "Original size"
+  },
+  "errorNoPicture": {
+    "message": "Right-click a picture, or select one."
+  },
+  "noticePictureCorners": {
+    "message": "Classic Outlook shows the border only, not rounded corners or a shadow."
+  },
+  "pictureBorderGroup": {
+    "message": "Border"
+  },
+  "pictureWidthPt": {
+    "message": "Width (pt)"
+  },
+  "pictureLineStyle": {
+    "message": "Line style"
+  },
+  "pictureLine_solid": {
+    "message": "Solid"
+  },
+  "pictureLine_dashed": {
+    "message": "Dashed"
+  },
+  "pictureLine_dotted": {
+    "message": "Dotted"
+  },
+  "pictureLine_double": {
+    "message": "Double"
+  },
+  "pictureColor": {
+    "message": "Colour"
+  },
+  "pictureSaved": {
+    "message": "Saved borders"
+  },
+  "pictureSavedApply": {
+    "message": "Put the saved border on the picture"
+  },
+  "pictureDelete": {
+    "message": "Delete"
+  },
+  "pictureName": {
+    "message": "Name"
+  },
+  "pictureSave": {
+    "message": "Save border"
+  },
+  "pictureEffects": {
+    "message": "Effects"
+  },
+  "pictureCornerPx": {
+    "message": "Corners (px)"
+  },
+  "pictureSizeGroup": {
+    "message": "Size"
+  },
+  "pictureWidth": {
+    "message": "Width"
+  },
+  "pictureHeight": {
+    "message": "Height"
+  },
+  "pictureUnit": {
+    "message": "Unit"
+  },
+  "pictureLock": {
+    "message": "Keep the ratio"
+  },
+  "sendTitle": {
+    "message": "The message was not sent"
+  },
+  "sendText": {
+    "message": "Look at these pictures. To send all the same, press “Send anyway” and then Send again in the message."
+  },
+  "sendLate": {
+    "message": "A pasted picture was still being read when you pressed Send. It is in the message now: press Send again."
+  },
+  "sendIsLocal": {
+    "message": "It is only on this computer and will not arrive."
+  },
+  "sendIsUnloaded": {
+    "message": "It could not be loaded and may not arrive."
+  },
+  "sendIsUnsized": {
+    "message": "It has no size and may look different in Outlook."
+  },
+  "sendIsRemote": {
+    "message": "It is on the web and was not loaded here."
+  },
+  "sendFix": {
+    "message": "Write the sizes"
+  },
+  "sendGo": {
+    "message": "Go to the picture"
+  },
+  "sendRemove": {
+    "message": "Remove it"
+  },
+  "sendAnyway": {
+    "message": "Send anyway"
+  },
+  "sendCancel": {
+    "message": "Cancel"
+  },
+  "sendNoneLeft": {
+    "message": "No such picture is left. The message can be sent."
+  },
+  "optionsSendCheck": {
+    "message": "Stop sending a message with pictures that will not arrive"
+  },
+  "optionOn": {
+    "message": "On"
+  },
+  "optionOff": {
+    "message": "Off"
   }
 }

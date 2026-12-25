@@ -20,6 +20,18 @@
   const ALIGNMENTS = ["left", "center", "right", "justify"];
   const SCRIPTS = ["sub", "sup", "none"];
   const CHAR_FIELDS = ["font", "sizePt", "bold", "italic", "underline", "strike", "script", "color", "highlight"];
+  // What a format says of a field that nobody declares: painting it takes the declaration away and
+  // writes nothing, as the value would be the look of the window the message is written in.
+  const DEFAULT = "default";
+  const HAS_DEFAULT = new Set(["font", "sizePt", "color", "align", "spaceBeforePt", "spaceAfterPt", "indentLeftPt", "indentRightPt", "firstLinePt"]);
+  // The base for pick that says so: text that nobody formats.
+  const UNDECLARED = Object.freeze({
+    font: DEFAULT, sizePt: DEFAULT, bold: false, italic: false, underline: false, strike: false, script: "none", color: DEFAULT, highlight: "none",
+    para: Object.freeze({
+      align: DEFAULT, lineSpacing: "normal", spaceBeforePt: DEFAULT, spaceAfterPt: DEFAULT,
+      indentLeftPt: DEFAULT, indentRightPt: DEFAULT, firstLinePt: DEFAULT,
+    }),
+  });
   const PARA_FIELDS = ["align", "lineSpacing", "spaceBeforePt", "spaceAfterPt", "indentLeftPt", "indentRightPt", "firstLinePt", "styleId"];
   const NUMBERS = {
     sizePt: [1, 400], spaceBeforePt: [0, 400], spaceAfterPt: [0, 400], indentLeftPt: [0, 1000],
@@ -34,7 +46,9 @@
 
   // ---- a format as data --------------------------------------------------------
 
+  // "normal": the line spacing of the font, for a paragraph that is to lose its own.
   function lineSpacingOf(value) {
+    if (value === "normal") return value;
     if (typeof value === "number") return value >= 0.5 && value <= 10 ? round(value) : null;
     if (!isObject(value) || Object.keys(value).join() !== "exactPt") return null;
     const pt = value.exactPt;
@@ -48,6 +62,7 @@
 
   // One field in its plain form, or null when the value is not good.
   function fieldOf(field, value) {
+    if (value === DEFAULT && HAS_DEFAULT.has(field)) return value;
     if (field === "font") return fontName(value);
     if (field === "color") return colorName(value);
     if (field === "highlight") return value === "none" ? value : colorName(value);
@@ -141,7 +156,22 @@
     return out;
   }
   const NO_DECLS = new Map();
-  const cssOf = (el) => (el.hasAttribute("style") ? declsOf(el.getAttribute("style")) : NO_DECLS);
+  // While something is read with the style sheets of the message: rules(el) gives what they declare
+  // for an element, as a style text.
+  let rules = null;
+  const textOf = (el) => [rules?.(el), el.getAttribute("style")].filter(Boolean).join("; ");
+  function cssOf(el) {
+    const text = rules ? textOf(el) : el.getAttribute("style");
+    return text ? declsOf(text) : NO_DECLS;
+  }
+  function withRules(wanted, work) {
+    rules = typeof wanted === "function" ? wanted : null;
+    try {
+      return work();
+    } finally {
+      rules = null;
+    }
+  }
   const declared = (el, name) => {
     const value = cssOf(el).get(name);
     return value === undefined || INHERIT.test(value) ? undefined : value;
@@ -300,7 +330,12 @@
     out.align = alignRead(blocks);
     out.lineSpacing = lineSpacingRead(blocks);
     if (!block) return out;
-    const margin = (side, field) => lengthOf(CS.para.marginOf(block, side), field);
+    let holder = block;
+    if (rules) {
+      holder = root.ownerDocument.createElement("p");
+      holder.setAttribute("style", textOf(block));
+    }
+    const margin = (side, field) => lengthOf(CS.para.marginOf(holder, side), field);
     out.spaceBeforePt = margin("top", "spaceBeforePt");
     out.spaceAfterPt = margin("bottom", "spaceAfterPt");
     if (!isItem(block)) {
@@ -312,10 +347,25 @@
     return out;
   }
 
-  // The format of the text node, or of an element without text.
-  function formatOf(target, root, withParagraph) {
+  // What a paragraph field is read from, for asking whether somebody says something about it.
+  const SAID = { align: "text-align", lineSpacing: "line-height", firstLinePt: "text-indent" };
+  const MARGIN = { spaceBeforePt: "top", spaceAfterPt: "bottom", indentLeftPt: "left", indentRightPt: "right" };
+  function saysParagraph(field, target, root) {
+    const chain = chainOf(target, root), block = CS.para.blockOf(target, root);
+    if (field in MARGIN) return !!block && (cssOf(block).has(`margin-${MARGIN[field]}`) || cssOf(block).has("margin"));
+    const value = first(chain.filter((el) => el === root || isBlockLevel(el)), (el) => declared(el, SAID[field]));
+    return value !== null && !(field === "lineSpacing" && /^normal$/i.test(value.trim()));
+  }
+
+  // The format of the text node, or of an element without text. said: gets the character fields that
+  // something is said about.
+  function formatOf(target, root, withParagraph, said) {
     const chain = chainOf(target, root), out = emptyFormat();
-    for (const field of CHAR_FIELDS) out.char[field] = plain(field, chain.reduceRight((up, el) => FOLD[field](el, up), undefined));
+    for (const field of CHAR_FIELDS) {
+      const value = chain.reduceRight((up, el) => FOLD[field](el, up), undefined);
+      if (value !== undefined) said?.add(field);
+      out.char[field] = plain(field, value);
+    }
     const span = chain.find((el) => el.nodeName === "SPAN" && el !== root && isId(markOf(el)) && !isParagraphSpan(el));
     out.charStyleId = span ? markOf(span) : null;
     if (withParagraph) out.para = paraOf(target, root);
@@ -453,11 +503,15 @@
   }
 
   // The format at a point of a detached copy. Of a point between two nodes, the text after it.
-  // base: {font, sizePt, ...}, what the program shows at that point: it stands in for what nobody
-  // declares.
+  // base: {font, sizePt, ...}, what stands in for what nobody declares. base.para: {align,
+  // lineSpacing, spaceBeforePt, ...} does the same for the paragraph part, so that a paragraph that
+  // declares nothing makes another one look like it. UNDECLARED as the base leaves alone what
+  // somebody declares in a way that cannot be read, and what the mail program gives a heading or link.
   // source: the range the user picked from, when there was one. One that lies inside a paragraph
   // gives no paragraph part.
-  function pick(node, offset, root, base, source) {
+  // rules(element): what the style sheets of the message declare for it, as a style text.
+  const pick = (node, offset, root, base, source, rulesOf) => withRules(rulesOf, () => pickAt(node, offset, root, base, source));
+  function pickAt(node, offset, root, base, source) {
     if (!isElement(root) || !node || !holds(root, node)) return emptyFormat();
     let target = node;
     for (let n = node; n !== root; n = n.parentNode) if (isMute(n)) target = n.parentNode;
@@ -476,12 +530,32 @@
     }
     const places = source ? placesOf(root, source) : null;
     const withParagraph = !places || places.collapsed || reach(root, places.from, places.to, isMute).whole;
-    const out = formatOf(target, root, withParagraph);
+    const said = new Set(), out = formatOf(target, root, withParagraph, said);
+    if (base === UNDECLARED) {
+      for (const field of CHAR_FIELDS) if (!said.has(field)) out.char[field] = base[field];
+      if (!withParagraph) return out;
+      for (const field of Object.keys(base.para)) {
+        if (out.para[field] === null && !saysParagraph(field, target, root)) out.para[field] = base.para[field];
+      }
+      // the indents of a list item belong to the list
+      const block = CS.para.blockOf(target, root);
+      if (block && isItem(block)) for (const field of ["indentLeftPt", "indentRightPt", "firstLinePt"]) out.para[field] = null;
+      return out;
+    }
     if (isObject(base)) {
       for (const field of CHAR_FIELDS) if (out.char[field] === null && Object.hasOwn(base, field)) out.char[field] = fieldOf(field, base[field]);
+      const para = isObject(base.para) ? base.para : {};
+      for (const field of PARA_FIELDS) {
+        if (withParagraph && field !== "styleId" && out.para[field] === null && Object.hasOwn(para, field)) out.para[field] = fieldOf(field, para[field]);
+      }
     }
     return out;
   }
+
+  // The character part of what is declared for the text directly in an element: null where nothing is.
+  const declaredAt = (el, root, rulesOf) => withRules(rulesOf, () => formatOf(el, root, false).char);
+  // Whether an element itself declares a field that a format has as undeclared.
+  const mustGo = (el, format) => CHAR_FIELDS.some((field) => format?.char?.[field] === DEFAULT && states(el, field));
 
   // The word at a caret, as two places, or null. Letters and digits of any script, also joined by a
   // full stop, a hyphen or an apostrophe between them. Formatting inside a word does not divide it.
@@ -675,17 +749,34 @@
       while (open.length) known.set((n = open.pop()), (value = FOLD[field](n, value)));
       return value;
     };
+    // Whether a text gets a field from an element round it. A size of its own that nobody declares
+    // (a heading) counts too: it cannot be taken away.
+    const isStated = (text, field, known) => {
+      const open = [];
+      let n = text.parentNode;
+      for (; n !== root && !known.has(n); n = n.parentNode) open.push(n);
+      let value = known.has(n) ? known.get(n) : base[field] !== null;
+      known.set(n, value);
+      while (open.length) known.set((n = open.pop()), (value ||= states(n, field) || (field === "sizePt" && /^H[1-6]$/.test(n.nodeName))));
+      return value;
+    };
     const isSame = (field, have, want) => {
       const value = have === undefined ? base[field] : plain(field, have);
       if (value === null) return want === OFF[field] && (have === undefined || have === null);
       return field === "font" ? value.toLowerCase() === want.toLowerCase() : value === want;
     };
-    const badOf = (field, known) => texts.filter((t) => !isSame(field, shownIn(t.parentNode, field, known), format.char[field]));
+    const badOf = (field, known) => {
+      if (format.char[field] !== DEFAULT) return texts.filter((t) => !isSame(field, shownIn(t.parentNode, field, known), format.char[field]));
+      const stated = new Map();
+      return texts.filter((t) => isStated(t, field, stated));
+    };
 
     // Whether a field is taken from an element round a text that shows it wrongly. Inside tables,
     // lists and blocks a value is overruled instead; what reaches into every element has to go.
     function goes(el, field, want) {
       if (!states(el, field)) return false;
+      // the text beside the range could not get a value back that cannot be read
+      if (want === DEFAULT) return !edges.has(el) || plain(field, shownIn(el, field, new Map()) ?? null) !== null;
       if (field in LINE_OF) return want === false;
       if (isBlockLevel(el)) {
         if (REACHES_IN.has(field)) return false;
@@ -794,6 +885,7 @@
       for (const { field, goal } of plans) {
         const now = new Map(), need = new Map();
         for (const [text, value] of goal) {
+          if (value === DEFAULT) continue;
           const have = shownIn(text.parentNode, field, now);
           const isRight = mine.has(text) ? isSame(field, have, value) : have === value;
           if (!isRight && canWrite(field, value)) need.set(text, value);
@@ -803,14 +895,19 @@
       return true;
     }
 
+    const isDone = (fields) => fields.every((field) => !badOf(field, new Map()).length);
     return {
       made,
       // False: something could not be done. One field can change what another shows (a relative
       // size, two lines in one declaration): then there is one more round.
       run() {
         const fields = CHAR_FIELDS.filter((field) => format.char[field] !== null);
-        for (let round = 0; round < 3; round++) if (!paint(fields)) return true;
-        return fields.every((field) => !badOf(field, new Map()).length);
+        // what can only be taken away and is still there after a round stays
+        for (let round = 0; round < 3; round++) {
+          if (!paint(fields)) return true;
+          if (fields.every((field) => format.char[field] === DEFAULT || !badOf(field, new Map()).length)) break;
+        }
+        return isDone(fields);
       },
     };
   }
@@ -836,26 +933,39 @@
 
   // Writes on one paragraph what the format says and the paragraph does not show yet. In a table
   // cell only the alignment. margins(el): the {top, bottom} of a paragraph that declares none.
-  function writeParagraph(el, root, para, inCell, margins, warn) {
+  // shown: what the paragraph shows where it declares nothing, as far as the caller knows.
+  function writeParagraph(el, root, para, inCell, margins, shown, warn) {
     const have = paraOf(el, root), fmt = CS.cssText.fmtPt;
-    const isNew = (field) => para[field] !== null && !isSamePart(para[field], have[field]);
-    if (isNew("align")) CS.para.setAlign([el], para.align);
+    const isNew = (field) => para[field] !== null && para[field] !== DEFAULT && !isSamePart(para[field], have[field] ?? fieldOf(field, shown[field]));
+    if (para.align === DEFAULT) {
+      setStyle(el, { "text-align": null });
+      el.removeAttribute("align");
+    } else if (isNew("align")) CS.para.setAlign([el], para.align);
     if (inCell) return;
-    if (isNew("lineSpacing")) {
+    if (para.lineSpacing === "normal") {
+      if (have.lineSpacing !== null) CS.para.setLineSpacing([el], CS.para.lineSpacing({ clear: true }));
+    } else if (isNew("lineSpacing")) {
       CS.para.setLineSpacing([el], CS.para.lineSpacing(typeof para.lineSpacing === "number" ? { multiple: para.lineSpacing } : para.lineSpacing));
     }
     const sides = { top: "spaceBeforePt", bottom: "spaceAfterPt", ...(isItem(el) ? null : { left: "indentLeftPt", right: "indentRightPt" }) };
-    const values = {};
-    for (const [side, field] of Object.entries(sides)) if (isNew(field)) values[side] = fmt(para[field]);
+    const values = {}, isBare = para.spaceBeforePt === DEFAULT && para.spaceAfterPt === DEFAULT;
+    for (const [side, field] of Object.entries(sides)) {
+      if (isNew(field)) values[side] = fmt(para[field]);
+      else if (para[field] !== DEFAULT || CS.para.marginOf(el, side) === null) continue;
+      // top and bottom go together only
+      else if (isBare || side === "left" || side === "right") values[side] = null;
+      else values[side] = fmt(margins(el)[side]);
+    }
     if (Object.keys(values).length) {
       // top and bottom always, or some programs drop the one that is there
-      const missing = ["top", "bottom"].filter((side) => values[side] === undefined && CS.para.marginOf(el, side) === null);
+      const missing = isBare ? [] : ["top", "bottom"].filter((side) => values[side] === undefined && CS.para.marginOf(el, side) === null);
       if (missing.length) {
         const shown = margins(el);
         for (const side of missing) values[side] = fmt(shown[side]);
       }
       CS.para.setMargins(el, values);
     }
+    if (para.firstLinePt === DEFAULT && !isItem(el)) setStyle(el, { "text-indent": null });
     if (isItem(el) || !isNew("firstLinePt")) return;
     // A first line that hangs out further than the paragraph is indented would leave the page.
     const left = lengthOf(CS.para.marginOf(el, "left"), "indentLeftPt") ?? 0;
@@ -958,7 +1068,8 @@
   // range: {startNode, startOffset, endNode, endOffset} inside `root`. opts: paragraph (true or
   // false; without it the range decides), base (as for pick, but what text shows that nobody formats),
   // set (the style set), margins(block) -> {topPt, bottomPt} (what a paragraph shows that declares
-  // no margins). Returns {changed, withParagraph, warnings}. Warnings: format, range (both: nothing
+  // no margins), shown(block) -> {align, lineSpacing, ...} (all it shows where it declares nothing; what
+  // is equal is not written). Returns {changed, withParagraph, warnings}. Warnings: format, range (both: nothing
   // done), fence, no-word, kept, margins, first-line, style-set. The nodes of the range are not
   // valid after.
   function apply(root, range, format, opts) {
@@ -1001,6 +1112,9 @@
     for (const { el, first: head, stop, parent } of targets) {
       const inCell = cellOf(el ?? parent);
       if (inCell && para.align === null) continue;
+      // a line has nothing that could be taken from it
+      if (!el && PARA_FIELDS.every((field) => para[field] === null || para[field] === DEFAULT || (inCell && field !== "align")
+        || (field === "lineSpacing" && para[field] === "normal"))) continue;
       result.withParagraph = true;
       if (el) {
         paragraphs.push({ el, inCell });
@@ -1067,7 +1181,15 @@
       if (top === null || bottom === null) warn("margins");
       return { top: top ?? 0, bottom: bottom ?? 0 };
     };
-    for (const { el, inCell } of paragraphs) writeParagraph(el, root, para, inCell, shownMargins, warn);
+    const shownOf = (el) => {
+      try {
+        const shown = typeof opts?.shown === "function" ? opts.shown(el) : null;
+        return isObject(shown) ? shown : {};
+      } catch {
+        return {}; // as without the function
+      }
+    };
+    for (const { el, inCell } of paragraphs) writeParagraph(el, root, para, inCell, shownMargins, shownOf(el), warn);
     root.normalize();
 
     if (places.collapsed && !isShutIn && !word && !result.withParagraph) warn("no-word");
@@ -1105,9 +1227,10 @@
       return now.mode === "once" ? answer(idle(), paint, off) : answer(now, paint);
     }
     if (type === "esc" || type === "compose-closed") return answer(idle(), off);
+    if (type === "typed" || type === "popup-closed") return now.mode === "once" ? answer(idle(), off) : answer(now);
     if (type === "source-gone") return answer(idle(), off, { type: "notice", code: "source-gone" });
     return answer(now);
   }
 
-  CS.painter = { pick, apply, validate, machine: { initial: idle, next } };
+  CS.painter = { UNDECLARED, pick, declaredAt, mustGo, apply, validate, machine: { initial: idle, next } };
 })((globalThis.CS = globalThis.CS || {}));

@@ -8,7 +8,7 @@
 
 import { ACTIONS } from "../shared/actions.js";
 import { localize, msg, useLanguage } from "../shared/i18n.js";
-import { addRecent, validRecent, validSettings } from "../shared/settings.js";
+import { addRecent, validRecent, validSettings, PICTURE_BORDER_STYLES, validBorderStyles } from "../shared/settings.js";
 import {
   CASES, FONTS, HIGHLIGHTS, SIZES, SPACINGS, TEXT_COLORS, follower, lineChoice, parseColor, parseNumber, pressed,
   sentences, showNumber,
@@ -46,6 +46,8 @@ const ICONS = {
   "align-justify": () => icon([[2, 12], [2, 12], [2, 12], [2, 12]]),
   "indent-more": () => icon([[2, 12], [8, 6], [8, 6], [2, 12]], "M2 6l2.5 2.2L2 10.4"),
   "indent-less": () => icon([[2, 12], [8, 6], [8, 6], [2, 12]], "M4.5 6L2 8.2l2.5 2.2"),
+  "clear-all": () => icon([[2, 12], [2, 6], [2, 6], [2, 6]], "M10 7.5l4.5 4.5M14.5 7.5L10 12"),
+  "painter": () => icon([], "M3 2.5h9v3.5h-9zM12 4h2v4H8v2M7 10h2v4H7z"),
 };
 
 const button = (id, title, content, onclick, more = {}) => h("button",
@@ -205,6 +207,20 @@ function run(id, args, { left = false } = {}) {
   return queue;
 }
 
+// A message that takes a while to change: the compose script says so before it starts.
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (message?.cs !== "working" || !sender.tab || sender.tab.windowId !== (windows.current() ?? sender.tab.windowId)) return undefined;
+  const notice = document.getElementById("notice");
+  if (message.on) notice.textContent = msg("working");
+  else if (notice.textContent === msg("working")) notice.textContent = "";
+  return Promise.resolve(true);
+});
+
+// Escape ends the format painter from here too.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.getElementById("painter")?.getAttribute("aria-pressed") === "true") run("painter.stop");
+});
+
 // A shortcut that was pressed while the panel has the keyboard; the keyboard stays.
 browser.runtime.onMessage.addListener((message) => {
   if (message?.cs !== "shortcut" || !document.hasFocus() || !Object.hasOwn(ACTIONS, message.name)) return undefined;
@@ -323,7 +339,11 @@ function textTab() {
           toggle("bold", "bold", "font.bold"), toggle("italic", "italic", "font.italic"),
           toggle("underline", "underline", "font.underline"), toggle("strike", "strike", "font.strike"),
           toggle("sub", "subscript", "font.sub"), toggle("sup", "superscript", "font.sup"),
-          button("clear", "clearFormatting", word("glyph_clear"), () => run("font.clear"))),
+          // two clicks come before the double click: on, off, and then on for good
+          button("painter", "formatPainterHint", ICONS.painter(), () => run("painter.click"),
+            { "aria-pressed": "false", "ondblclick": () => run("painter.dblclick") }),
+          button("clear", "clearFormatting", word("glyph_clear"), () => run("font.clear")),
+          button("clear-all", "clearAll", ICONS["clear-all"](), () => run("format.clearAll"))),
         offer("case", "changeCase", [["", null, "glyph_case"], ...CASES.map((mode) => [mode, null, `case_${mode}`])],
           (mode) => run("font.case", { mode }))),
       ...colors("color", "font.color", "textColor", "auto", "automatic", TEXT_COLORS),
@@ -383,7 +403,97 @@ const insertTab = () => [
   h("ul", {}, ...["nativeLink", "nativeSymbols", "nativeUnderline", "nativePage"].map((name) => h("li", { "data-i18n": name }))),
 ];
 
-const TABS = [["text", "tabText", textTab], ["insert", "tabInsert", insertTab]];
+// The picture meant: its border, shadow, corners and size, and the borders saved under a name.
+let borders = [], picture = null;
+const inPx = () => document.getElementById("picture-unit").value === "px";
+function pictureBorder() {
+  const width = parseNumber(document.getElementById("picture-width-pt").value || "1");
+  const color = parseColor(document.getElementById("picture-color").value || "#000000");
+  if (Number.isNaN(width) || !color) return null;
+  return { width, color, style: document.getElementById("picture-style").value };
+}
+function showBorders(selected = "") {
+  const element = document.getElementById("picture-saved");
+  element.replaceChildren(h("option", { value: "" }), ...borders.map(({ name }) => h("option", { value: name }, name)));
+  element.value = selected;
+}
+async function keepBorders(list, selected) {
+  borders = validBorderStyles(list);
+  await browser.storage.local.set({ borderStyles: borders });
+  showBorders(selected);
+}
+function pictureTab() {
+  const border = () => {
+    const wanted = pictureBorder();
+    if (wanted) run("picture.border", wanted);
+    else refuse();
+  };
+  const side = (id, title, key) => number(id, title, (value, how) => run("picture.size",
+    { [key]: value, unit: inPx() ? "px" : "cm", lock: document.getElementById("picture-lock").checked }, how));
+  const select = (id, title, ...options) => h("select", { id, "data-i18n-title": title }, ...options);
+  const named = (value, key) => h("option", { value, "data-i18n": key });
+  return [
+    h("p", { "id": "picture-none", "data-i18n": "errorNoPicture" }),
+    h("fieldset", {}, h("legend", { "data-i18n": "pictureBorderGroup" }),
+      h("div", { class: "row" },
+        labelled("pictureWidthPt", field("picture-width-pt", "pictureWidthPt", border, { "class": "number", "inputmode": "decimal" })),
+        select("picture-style", "pictureLineStyle", ...PICTURE_BORDER_STYLES.map((s) => named(s, `pictureLine_${s}`))),
+        labelled("pictureColor", field("picture-color", "pictureColor", border, { "class": "hex" }))),
+      h("div", { class: "row" },
+        button("picture-border", "pictureBorder", word("apply"), border),
+        button("picture-border-none", "pictureBorderNone", word("pictureBorderNone"), () => run("picture.border", { none: true }))),
+      h("div", { class: "row" },
+        labelled("pictureSaved", select("picture-saved", "pictureSaved")),
+        button("picture-saved-apply", "pictureSavedApply", word("apply"), () => {
+          const found = borders.find((b) => b.name === document.getElementById("picture-saved").value);
+          if (found) run("picture.border", found.border);
+        }),
+        button("picture-saved-delete", "pictureDelete", word("pictureDelete"), () => {
+          const name = document.getElementById("picture-saved").value;
+          keepBorders(borders.filter((b) => b.name !== name), "");
+        })),
+      h("div", { class: "row" },
+        labelled("pictureName", h("input", { id: "picture-name", type: "text", maxlength: "100", autocomplete: "off" })),
+        button("picture-saved-save", "pictureSave", word("pictureSave"), () => {
+          const name = document.getElementById("picture-name").value.trim();
+          const wanted = picture?.border ?? pictureBorder();
+          if (!name || !wanted) refuse();
+          else keepBorders([...borders.filter((b) => b.name !== name), { name, border: wanted }], name);
+        }))),
+    h("fieldset", {}, h("legend", { "data-i18n": "pictureEffects" }),
+      h("div", { class: "row" },
+        button("picture-shadow", "pictureShadow", word("pictureShadow"), () => run("picture.shadow"), { "aria-pressed": "false" }),
+        labelled("pictureCornerPx", number("picture-radius", "pictureCorners", (radius, how) => run("picture.corners", { radius }, how))))),
+    h("fieldset", {}, h("legend", { "data-i18n": "pictureSizeGroup" }),
+      h("div", { class: "row" },
+        labelled("pictureWidth", side("picture-w", "pictureWidth", "width")),
+        labelled("pictureHeight", side("picture-h", "pictureHeight", "height")),
+        Object.assign(select("picture-unit", "pictureUnit", h("option", { value: "px" }, "px"), h("option", { value: "cm" }, "cm")),
+          { onchange: () => { shown = null; refresh(); } })),
+      h("div", { class: "row" },
+        labelled("pictureLock", h("input", { id: "picture-lock", type: "checkbox", checked: "" })),
+        button("picture-original", "pictureOriginal", word("pictureOriginal"), () => run("picture.size", { original: true })))),
+  ];
+}
+function showPicture(found, open) {
+  picture = found ?? null;
+  for (const control of document.querySelectorAll("#page-picture button, #page-picture input, #page-picture select")) {
+    control.disabled = !open || !picture;
+  }
+  document.getElementById("picture-none").hidden = !!picture;
+  document.getElementById("tab-picture").classList.toggle("has-picture", !!picture);
+  const border = picture?.border;
+  set("picture-width-pt", border ? shownNumber(border.width) : "");
+  set("picture-color", border?.color ?? "");
+  if (border) document.getElementById("picture-style").value = border.style;
+  press(document.getElementById("picture-shadow"), String(!!picture?.shadow));
+  set("picture-radius", picture ? shownNumber(picture.radius) : "");
+  const size = (value) => (!value ? "" : shownNumber(inPx() ? value : Math.round(value / 96 * 254) / 100));
+  set("picture-w", size(picture?.width));
+  set("picture-h", size(picture?.height));
+}
+
+const TABS = [["text", "tabText", textTab], ["insert", "tabInsert", insertTab], ["picture", "tabPicture", pictureTab]];
 function showTab(name, focus) {
   for (const [id] of TABS) {
     const tab = document.getElementById(`tab-${id}`), on = id === name;
@@ -448,6 +558,7 @@ function show(state) {
   const s = state ?? {};
   for (const name of ["bold", "italic", "underline", "strike", "sub", "sup"]) press(document.getElementById(name), pressed(s[name]));
   for (const [mode] of PASTE_MODES) press(document.getElementById(`paste-next-${mode}`), String(s.pasteNext === mode));
+  press(document.getElementById("painter"), String(Boolean(s.painter) && s.painter !== "idle"));
   for (const value of ["left", "center", "right", "justify"]) press(document.getElementById(`align-${value}`), String(s.align === value));
   for (const [prefix, current] of [["color", s.color], ["recent", s.color], ["highlight", s.highlight]]) {
     for (const element of document.querySelectorAll(`[id^="${prefix}-"][data-color]`)) press(element, String(element.dataset.color === current));
@@ -463,6 +574,7 @@ function show(state) {
   set("indent-left", shownNumber(s.indentLeftPt));
   set("indent-right", shownNumber(s.indentRightPt));
   set("indent-first", shownNumber(s.firstLinePt));
+  showPicture(s.picture, !plain && !!state);
 }
 
 // The keyboard is elsewhere: a value that was typed and not taken goes.
@@ -532,7 +644,7 @@ async function follow() {
 }
 
 async function start() {
-  const stored = await browser.storage.local.get(["settings", "recentColors"]);
+  const stored = await browser.storage.local.get(["settings", "recentColors", "borderStyles"]);
   await useLanguage(validSettings(stored.settings).language);
   if (pinned) document.body.dataset.pinned = "";
   build();
@@ -540,11 +652,15 @@ async function start() {
   document.title = msg("extensionName");
   recent = validRecent(stored.recentColors);
   showRecent();
+  borders = validBorderStyles(stored.borderStyles);
+  showBorders();
   if (pinned) await follow();
   await refresh();
   // what a menu entry or a shortcut could not say
   const tab = await target();
   if (tab) say(await browser.runtime.sendMessage({ cs: "last-result", tabId: tab.id }).catch(() => null));
+  // the format painter of the message is told when the popup goes
+  if (tab && !pinned) browser.runtime.connect({ name: `popup:${tab.id}` });
   setInterval(() => queue.then(refresh), POLL_MS);
 }
 

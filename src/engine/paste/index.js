@@ -188,12 +188,12 @@
     styles.write();
     CS.list?.normalize(body);
 
-    const result = CS.sanitize.clean(body.innerHTML.trim(), { window, keepUrls });
+    const result = CS.sanitize.clean(body.innerHTML.trim(), { window, keepUrls, messagePictures: true });
     const removed = result.removed
       .filter((r) => r.kind !== "comment" && r.kind !== "style")
       .reduce((n, r) => n + r.count, gone);
     if (removed) warn("content-removed", removed);
-    return { html: dropEmptyAnchors(result.html, { window, keepUrls }), source, pictures, cells };
+    return { html: dropEmptyAnchors(result.html, { window, keepUrls, messagePictures: true }), source, pictures, cells };
   }
 
   // Local paths, cut down to the file name. The folders before it name the user of the computer.
@@ -294,7 +294,7 @@
   function run(clip, options) {
     // Wrong types must not cost the text.
     const given = { ...clip, files: listOf(clip?.files) };
-    const settings = { ...options, keepUrls: listOf(options?.keepUrls) };
+    const settings = { ...options, keepUrls: listOf(options?.keepUrls), messagePictures: true };
     const mode = MODES.has(settings.mode) ? settings.mode : "keep";
     const plainHtml = mode === "text" ? textMode : CS.paste.clean.textHtml;
     const counts = new Map();
@@ -337,6 +337,6 @@
   }
 
   // For a caller that cannot use run(): {html, asText}.
-  CS.paste.fallback = (clip, options) => fallback({ ...clip }, { ...options, keepUrls: listOf(options?.keepUrls) });
+  CS.paste.fallback = (clip, options) => fallback({ ...clip }, { ...options, keepUrls: listOf(options?.keepUrls), messagePictures: true });
   CS.paste.run = run;
 })((globalThis.CS = globalThis.CS || {}));

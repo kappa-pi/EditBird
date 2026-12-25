@@ -71,3 +71,16 @@
 - The panel shows the mode chosen for the next paste; a second click takes it back.
 - Bold, italic, underline, strikethrough, subscript and superscript inside quotes and signatures are left to the mail program.
 - The mark on the button appears only when something failed or is missing.
+
+- Format painter: "Copy formatting" and "Paste formatting" (Alt+Shift+G, Alt+Shift+B, context menu) and a button in
+  the panel: a click paints the next selection, a double click every selection until Escape. Character and
+  paragraph formatting, one undo step, also into another compose window.
+- Clear all formatting: character and paragraph formatting of the selection in one undo step.
+- Pictures: border (width, style, colour, saved borders), shadow, rounded corners and size (px, cm, mm, in, pt, %), on the
+  picture that was right-clicked or selected. "Picture" tab in the panel and entries in the context menu.
+- Before sending: a message with pictures that are only on this computer, did not load or have no size is stopped
+  and they are listed; the sizes can be written there. The message is never changed without a click. Option to
+  switch the stop off.
+- `srcset`, `action`, `formaction` and the `background` attribute are always removed from foreign HTML.
+- The mode chosen for the next paste is used up by the next paste of any kind.
+- Pictures copied from a received message keep their address, as with the mail program's own paste.

@@ -165,8 +165,8 @@ window is converted like any other clip.
 
 Commands (`CS.commands.run`):
 
-- `paste.next {mode}`: the mode of the next paste or drop that the add-on takes, once. A paste that is
-  left to the mail program does not use it up. `default` takes the choice back. The panel shows the
+- `paste.next {mode}`: the mode of the next paste or drop outside quote and signature, once. It is used up
+  by that paste also when the paste stays with the mail program. `default` takes the choice back. The panel shows the
   chosen mode as a pressed button; a second click on it takes it back.
 - `paste.again {mode}`: the last paste once more in another mode. It takes the paste back and makes it
   anew, so that one undo step still removes it. The clip is kept in the memory of the compose script
@@ -203,9 +203,11 @@ place when it has been read, for which it has one second:
 - Message changed since: only the placeholder is replaced, which is an undo step of its own.
 - Not read in time: the placeholder stays, with a notice.
 
-Send and Send Later wait for this through `compose.onBeforeSend`. The editor is locked by then, so the
-message goes back with the picture as `details.body`. The mail program tells an add-on nothing before it
-stores a draft or closes the window: a draft stored within that second can hold the placeholder.
+Send and Send Later wait for this through `compose.onBeforeSend`. The editor is locked by then: a picture
+that comes in that time goes into the message when the window is free again, as one undo step. That send is
+stopped and the window of the check says why; the next one has the picture. The mail program tells an
+add-on nothing before it stores a draft or closes the window: a draft stored within that second can hold
+the placeholder.
 
 ### What a constructed event can show
 
@@ -242,6 +244,7 @@ of output, run the tool again and read the difference.
 - A line height "at least" has no counterpart and is dropped.
 - Large tables give large messages: 300 to 350 bytes of HTML per Excel cell.
 - The result of the `fallback` step is sanitised but may break some output rules.
-- Pictures of a received message (`mailbox:`, `imap:`) are kept only when the paste stays with the mail
-  program; otherwise they become placeholders.
+- A picture of a received message (`mailbox:`, `imap:`) keeps its address, as with the mail program's own
+  paste. That address is not turned into a part of the message: the recipient does not see the picture, and
+  the address holds the path of the mail folder.
 - Blocks from a web page pasted inside a list item stay inside that item.

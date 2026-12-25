@@ -9,6 +9,7 @@ const align = (value) => ["para.align", { value }];
 const spacing = (multiple) => ["para.lineSpacing", { multiple }];
 const next = (mode) => ["paste.next", { mode }];
 const again = (mode) => ["paste.again", { mode }];
+const border = (args) => ["picture.border", args];
 
 export const ACTIONS = Object.freeze({
   "bold": ["font.bold"],
@@ -20,6 +21,7 @@ export const ACTIONS = Object.freeze({
   "grow": ["font.grow"],
   "shrink": ["font.shrink"],
   "clear": ["font.clear"],
+  "clear-all": ["format.clearAll"],
   "highlight": ["font.highlight", { color: "#ffff00" }],
   "highlight-none": ["font.highlight", { color: "none" }],
   "align-left": align("left"),
@@ -33,6 +35,13 @@ export const ACTIONS = Object.freeze({
   "spacing-15": spacing(1.5),
   "spacing-2": spacing(2),
   "hr": ["insert.hr"],
+  "painter-pick": ["painter.pick"],
+  "painter-apply": ["painter.apply"],
+  "picture-border": border({ width: 1, style: "solid", color: "#000000" }),
+  "picture-border-none": border({ none: true }),
+  "picture-shadow": ["picture.shadow"],
+  "picture-corners": ["picture.corners"],
+  "picture-size-original": ["picture.size", { original: true }],
   "paste-next-keep": next("keep"),
   "paste-next-merge": next("merge"),
   "paste-next-text": next("text"),
@@ -54,7 +63,12 @@ export const MENU = Object.freeze([
   "indent-more",
   "indent-less",
   "clear",
+  "clear-all",
+  "painter-pick",
+  "painter-apply",
   "hr",
+  { title: "groupPicture", items: ["picture-border", "picture-border-none", "picture-shadow", "picture-corners",
+    "picture-size-original"] },
   { title: "groupPaste", items: ["paste-next-keep", "paste-next-merge", "paste-next-text", "paste-again-keep",
     "paste-again-merge", "paste-again-text"] },
   PIN,
@@ -63,11 +77,14 @@ export const MENU = Object.freeze([
 export const TITLES = Object.freeze({
   "bold": "bold", "italic": "italic", "underline": "underline", "strike": "strike",
   "subscript": "subscript", "superscript": "superscript", "grow": "grow", "shrink": "shrink",
-  "clear": "clearFormatting", "highlight": "highlightYellow", "highlight-none": "noColor",
+  "clear": "clearFormatting", "clear-all": "clearAll", "highlight": "highlightYellow", "highlight-none": "noColor",
   "align-left": "alignLeft", "align-center": "alignCenter", "align-right": "alignRight", "align-justify": "alignJustify",
   "indent-more": "indentMore", "indent-less": "indentLess",
   "spacing-1": "spacing1", "spacing-115": "spacing115", "spacing-15": "spacing15", "spacing-2": "spacing2",
   "hr": "horizontalLine", [PIN]: "openPinned",
+  "painter-pick": "painterCopy", "painter-apply": "painterPaste",
+  "picture-border": "pictureBorder", "picture-border-none": "pictureBorderNone", "picture-shadow": "pictureShadow",
+  "picture-corners": "pictureCorners", "picture-size-original": "pictureOriginal",
   "paste-next-keep": "pasteNextKeep", "paste-next-merge": "pasteNextMerge", "paste-next-text": "pasteNextText",
   "paste-again-keep": "pasteAgainKeep", "paste-again-merge": "pasteAgainMerge", "paste-again-text": "pasteAgainText",
 });

@@ -46,6 +46,14 @@ test("negative or missing values change nothing", () => {
 const found = (el, r) => CS.para.paragraphsIn(el, r).map((p) => (Array.isArray(p) ? p.map((n) => n.data || n.outerHTML).join("") : p.id));
 const all = (el) => range(el, el, 0, el, el.childNodes.length);
 
+test("clearOwn takes the formatting of a paragraph and makes a <p> of a heading", () => {
+  const el = body('<h2 dir="rtl" align="center" class="x" style="margin: 1pt; text-indent: 2pt; direction: rtl; border-top: 1pt solid #ff0000">a <b>b</b></h2>'
+    + '<ul><li align="right" style="margin-left: 9pt; line-height: 2">c</li></ul><p data-cs-style="quote">d</p>');
+  const made = [...el.querySelectorAll("h2, li, p")].map((block) => CS.para.clearOwn(block));
+  assert.deepEqual(made.map((block) => block.isConnected), [true, true, true]);
+  assert.equal(el.innerHTML, '<p dir="rtl" style="direction: rtl">a <b>b</b></p><ul><li style="margin-left: 9pt">c</li></ul><p>d</p>');
+});
+
 test("paragraphsIn lists the blocks of a selection, not the wrapper <div>", () => {
   const el = body('<div id="w"><p id="a">a</p><p id="b">b</p></div><ul><li id="c">c</li></ul><p id="d">d</p>');
   const t = (id) => el.querySelector(`#${id}`).firstChild;

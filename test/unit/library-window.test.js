@@ -116,10 +116,17 @@ test("the text of a block is made from its HTML, whatever a file says", () => {
 test("an address the writer does not see is refused, and so is a part that is shown in another way", () => {
   const img = "<p>x<img src=\"https://example.com/a.png\" width=\"4\" height=\"2\"></p>";
   assert.equal(made(img).html, img);
+  // The sanitiser takes srcset and background away, so nothing of them is stored.
+  for (const html of [
+    img.replace("<img", "<img srcset=\"https://example.com/b.png?u=1 2x\""),
+    "<table background=\"https://example.com/b.png\"><tr><td>x</td></tr></table>",
+    "<table><tr><td background=\" HTTP://example.com/b.png\">x</td></tr></table>",
+  ]) {
+    const stored = model.fromSelection({ ok: true, html }, window);
+    assert.equal(stored.ok, true, html);
+    assert.doesNotMatch(stored.html, /srcset|background=|b\.png/i, html);
+  }
   for (const [html, key] of [
-    [img.replace("<img", "<img srcset=\"https://example.com/b.png?u=1 2x\""), "libraryWinErrHiddenAddress"],
-    ["<table background=\"https://example.com/b.png\"><tr><td>x</td></tr></table>", "libraryWinErrHiddenAddress"],
-    ["<table><tr><td background=\" HTTP://example.com/b.png\">x</td></tr></table>", "libraryWinErrHiddenAddress"],
     ["<dialog open>x</dialog>", "libraryWinErrRules"], ["<p>a</p><details><summary>s</summary>x</details>", "libraryWinErrRules"],
     ["", "libraryWinErrEmpty"],
   ]) {
@@ -328,7 +335,7 @@ test("the preview loads nothing, keeps no name of the page and marks the fields"
   };
   const shown = showPreview(paper, block, { "to.firstName": "Jane" }, { window: page, pictureLabel: "Picture" });
   assert.equal(shown.ok, true);
-  assert.deepEqual(shown.remote, ["https://example.com/a.png", "https://example.com/c.png", "https://example.com/d.png", "https://example.com/b.png"]);
+  assert.deepEqual(shown.remote, ["https://example.com/a.png"]);
   assert.deepEqual([...paper.querySelectorAll("mark")].map((m) => m.textContent), ["{{x}}"]);
   assert.match(paper.textContent, /Jane and \{\{x\}\} \{\{y\}\}/);
   assert.equal(paper.querySelector("[data-box]").textContent, "Picture \u00b7 40 \u00d7 20 \u00b7 https://example.com/a.png");

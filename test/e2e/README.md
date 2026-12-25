@@ -50,7 +50,10 @@ as one check.
 | `text.js` | the character commands, also in cells, across a quote and at a caret |
 | `para.js` | the paragraph commands, the horizontal line and the format of the whole message |
 | `paste.js` | paste and drop: clips of every source in every mode, places, limits, "paste again", pictures, the panel, menu and options for it |
-| `ui.js` | the panel, the pinned window, the context menu, the shortcuts, the options and the Greek texts |
+| `painter.js` | the format painter: commands, button, mouse, what ends it, quotes, a second window, dark and light |
+| `pictures.js` | the picture commands on one of two identical pictures, stored message, a saved draft, a quote |
+| `send.js` | the check before sending: stop, window, "send anyway", option, sizes, what did not load, a paste that is not finished, time |
+| `ui.js` | the panel, the pinned window, the painter's button, the "Picture" tab, the context menu, the shortcuts, the options and the Greek texts |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not
