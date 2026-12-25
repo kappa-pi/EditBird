@@ -153,6 +153,51 @@ async function suite() {
     });
   }
 
+  // what stands beside the replaced part stays byte-equal, in loose text as in a block
+  const T = {
+    span: "<span id=\"t\">w</span>", link: "<a id=\"t\" href=\"https://example.com/\">w</a>",
+    picture: "<img id=\"t\" width=\"9\" height=\"9\" alt=\"w\">", paragraph: "<p id=\"t\">w</p>",
+  };
+  const BESIDE = {
+    "one space": ["one ", " two"], "two spaces": ["one  ", "  two"], "no-break space": ["one&nbsp;", "&nbsp;two"], Greek: ["\u03bb\u03ad\u03be\u03b7 ", " \u03bb\u03ad\u03be\u03b7"],
+    "inline elements": ["<b>one </b>", "<i> two</i>"], breaks: ["one<br>", "<br>two"], "breaks and spaces": ["one <br>", "<br> two"],
+    "source lines": ["one<br>\n    ", "<br>\n    two<br>\n    three"], "end on two breaks": ["one ", "<br><br>"], nothing: ["", ""],
+  };
+  const AROUND = {
+    alone: ["", ""], "before a paragraph": ["", "<p>z</p>"], "behind a paragraph": ["<p>a</p>", ""], "before a quote": ["", QUOTE], "in a cell": ["<table><tbody><tr><td>", "</td><td>z</td></tr></tbody></table>"],
+    "in a list item": ["<ul><li>", "</li></ul>"], "in a div": ["<div>", "</div>"], "in a paragraph": ["<p>", "</p>"],
+  };
+  for (const [kind, target] of Object.entries(T)) {
+    await step("beside: " + kind, async () => {
+      const wrong = [];
+      for (const [where, [open, close]] of Object.entries(AROUND)) {
+        if (kind === "paragraph" && where === "in a paragraph") continue;
+        for (const [name, [before, after]] of Object.entries(BESIDE)) {
+          b.innerHTML = open + before + target + after + close;
+          clearUndo(win);
+          S.collapse(b, 0);
+          const start = html(), want = start.replace("id=\"t\"", "id=\"t\" title=\"n\"");
+          const r = await csEval(win, "return CS.door.replace(document.getElementById('t'), (v) => { const x = v.querySelector('#t'), n = x.cloneNode(true); "
+            + "const a = [...x.attributes]; for (const { name } of a) n.removeAttribute(name); for (const { name, value } of a) { n.setAttribute(name, value); if (name === 'id') n.setAttribute('title', 'n'); } x.replaceWith(n); })");
+          const got = html();
+          // a line that ends in two breaks keeps them with a line feed behind it
+          const same = got === want || (name === "end on two breaks" && got.replace(/\n/g, "") === want);
+          editor.undo(1);
+          const back = html() === start && !editor.canUndo;
+          editor.redo(1);
+          if (!r.ok || !same || !back || html() !== got) wrong.push([where, name, r.ok || r.error, got]);
+          await sleep(5);
+        }
+      }
+      t.ok("beside: " + kind + ": the text on both sides is as it was, one undo step, redo", wrong.length === 0, wrong.slice(0, 4));
+    });
+  }
+  await step("beside: a style that changes", async () => {
+    await load("one <span data-cs-style=\"strong\" style=\"font-weight: bold\">w</span> two<p>z</p>", (x) => x.defaultView.getSelection().collapse(x.body, 0));
+    const r = await run("style.change", { id: "strong", def: { color: "#112233" } });
+    t.ok("beside: a style that changes", r.ok && b.textContent === "one w twoz" && /#112233/.test(html()), [r, html()]);
+  });
+
   // empty spans of earlier commands go with the next change of the same block, other empty ones stay
   await step("leftovers", async () => {
     await load("<p>a<span style=\"font-size: 20pt\"></span>b<span id=\"x\"></span>c</p>", (x) => caretAt(x, "b", 1));

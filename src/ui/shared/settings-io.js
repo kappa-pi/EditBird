@@ -21,6 +21,9 @@
   const MOST = 200;
   const LIMITS = Object.freeze({
     list: MOST,
+    // Entries of a part that are left out and named, and the characters of a name said.
+    refused: 100,
+    name: 100,
     // Characters of a file: a full store of blocks and a full list of saved tables of 300 kB.
     file: (30 + 60) * 1024 * 1024,
     // Texts, lists and objects in a file, and how deep they may be in each other.
@@ -203,7 +206,8 @@
       } catch {
         // An entry that cannot even be read.
       }
-      if (!entry.value || (id && ids.has(entry.value.id))) entry = NONE;
+      if (!entry.value) entry = { ...NONE, why: "invalid" };
+      else if (id && ids.has(entry.value.id)) entry = { ...NONE, why: "same-id" };
       else if (id) ids.add(entry.value.id);
       return { ...entry, raw, index };
     });
@@ -216,7 +220,20 @@
     return (value) => given.get(value.id) === canonical(value);
   }
 
-  // The entries of a file that can be used, and how much of it cannot: { list, dropped, fields }.
+  // What is left out, to be named: { name, reason }, at most LIMITS.refused of a part. reason:
+  // "invalid", "same-id", "not-read" (beyond what is looked at), "no-room", "option".
+  const nameOf = (raw) => {
+    const name = own(raw, "name");
+    return typeof name === "string" ? name.slice(0, LIMITS.name) : "";
+  };
+  function refuse(report, list) {
+    for (const one of list) {
+      if (report.refused.length >= LIMITS.refused) return;
+      report.refused.push(one);
+    }
+  }
+
+  // The entries of a file that can be used, and what of it cannot: { list, dropped, fields, refused }.
   function readFile(part, raws, defaults) {
     const read = LISTS[part].read?.() ?? LIMITS.list * 4;
     const entries = readEntries(part, raws.slice(0, read));
@@ -226,6 +243,10 @@
       list: usable.filter((e) => !unchanged(e.value)),
       dropped: raws.length - usable.length,
       fields: usable.reduce((sum, e) => sum + e.fields, 0),
+      refused: [
+        ...entries.filter((e) => !e.value).slice(0, LIMITS.refused).map((e) => ({ name: nameOf(e.raw), reason: e.why })),
+        ...raws.slice(read, read + LIMITS.refused).map((raw) => ({ name: nameOf(raw), reason: "not-read" })),
+      ],
     };
   }
 
@@ -446,7 +467,7 @@
   // [{ at, how, value, entry }], `at` the place in `there` of the entry that is replaced, else -1.
   function merge(part, there, incoming, room, opts, conflicts) {
     const useId = LISTS[part].id;
-    const out = { writes: [], same: 0, kept: 0, dropped: 0 };
+    const out = { writes: [], same: 0, kept: 0, dropped: 0, refused: [] };
     const partners = meet(part, there, incoming);
     // Ids of the file that are another id here: styles name each other by id.
     const renamed = new Map();
@@ -485,6 +506,7 @@
         if (!isBuiltIn(part, next)) {
           if (room <= 0) {
             out.dropped += 1;
+            out.refused.push({ name: nameOf(value), reason: "no-room" });
             continue;
           }
           room -= 1;
@@ -574,7 +596,7 @@
 
   const newReport = (mode) => ({
     mode, added: 0, replaced: 0, kept: 0, same: 0, removed: 0, dropped: 0, fields: 0, changed: 0, lost: [],
-    repaired: 0, unreadable: 0, error: null, key: null,
+    repaired: 0, unreadable: 0, error: null, key: null, refused: [],
   });
 
   // ---- addresses of other computers ----------------------------------------------
@@ -647,7 +669,10 @@
     const taken = {};
     for (const name of Object.keys(raw)) {
       if (Object.hasOwn(clean, name) && clean[name] === raw[name]) taken[name] = raw[name];
-      else report.fields += 1;
+      else {
+        report.fields += 1;
+        refuse(report, [{ name: name.slice(0, LIMITS.name), reason: "option" }]);
+      }
     }
     if (Object.keys(taken).length === 0) return { error: "nothing-usable" };
     const before = check(current);
@@ -673,6 +698,7 @@
     const file = readFile(part, given.raws, opts?.defaults);
     report.dropped = file.dropped;
     report.fields = file.fields;
+    refuse(report, file.refused);
     // A file whose entries are all bad does not empty a list.
     if (file.list.length === 0 && file.dropped > 0) return { error: "nothing-usable" };
     if (part === "blocks") report.remote = remoteOf(file.list, opts);
@@ -680,7 +706,8 @@
     const isOwn = (entry) => !isBuiltIn(part, { id: own(entry.raw, "id") });
 
     if (mode === "replace") {
-      const { writes, dropped } = merge(part, [], file.list, most, opts, conflicts);
+      const { writes, dropped, refused } = merge(part, [], file.list, most, opts, conflicts);
+      refuse(report, refused);
       const partners = meet(part, stored, file.list);
       const by = (one) => partners.get(one.entry)?.by;
       const unchanged = unchangedIn(part, opts?.defaults);
@@ -700,6 +727,7 @@
     const merged = merge(part, [...stored, ...builtIns], file.list, most - stored.filter(isOwn).length, opts, conflicts);
     const { writes } = merged;
     report.dropped += merged.dropped;
+    refuse(report, merged.refused);
     Object.assign(report, {
       same: merged.same,
       kept: merged.kept,

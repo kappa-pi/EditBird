@@ -118,7 +118,7 @@ test("the message changed: ask; apply to the new state, read again or cancel", a
   typed();
   const html = tab.body.innerHTML;
   await s.fix(color.index);
-  assert.deepEqual(s.state.ask, { op: "fix", index: color.index, possible: true });
+  assert.deepEqual(s.state.ask, { op: "fix", index: color.index, possible: true, unseen: 0 });
   assert.equal(tab.body.innerHTML, html, "nothing is changed without the answer");
   const sent = tab.log.length;
   assert.equal(await s.fix(color.index), false, "nothing else while asked");
@@ -128,9 +128,16 @@ test("the message changed: ask; apply to the new state, read again or cancel", a
   assert.equal(s.state.ask, null);
   assert.match(tab.body.innerHTML, /#010203.*typed/s);
 
+  // a finding that came in since the check is counted in the question
   typed();
+  tab.body.insertAdjacentHTML("beforeend", "<p style=\"color: red\">new</p>");
   await s.fixAll();
-  assert.deepEqual(s.state.ask, { op: "fixAll", index: null, possible: false });
+  assert.deepEqual(s.state.ask, { op: "fixAll", index: null, possible: true, unseen: 1 });
+  s.cancel();
+  tab.override = { ok: false, error: "changed", possible: false, unseen: 3 };
+  await s.fixAll();
+  tab.override = null;
+  assert.deepEqual(s.state.ask, { op: "fixAll", index: null, possible: false, unseen: 0 });
   assert.equal(await s.applyNow(), false);
   assert.equal(s.cancel(), true);
   assert.deepEqual([s.state.ask, s.state.notice], [null, ["checkWinChanged"]]);
@@ -138,6 +145,24 @@ test("the message changed: ask; apply to the new state, read again or cancel", a
   await s.read();
   assert.equal(s.state.ask, null);
   assert.ok(s.state.report);
+});
+
+test("a fix in several undo steps says so, and a finding says why it has no fix", async () => {
+  const tab = composeTab();
+  const s = session(tab);
+  await s.read();
+  const read = tab.answer({ cs: "checkWin.read" });
+  for (const [more, notice] of [[{ fixed: 3, left: 0, steps: 3 }, ["checkWinFixedSteps", 3]], [{ fixed: 3, left: 2, steps: 2 }, ["checkWinFixedSomeSteps", 3, 2, 2]],
+    [{ fixed: 3, left: 2, steps: 1 }, ["checkWinFixedSome", 3, 2]], [{ fixed: 3, left: 0, steps: 1 }, ["checkWinFixed"]], [{ steps: "9" }, ["checkWinFixed"]]]) {
+    tab.override = { ...read, ...more };
+    await s.fixAll();
+    assert.deepEqual(s.state.notice, notice);
+  }
+  const say = (more) => sentenceOf(readReport(answerOf([item(more)])).items[0], lookup(en));
+  const plain = say({ fix: null });
+  assert.equal(say({ fix: null, noFix: "body" }), `${plain} ${en.checkWinNoFixBody.message}`);
+  assert.equal(say({ fix: null, noFix: "fenced" }), `${plain} ${en.checkWinNoFixFenced.message}`);
+  for (const more of [{ noFix: "body" }, { fix: null, noFix: "toString" }, { fix: null, noFix: ["body"] }, { fix: null, noFix: "body", fenced: true }]) assert.equal(say(more), plain);
 });
 
 test("refused, gone, not restored and other answers", async () => {

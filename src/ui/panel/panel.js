@@ -16,6 +16,7 @@ import {
 import { showStyles, stylesTab } from "./styles-tab.js";
 import { listsTab, showLists } from "./lists-tab.js";
 import { tableGroup } from "./table-group.js";
+import { checkGroup } from "./check-group.js";
 
 const query = new URLSearchParams(location.search);
 const pinned = query.has("window");
@@ -382,6 +383,7 @@ function textTab() {
         list("all-size", "fontSize", [["", null, "keepSize"], ...sizeOptions().map(([v, text]) => [v, msg("points", text)])]),
         list("all-line", "lineSpacing", [["", null, "keepSpacing"], ...spacingOptions()]),
         button("all-apply", "applyWhole", word("apply"), whole))),
+    checkGroup({ h, button, word, row, target }),
   ];
 }
 // Of each mode: its value, its word on the button, its title as the next one and as one again.

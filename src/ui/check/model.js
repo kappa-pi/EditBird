@@ -17,6 +17,8 @@ export const SHOWN_MOST = 500;
 export const WAIT_MS = 10000;
 export const WAIT_ALL_MS = 30000;
 const SUB_MOST = 200;
+// Why a finding that could be fixed elsewhere has no fix here.
+const NO_FIX_KEYS = { body: "checkWinNoFixBody", fenced: "checkWinNoFixFenced" };
 
 const isObject = (value) => Object.prototype.toString.call(value) === "[object Object]";
 const whole = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : null);
@@ -33,6 +35,7 @@ function itemOf(raw, index) {
     subs: Array.isArray(raw.subs) ? Array.from(raw.subs.slice(0, 9), textOf) : [],
     fenced,
     fixable,
+    noFix: !fenced && !fixable && typeof raw.noFix === "string" && Object.hasOwn(NO_FIX_KEYS, raw.noFix) ? raw.noFix : null,
     needs: fixable && typeof raw.fix.needs === "string" ? raw.fix.needs : null,
   };
 }
@@ -68,7 +71,8 @@ export function groupsOf(report, most = SHOWN_MOST) {
     const entries = found.slice(0, room);
     room -= entries.length;
     more += found.length - entries.length;
-    if (entries.length > 0) groups.push({ name, key: WEIGHT_KEYS[name], total: found.length, entries });
+    // A group with no room left is named too: the writer is told what is not listed.
+    groups.push({ name, key: WEIGHT_KEYS[name], total: found.length, entries });
   }
   return { groups, more };
 }
@@ -84,20 +88,34 @@ export const plainFixes = (report) => report.items.filter((item) => item.fixable
 
 // The summary line, as [name of the message, ...substitutions] and the labels to put into them.
 export function summaryOf(report) {
-  const out = { found: report.items.length, weights: [], size: null };
+  const out = { found: report.items.length, weights: [], signature: 0, size: null };
   for (const weight of WEIGHTS) {
-    const count = report.items.filter((item) => item.weight === weight).length;
+    const count = report.items.filter((item) => !item.fenced && item.weight === weight).length;
     if (count > 0) out.weights.push({ key: WEIGHT_KEYS[weight], count });
   }
+  // Those of the signature are counted on their own, as they are listed.
+  out.signature = report.items.filter((item) => item.fenced).length;
   if (report.bytes !== null && report.gmailClip) {
     out.size = ["checkWinSize", Math.ceil(report.bytes / 1024), Math.round(report.gmailClip / 1024)];
   }
   return out;
 }
 
-// The sentence of a finding. msg: the lookup of the texts, "" for a name it does not know.
+// The sentence of a finding, and why it has no fix where that is known. msg: the lookup of the
+// texts, "" for a name it does not know.
 export function sentenceOf(item, msg) {
-  return (item.key && msg(item.key, ...item.subs)) || msg("checkWinUnknown");
+  const said = (item.key && msg(item.key, ...item.subs)) || msg("checkWinUnknown");
+  return item.noFix ? `${said} ${msg(NO_FIX_KEYS[item.noFix])}` : said;
+}
+
+// What is said after a fix.
+function fixedNotice({ fixed, left, steps }) {
+  const refused = whole(left) ?? 0, undo = whole(steps) ?? 1;
+  if (refused > 0) {
+    const counts = [whole(fixed) ?? 0, refused];
+    return undo > 1 ? ["checkWinFixedSomeSteps", ...counts, undo] : ["checkWinFixedSome", ...counts];
+  }
+  return undo > 1 ? ["checkWinFixedSteps", undo] : ["checkWinFixed"];
 }
 
 const ERRORS = {
@@ -110,7 +128,8 @@ const REFUSALS = new Set(["checkReportFixStale", "checkReportFixMeasure", "check
 // The sentence for a refusal of the compose tab.
 export function errorOf(answer) {
   if (answer?.error === "refused" && REFUSALS.has(answer.key)) return [answer.key];
-  return [Object.hasOwn(ERRORS, answer?.error) ? ERRORS[answer.error] : "checkWinFailed"];
+  const error = typeof answer?.error === "string" ? answer.error : "";
+  return [Object.hasOwn(ERRORS, error) ? ERRORS[error] : "checkWinFailed"];
 }
 
 // send: a message to the compose tab. The answer is always an object; one that comes too late or
@@ -138,7 +157,9 @@ export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitA
     report: null,
     busy: false,
     notice: null, // [name of the message, ...substitutions]
-    ask: null, // {op, index, possible}: the message changed, and the writer is asked
+    // {op, index, possible, unseen}: the message changed, and the writer is asked; unseen is how
+    // many findings would be fixed that he has not seen
+    ask: null,
     focusAt: null, // the place in the list that gets the keyboard
   };
   let again = false;
@@ -168,14 +189,19 @@ export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitA
     if (state.busy) return false;
     state.busy = true;
     state.focusAt = null;
-    tell();
     try {
+      tell();
       await work();
     } catch {
       state.notice = ["checkWinFailed"];
+    } finally {
+      state.busy = false;
     }
-    state.busy = false;
-    tell();
+    try {
+      tell();
+    } catch (e) {
+      console.error(e);
+    }
     if (again) {
       again = false;
       await read();
@@ -195,6 +221,8 @@ export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitA
   // (index null). force: the writer asked for it although the message changed.
   function act(op, index, force) {
     if (!state.report || (state.ask && !force)) return Promise.resolve(false);
+    // Only "Fix all" can be asked for without a finding.
+    if (index === null && op !== "fixAll") return Promise.resolve(false);
     const item = index === null ? null : itemAt(index);
     if (index !== null && !item) return Promise.resolve(false);
     if (op === "fix" && !item.fixable) return Promise.resolve(false);
@@ -209,13 +237,13 @@ export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitA
       if (index !== null) message.index = index;
       if (force) message.force = true;
       const answer = await ask(message, op === "fixAll" ? waitAll : wait);
-      if (answer.ok === true) {
+      // A report that does not say "ok" is one all the same.
+      if (answer.ok === true || (answer.ok === undefined && op !== "show" && readReport(answer))) {
         if (op === "show") {
           state.notice = ["checkWinShown"];
           return;
         }
-        const left = whole(answer.left) ?? 0;
-        const notice = left > 0 ? ["checkWinFixedSome", whole(answer.fixed) ?? 0, left] : ["checkWinFixed"];
+        const notice = fixedNotice(answer);
         const report = readReport(answer);
         if (report) {
           state.report = report;
@@ -225,14 +253,17 @@ export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitA
         return;
       }
       if (answer.error === "changed") {
-        state.ask = { op, index, possible: answer.possible === true };
+        const possible = answer.possible === true;
+        state.ask = { op, index, possible, unseen: possible ? whole(answer.unseen) ?? 0 : 0 };
         return;
       }
       state.notice = errorOf(answer);
-      state.focusAt = place;
+      const listedBefore = state.report;
       if (answer.error === "gone" && op !== "show") state.report = null;
       else if (answer.error === "plain-text") state.report = null;
       else if (answer.error === "not-restored") await load(state.notice);
+      // The keyboard stays on its button unless the list was drawn again.
+      if (state.report !== listedBefore) state.focusAt = place;
     });
   }
 

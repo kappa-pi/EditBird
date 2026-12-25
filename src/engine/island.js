@@ -31,6 +31,20 @@
     return null;
   }
   const holdsFence = (node) => isElement(node) && !!node.querySelector(FENCE);
+  // Text or an inline element of a line of loose text, which an island can take in.
+  const isLoose = (n) => !isEdge(n) && !holdsFence(n);
+
+  // True when the text that starts (dir "nextSibling") or ends ("previousSibling") at this node, over
+  // empty elements, has white space there.
+  function spaceAt(node, dir) {
+    const forward = dir === "nextSibling";
+    for (let n = node; isLoose(n); n = n[dir]) {
+      const text = n.textContent;
+      if (text) return (forward ? /^[ \t\r\n]/ : /[ \t\r\n]$/).test(text);
+      if (isElement(n) && (n.nodeName === "IMG" || n.querySelector("img"))) return false;
+    }
+    return false;
+  }
 
   // Child indexes from `root` down to `node`; null when the node is not inside.
   function pathOf(node, root) {
@@ -77,6 +91,23 @@
       while (isWs(last.nextSibling)) { last = last.nextSibling; edge.ws = true; }
     };
     ws();
+    // The editor rewrites the spaces of loose text right beside what it replaces: to no-break ones
+    // beside text, and beside a block or a <br> it drops them. So an end that lies in a line takes the
+    // whole line in with its <br>, and one beside such a space takes in the line that has it.
+    let open = isLoose(first) && !isWs(first);
+    if (open || spaceAt(first.previousSibling, "previousSibling")) {
+      while (isLoose(first.previousSibling)) { first = first.previousSibling; edge.line = true; }
+    }
+    open = isLoose(last) && !isWs(last);
+    for (;;) {
+      const next = last.nextSibling;
+      if (!(open && (isBr(next) || isLoose(next))) && !spaceAt(next, "nextSibling")) break;
+      while (isLoose(last.nextSibling)) last = last.nextSibling;
+      if (isBr(last.nextSibling)) last = last.nextSibling;
+      open = false;
+      edge.line = true;
+      ws();
+    }
     // 3. a <br> right after the island would jump in front of it or disappear
     const f0 = first, l0 = last;
     let stuck = false;
@@ -110,6 +141,15 @@
       edge.lines = true;
     }
     return { first, last, edge };
+  }
+
+  // The island with all loose lines round it, up to the next block or fence on both sides.
+  function allLines(firstNode, lastNode) {
+    const inLines = (n) => !!n && !isBlock(n) && !isFence(n) && !holdsFence(n);
+    let first = firstNode, last = lastNode;
+    while (inLines(first.previousSibling)) first = first.previousSibling;
+    while (inLines(last.nextSibling)) last = last.nextSibling;
+    return { first, last };
   }
 
   // The nodes from first to last (siblings), or null when last is not after first.
@@ -249,6 +289,6 @@
   }
 
   CS.island = {
-    FENCE, fenceOf, isFence, isBlock, isBr, isWs, isList, pathOf, resolve, nodeAt, run, expand, touchesFence, own, of,
+    FENCE, fenceOf, isFence, isBlock, isBr, isWs, isList, pathOf, resolve, nodeAt, run, expand, allLines, touchesFence, own, of,
   };
 })((globalThis.CS = globalThis.CS || {}));

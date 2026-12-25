@@ -10,6 +10,7 @@ import { msg, useLanguage } from "./ui/shared/i18n.js";
 import { validBounds, validSettings } from "./ui/shared/settings.js";
 import { needsMark, sentences } from "./ui/shared/view.js";
 import { fitTables } from "./ui/table-window-host.js";
+import "./ui/check-window-host.js";
 
 const settings = async () => validSettings((await browser.storage.local.get("settings")).settings);
 

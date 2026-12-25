@@ -17,8 +17,9 @@
     </header>
     <div id="notice" role="status"></div>
     <div id="working" role="status"></div>
-    <div id="ask" role="alertdialog" aria-labelledby="ask-text" hidden>
+    <div id="ask" role="alertdialog" aria-labelledby="ask-text" aria-describedby="ask-unseen" hidden>
       <p id="ask-text" data-i18n="checkWinChanged"></p>
+      <p id="ask-unseen" hidden></p>
       <div class="row" role="toolbar" data-i18n-label="checkWinActions">
         <button type="button" id="ask-apply" data-i18n="checkWinApplyNow"></button>
         <button type="button" id="ask-read" data-i18n="checkWinAgain"></button>

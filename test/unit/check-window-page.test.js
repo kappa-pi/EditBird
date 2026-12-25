@@ -47,8 +47,11 @@ test("the page lists the report, names its controls and keeps the keyboard", asy
   assert.deepEqual(page.sent[0], [7, { cs: "checkWin.read" }]);
   assert.equal($(page, "h1").textContent, en.checkReportTitle.message);
   assert.match($(page, "#summary").textContent, /^Findings: \d+\. Will not arrive: \d+\..*102 kB\.$/);
-  assert.deepEqual($$(page, "#list h2").map((h) => h.textContent), [en.checkReportWeightLost.message,
+  // every heading says how many findings its group has
+  assert.deepEqual($$(page, "#list h2").map((h) => h.textContent.replace(/ \(\d+\)$/, "")), [en.checkReportWeightLost.message,
     en.checkReportWeightOutlook.message, en.checkReportWeightNote.message, en.checkReportSignature.message]);
+  for (const h of $$(page, "#list h2")) assert.match(h.textContent, / \(\d+\)$/);
+  assert.match($(page, "#summary").textContent, /In the signature: \d+\./);
   assert.equal($$(page, "#group-signature ~ ul button[data-do=fix], #group-signature ~ ul button[data-do=kind]").length, 0);
   assert.match($(page, "#fenced").textContent, /quoted and forwarded text: \d+\./);
   assert.equal(page.document.activeElement, $(page, "#list button"));
@@ -117,6 +120,17 @@ test("the message changed: the question, its three answers, Escape and Enter", a
   await click($(page, "#ask-apply"));
   assert.equal(tab.log.at(-1).force, true);
   assert.equal($(page, "#ask").hidden, true);
+
+  // "Fix all" with a finding that is not in the list: the question says how many
+  tab.body.insertAdjacentHTML("beforeend", "<p style=\"color: red\">new</p>");
+  await click($(page, "#fix-plain"));
+  assert.equal($(page, "#ask-unseen").hidden, false);
+  assert.equal($(page, "#ask-unseen").textContent, en.checkWinUnseen.message.replace("$1", "1"));
+  key(page, $(page, "#ask-read"), "Escape");
+  type();
+  await click($(page, "#list button[data-do=fix]"));
+  assert.ok($(page, "#ask-unseen").hidden);
+  key(page, $(page, "#ask-read"), "Escape");
 
   // Enter away from a button checks again; a held key does nothing; Escape closes
   const sent = page.sent.length;

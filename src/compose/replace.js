@@ -46,6 +46,18 @@
     return null;
   }
 
+  // What stands beside the island in loose text, to the end of the next line, each node with a copy:
+  // the editor may change the spaces there.
+  function beside(node, dir) {
+    const out = [];
+    let breaks = 0;
+    for (let n = node; n && !CS.island.isBlock(n) && !CS.island.isFence(n) && breaks < 2; n = n[dir]) {
+      out.push([n, n.cloneNode(true)]);
+      if (CS.island.isBr(n)) breaks++;
+    }
+    return out;
+  }
+
   // The <br> at the very end of the island, or null. Tables are not concerned. Alone in its block
   // (<p><br></p>) it is padding; behind a block or an empty span the editor doubles or drops it, so the island then
   // needs a white-space node behind it.
@@ -241,30 +253,37 @@
   }
 
   // The ways to insert, tried in this order; a failed one is undone before the next. "newline" puts a
-  // white-space node behind the island, for the ends that the editor would change.
+  // white-space node behind the island, for the ends that the editor would change; "lines" takes in all
+  // loose text round it.
   function replace(target, engine, opts = {}) {
     const [first, last] = Array.isArray(target) ? target : [target, target];
     if (!CS.island.run(first, last) || !first.parentNode) throw new Error("the target is not a run of siblings");
     if (CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
-    const ways = first === document.body ? ["content"] : opts.content ? ["content", "island", "newline"] : ["island", "newline"];
-    let rep = null, before = null;
+    const ways = first === document.body ? ["content"] : opts.content ? ["content", "island", "lines", "newline"] : ["island", "lines", "newline"];
+    let rep = null, failed = null;
     for (const way of ways) {
       rep = attempt([first, last], engine, opts, way);
       if (rep.error === "changed") rep = attempt([first, last], engine, opts, way); // the message changed under the engine
       if (rep.skip) continue;
       if (rep.error !== "not-applied") return rep;
-      if (before) rep.undone += before;
-      before = rep.undone;
+      if (failed) rep.undone += failed.undone;
+      failed = rep;
       if (rep.edge.addNl) break;
     }
-    return rep;
+    return failed ?? rep;
   }
 
   function attempt([t1, t2], engine, opts, way) {
     const rep = { ok: false, error: null };
     const content = way === "content";
     const { pathOf, resolve } = CS.island;
-    const { first, last, edge } = content ? { first: t1, last: t1, edge: { content: true } } : CS.island.expand(t1, t2);
+    let { first, last, edge } = content ? { first: t1, last: t1, edge: { content: true } } : CS.island.expand(t1, t2);
+    if (way === "lines") {
+      const all = CS.island.allLines(first, last);
+      if (all.first === first && all.last === last) return { ...rep, skip: true, error: "not-applied" };
+      ({ first, last } = all);
+      edge = { lines: true };
+    }
     if (CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
     if (way === "newline") edge.addNl = true;
     rep.edge = edge;
@@ -274,6 +293,7 @@
     const originals = content ? [...t1.childNodes] : CS.island.run(first, last);
     const start = content ? 0 : indexOf(first), countBefore = parent.childNodes.length;
     const prev = content ? null : first.previousSibling, next = content ? null : last.nextSibling;
+    const around = [...beside(prev, "previousSibling"), ...beside(next, "nextSibling")];
     const copied = content ? [t1] : originals;
     const shell = content ? [t1.cloneNode(false), t1.parentNode, t1.previousSibling, t1.nextSibling] : null;
 
@@ -354,7 +374,11 @@
       if (!edge.addNl) end = { br: box.firstChild, padding: true };
     }
     if (end && !end.padding) edge.addNl = true;
-    if (edge.addNl) box.append("\n");
+    if (edge.addNl) {
+      // behind text it would be part of that text
+      if (box.lastChild?.nodeType === 3) return { ...rep, skip: true, error: "not-applied" };
+      box.append("\n");
+    }
     if (!content) rep.normalised = normalise(holder);
     const intended = [...box.childNodes];
     // Paths are taken now, from the copied nodes: they stay right when rows or items were added.
@@ -415,6 +439,7 @@
       if (!d && kids.length !== count) d = { at: "count", want: String(count), got: String(kids.length), extra: describe(kids[start + intended.length]) };
       if (!d && start > 0 && kids[start - 1] !== prev) d = { at: "previous sibling", want: describe(prev), got: describe(kids[start - 1]) };
       if (!d && (kids[start + intended.length] || null) !== next) d = { at: "next sibling", want: describe(next), got: describe(kids[start + intended.length]) };
+      for (const [node, was] of d ? [] : around) d ??= node.parentNode === parent ? firstDiff([was], [node], "beside") : { at: "beside", want: describe(was), got: "removed" };
       if (d) {
         rep.diff = d;
         return giveUp("not-applied");

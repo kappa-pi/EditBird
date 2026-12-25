@@ -251,6 +251,61 @@ test("storage that cannot be read or written is said; nothing is lost", async ()
   assert.deepEqual(keys(deaf.session.state.status), ["optionsIoReadFailed"]);
 });
 
+test("what is stored is read once more directly before the write", async () => {
+  const area = memory(mine());
+  const get = area.get;
+  let reads = 0, change = 0;
+  area.get = async () => {
+    reads += 1;
+    // Another window writes after the second read of "Import" has been asked for.
+    if (reads === change) area.value.styles = [style("letter", "Letter", 30)];
+    return get.call(area);
+  };
+  const { session } = transfer(area);
+  await session.choose();
+  change = reads + 2;
+  await session.doImport();
+  assert.equal(area.writes.length, 0);
+  assert.deepEqual(keys(session.state.status), ["optionsIoChangedMeanwhile"]);
+  assert.equal(session.state.view, "preview");
+  assert.equal(area.value.styles[0].sizePt, 30);
+});
+
+test("an entry that is left out is named with the reason", async () => {
+  const area = memory(mine());
+  const bad = { name: "<img src=x onerror=alert(1)>", border: { width: "wide" } };
+  const nameless = { border: null };
+  const { session } = transfer(area, JSON.stringify({
+    format: JSON.parse(fileOf(theirs())).format, version: 1,
+    parts: {
+      settings: { language: "el", pasteWord: "nonsense" },
+      borderStyles: [border("Blue", "#0000ff"), bad, nameless],
+      blocks: store(block("b1", "One"), block("b1", "Two")),
+    },
+  }));
+  await session.choose();
+  const { parts } = session.state.preview.report;
+  assert.deepEqual(parts.borderStyles.refused, [{ name: bad.name, reason: "invalid" }, { name: "", reason: "invalid" }]);
+  assert.deepEqual(parts.blocks.refused, [{ name: "Two", reason: "same-id" }]);
+  assert.deepEqual(parts.settings.refused, [{ name: "pasteWord", reason: "option" }]);
+  assert.deepEqual(IO.linesOf(parts.blocks).filter(([k]) => k.startsWith("optionsIoRefused")),
+    [["optionsIoRefused"], ["optionsIoRefusedSameId", "Two"]]);
+});
+
+test("no more than 100 entries of a part are named, and the rest are counted", async () => {
+  const many = Array.from({ length: 150 }, (unused, i) => ({ name: `n${i}`.padEnd(200, "x") }));
+  const { session } = transfer(memory(mine()), JSON.stringify({
+    format: JSON.parse(fileOf(theirs())).format, version: 1,
+    parts: { borderStyles: [border("Blue", "#0000ff"), ...many] },
+  }));
+  await session.choose();
+  const found = session.state.preview.report.parts.borderStyles;
+  assert.equal(found.dropped, 150);
+  assert.equal(found.refused.length, 100);
+  assert.equal(found.refused[0].name.length, 100);
+  assert.deepEqual(IO.linesOf(found).at(-1), ["optionsIoRefusedMore", 50]);
+});
+
 // ---- the section in jsdom ------------------------------------------------------
 
 async function section(area, content = fileOf(theirs()), language = "en") {
@@ -378,7 +433,10 @@ test("the section: Escape asks before choices go; Enter does not import from a l
   await page.settle();
   page.press(page.$(".preview h3"), "Enter");
   await page.settle();
-  assert.equal(area.writes.length, 1, "Enter runs Import");
+  assert.equal(area.writes.length, 0, "Enter outside the buttons of the preview does not import");
+  page.$("[data-do=import]").click();
+  await page.settle();
+  assert.equal(area.writes.length, 1);
 });
 
 test("the section says that it is working before it reads much text", async () => {

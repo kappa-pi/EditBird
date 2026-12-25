@@ -254,3 +254,13 @@ The window of saved blocks is described in `docs/library-window.md`. It is reach
 
 In a plain-text message the window and the short name work and give the text of a block; saving a
 selection does not.
+
+## Check for Outlook
+
+The button "Check for Outlook" at the foot of the **Format text** tab and the command
+`check.window` open the window of `docs/check-window.md`, one for each compose window.
+
+## Export and import
+
+The last section of the options page: export of the chosen parts to a JSON file, and import of such a
+file with a preview before anything is written. See `docs/settings-io.md`.

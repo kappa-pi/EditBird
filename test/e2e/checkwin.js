@@ -1,0 +1,448 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// The window "Check for Outlook" in the running mail program: a clean message, every kind of
+// finding with Show and Fix, Fix all, quoted and signature text, a message that changed, two
+// compose windows, closing, a draft and the stored message.
+// The window is an extension page and is reached through its message manager.
+/* eslint-disable no-undef, no-unused-vars */
+async function suite() {
+  const t = checker();
+  const eml = [];
+  const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+  const extension = () => ExtensionParent.GlobalManager.getExtension(ENV.addonId);
+  // arg: the names of the parts to run, for looking into one of them
+  const step = async (name, fn) => {
+    if (arg && !arg.includes(name)) return;
+    try { await fn(); } catch (e) { t.ok(name + " ran", false, String(e) + " " + (e.stack || "").slice(0, 300)); }
+    await closeEverything();
+  };
+
+  // ---- extension pages ----
+  const views = () => [...extension().views].filter((v) => v.xulBrowser && v.xulBrowser.messageManager);
+  const specOf = (v) => v.xulBrowser.currentURI?.spec || v.uri?.spec || "";
+  const checkViews = () => views().filter((v) => specOf(v).includes("/ui/check/check.html"));
+  async function inView(view, code, data = null) {
+    const mm = view.xulBrowser.messageManager;
+    const name = "cs-e2e-" + Math.random().toString(36).slice(2);
+    let got = null;
+    const listener = (m) => { got = m.data; };
+    mm.addMessageListener(name, listener);
+    const script = "(async () => { let out; try { const arg = " + JSON.stringify(data) + "; const d = content.document; "
+      + "const rest = () => new Promise((r) => content.setTimeout(r, 150)); "
+      + "const v = await (async () => { " + code + " })(); out = {ok: true, v: v === undefined ? null : v}; } "
+      + "catch (e) { out = {ok: false, e: String(e) + ' ' + e.stack}; } sendAsyncMessage('" + name + "', JSON.stringify(out)); })();";
+    mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(script), false);
+    const raw = await waitFor(() => got, "answer of the window", 40000, 20);
+    mm.removeMessageListener(name, listener);
+    const out = JSON.parse(raw);
+    if (!out.ok) throw new Error("in the window: " + out.e);
+    return out.v;
+  }
+  const chromeOf = (view) => view.xulBrowser.ownerDocument.defaultView.top;
+  // Nothing is out: no button is off and no work is said.
+  const idle = (view) => waitFor(() => inView(view, "await rest(); return !!d.getElementById('list') "
+    + "&& (d.getElementById('list').children.length > 0 || d.getElementById('notice').textContent !== '') "
+    + "&& d.getElementById('working').textContent === '' && !d.querySelector('button[aria-disabled]') "
+    + "|| (!d.getElementById('ask').hidden && d.getElementById('working').textContent === '');"), "the window to be idle", 60000, 50);
+  const page = (view) => inView(view, "return {notice: d.getElementById('notice').textContent, "
+    + "summary: d.getElementById('summary').textContent, none: (d.getElementById('none') || {}).textContent || '', "
+    + "fenced: d.getElementById('fenced').hidden ? '' : d.getElementById('fenced').textContent, "
+    + "rows: d.querySelectorAll('#list li').length, ask: !d.getElementById('ask').hidden, unseen: d.getElementById('ask-unseen').textContent, "
+    + "apply: !d.getElementById('ask-apply').hidden, plain: d.getElementById('fix-plain').hidden ? '' : d.getElementById('fix-plain').textContent, "
+    + "headings: [...d.querySelectorAll('#list h2')].map((h) => h.textContent), lang: d.documentElement.lang};");
+  // The buttons of a finding, by the place of its item in the report.
+  const buttons = (view, index) => inView(view, "const p = d.getElementById('finding-' + arg); return p ? "
+    + "[...p.parentElement.querySelectorAll('button')].map((b) => b.getAttribute('data-do')) : null;", index);
+  const press = async (view, selector) => {
+    await inView(view, "const b = d.querySelector(arg); if (!b) throw new Error('no control ' + arg); b.click();", selector);
+    await idle(view);
+  };
+  const onFinding = (view, index, what) => press(view, `#finding-${index} ~ [role=toolbar] button[data-do=${what}]`);
+
+  async function openWindow(win) {
+    const before = new Set(checkViews());
+    await csEval(win, "return CS.commands.run('check.window')");
+    const view = await waitFor(() => checkViews().find((v) => !before.has(v)), "the check window", 20000, 50);
+    await idle(view);
+    return view;
+  }
+  async function closeEverything() {
+    for (const view of checkViews()) chromeOf(view).close();
+    await waitFor(() => checkViews().length === 0, "the check windows to close", 8000, 50).catch(() => null);
+    closeAll();
+    await sleep(300);
+  }
+
+  // ---- the message ----
+  const body = (win) => editorDoc(win).body;
+  const clean = (html) => html.replace(/ _moz[-\w]*="[^"]*"/g, "");
+  const html = (win) => clean(body(win).innerHTML);
+  function write(win, content) {
+    body(win).innerHTML = content;
+    editorDoc(win).defaultView.getSelection().collapse(body(win), 0);
+    clearUndo(win);
+  }
+  // The report as the compose side builds it now; it gives no new token.
+  const report = (win) => csEval(win, "return CS.checkReport.build(document.body).items");
+  const selection = (win) => csEval(win, "const r = getSelection(); if (!r.rangeCount) return null; const g = r.getRangeAt(0); "
+    + "return {a: CS.island.pathOf(g.startContainer, document.body), ao: g.startOffset, b: CS.island.pathOf(g.endContainer, document.body), bo: g.endOffset, collapsed: g.collapsed}");
+  const selects = (sel, path) => {
+    if (!sel) return false;
+    if (!path.length) return sel.collapsed && sel.a.length === 0 && sel.ao === 0;
+    const parent = path.slice(0, -1).join("."), at = path.at(-1);
+    return sel.a.join(".") === parent && sel.b.join(".") === parent && sel.ao === at && sel.bo === at + 1;
+  };
+
+  const PX = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+P+/HgAFhAJ/wlseKgAAAABJRU5ErkJggg==";
+  const table = (cells, extra = "") => `<table width="300" cellspacing="0" cellpadding="0" style="border-collapse: collapse; width: 300px${extra}"><tbody><tr>${cells}</tr></tbody></table>`;
+  const cell = (style, attrs = "") => table(`<td width="300" ${attrs} style="width: 300px; ${style}">a</td>`);
+  // One invented message for every kind; fixable says whether the kind has a fix.
+  const KINDS = [
+    ["font-stack", true, '<p style="font-family: Segoe UI">one</p>'],
+    ["color-hex", true, '<p style="color: rgb(1, 2, 3)">one</p>'],
+    ["address-local", false, '<p><a href="file:///tmp/invented.pdf">one</a></p>'],
+    ["pt-sizes", true, '<p><span style="font-size: 14px">one</span></p>'],
+    ["pt-spacing", true, '<p style="margin-top: 8px; margin-bottom: 0pt">one</p>'],
+    ["margin-negative", false, '<p style="margin-top: -4pt; margin-bottom: 0pt">one</p>'],
+    ["pt-borders", true, cell("border-top: 2px solid #000000")],
+    ["border-max", false, cell("border-top: 30pt solid #000000")],
+    ["box-on-cell", false, '<p style="padding: 4pt">one</p>'],
+    ["boxes-as-tables", false, '<div style="border: 1pt solid #000000">one</div>'],
+    ["word-ignored", false, '<p style="box-shadow: 1pt 1pt #000000">one</p>'],
+    ["px-sizes", true, '<table width="300" cellspacing="0" cellpadding="0" style="border-collapse: collapse; width: 225pt"><tbody><tr><td width="300" style="width: 300px">a</td></tr></tbody></table>'],
+    ["margin-blocks", false, '<p><span style="margin-left: 5pt">one</span></p>'],
+    ["margin-both", false, '<p style="margin-top: 5pt">one</p>'],
+    ["inline-only", false, "<style>.invented { color: #000000 }</style><p>one</p>"],
+    ["ui-markup", false, "<form><p>one</p></form>"],
+    ["class-format", false, '<style>.invented { color: #000000 }</style><p class="invented">one</p>'],
+    ["line-height-exact", true, '<p style="line-height: 18pt">one</p>'],
+    ["table-attrs", true, '<table width="300" style="width: 300px"><tbody><tr><td width="300" style="width: 300px">a</td></tr></tbody></table>'],
+    ["cell-width", true, table('<td style="width: 150px">a</td><td width="150" style="width: 150px">b</td>')],
+    ["cell-font", false, table('<td width="300" style="width: 300px">a</td>', "; font-family: Arial, sans-serif; font-size: 11pt")],
+    ["cell-bgcolor", true, cell("background-color: #ff0000")],
+    ["img-size", true, `<p><img src="${PX}">one</p>`],
+    ["img-wrap", true, `<p><img src="${PX}" width="20" height="20" style="float: left">one</p>`],
+    ["list-start", true, '<ol start="3" type="1" style="list-style-type: decimal"><li>one</li><li>two</li></ol>'],
+    ["list-type", true, "<ul><li>one</li></ul>"],
+    ["picture-data", false, `<p><img src="${PX}" width="20" height="20"></p>`],
+    ["picture-wide", true, `<p><img src="${PX}" width="900" height="90"></p>`],
+    ["font-unsafe", false, `<p style="font-family: 'Invented Sans', serif">one</p>`],
+    ["table-width", true, '<table cellspacing="0" cellpadding="0" style="border-collapse: collapse"><tbody><tr><td>a</td></tr></tbody></table>'],
+    ["html-size", false, `<p>${"x".repeat(1000)}</p>`.repeat(95)],
+    ["gmail-clip", false, `<p>${"x".repeat(1000)}</p>`.repeat(110)],
+  ];
+
+  await step("clean", async () => {
+    const win = await freshWin();
+    write(win, "<p>An invented message without a finding.</p>");
+    const view = await openWindow(win);
+    const seen = await page(view);
+    t.ok("clean message: says that nothing is found", seen.none !== "" && seen.rows === 0 && seen.plain === "", seen);
+    t.note("clean: " + JSON.stringify(seen.none));
+  });
+
+  await step("kinds", async () => {
+    const win = await freshWin();
+    write(win, "<p>a</p>");
+    const view = await openWindow(win);
+    t.ok("kinds: every kind of the engine has a message here", (await csEval(win, "return CS.checkReport.ids()"))
+      .every((id) => KINDS.some(([k]) => k === id)), KINDS.length);
+    for (const [id, fixable, content] of KINDS) {
+      write(win, "<p>Before.</p>" + content + "<p>After.</p>");
+      await press(view, "#again");
+      const items = await report(win), index = items.findIndex((i) => i.id === id);
+      if (!t.ok(`${id}: found`, index >= 0, items.map((i) => i.id))) continue;
+      const shown = await buttons(view, index);
+      t.ok(`${id}: listed, ${fixable ? "with" : "without"} Fix`, !!shown && shown.includes("show") && shown.includes("fix") === fixable, shown);
+      const before = html(win);
+      await onFinding(view, index, "show");
+      const sel = await selection(win);
+      t.ok(`${id}: Show selects exactly it`, selects(sel, items[index].path) && html(win) === before, { sel, path: items[index].path });
+      if (!fixable) continue;
+      // what the engine's own fix makes of a copy; a measured fix is checked by its effect
+      const expected = items[index].fix.needs ? null : await csEval(win,
+        "const copy = document.body.cloneNode(true); const done = CS.checkReport.applyFix(copy, CS.checkReport.build(document.body).items[arg].fix); return done.ok ? copy.innerHTML : done", index);
+      await onFinding(view, index, "fix");
+      const after = html(win), seen = await page(view), next = await report(win);
+      const undo = countUndo(win);
+      const same = next.filter((i) => i.id === id).length;
+      t.ok(`${id}: fixed, the finding is gone`, after !== before && same === 0, { notice: seen.notice, after: after.slice(0, 200), left: next.map((i) => i.id) });
+      if (expected !== null) t.ok(`${id}: exactly the change of the fix`, clean(expected) === after, { expected: clean(expected).slice(0, 300), after: after.slice(0, 300) });
+      t.ok(`${id}: one undo step, undo exact, redo exact`, undo.n === 1 && clean(undo.first[0] ?? "") === before && html(win) === after,
+        { n: undo.n, undone: clean(undo.first[0] ?? "").slice(0, 200), before: before.slice(0, 200) });
+    }
+  });
+
+  const PLAIN = ["font-stack", "color-hex", "pt-sizes", "pt-spacing", "line-height-exact", "img-wrap", "list-start", "list-type"];
+  const several = () => "<p>Start.</p>" + KINDS.filter(([id]) => PLAIN.includes(id)).map((k) => k[2]).join("") + "<p>End.</p>";
+
+  await step("fixall", async () => {
+    const win = await freshWin();
+    write(win, several());
+    const view = await openWindow(win);
+    const before = html(win), had = (await report(win)).filter((i) => i.fix && !i.fix.needs).length;
+    t.ok("fix all: offered", (await page(view)).plain !== "" && had >= PLAIN.length, { had });
+    await press(view, "#fix-plain");
+    const after = html(win), left = (await report(win)).filter((i) => i.fix && !i.fix.needs), seen = await page(view);
+    t.ok("fix all: no fix without measuring is left", left.length === 0, { left: left.map((i) => i.id), notice: seen.notice });
+    const undo = countUndo(win);
+    t.ok("fix all: one undo step, undo exact, redo exact", undo.n === 1 && clean(undo.first[0] ?? "") === before && html(win) === after, { n: undo.n });
+    t.note(`fix all: ${had} findings with a fix, notice ${JSON.stringify(seen.notice)}`);
+    // the fixes that measure, of one kind at a time
+    write(win, "<p>a</p>" + KINDS.find((k) => k[0] === "cell-bgcolor")[2] + "<p>b</p>" + KINDS.find((k) => k[0] === "cell-bgcolor")[2]);
+    await press(view, "#again");
+    const tables = html(win), items = await report(win), index = items.findIndex((i) => i.id === "cell-bgcolor");
+    await onFinding(view, index, "kind");
+    const done = html(win), rest = (await report(win)).filter((i) => i.id === "cell-bgcolor");
+    const two = countUndo(win);
+    t.ok("fix all of a kind that measures: both, one undo step, undo exact", rest.length === 0 && two.n === 1 && clean(two.first[0] ?? "") === tables && html(win) === done,
+      { rest: rest.length, n: two.n, notice: (await page(view)).notice });
+  });
+
+  await step("quote", async () => {
+    const win = await freshWin();
+    const quote = '<blockquote type="cite"><p style="font-size: 14px">quoted</p></blockquote>';
+    const signature = '<div class="moz-signature"><p style="font-size: 14px">signature</p></div>';
+    write(win, '<p style="font-size: 14px">mine</p>' + quote + signature);
+    const view = await openWindow(win);
+    let items = await report(win), seen = await page(view);
+    t.ok("quote: counted, not listed; the signature is listed without Fix", items.length === 2 && seen.rows === 2 && seen.fenced !== ""
+      && (await buttons(view, 1)).join() === "show", { seen, items: items.length, b: await buttons(view, 1) });
+    const fenced = () => [body(win).querySelector("blockquote").outerHTML, body(win).querySelector(".moz-signature").outerHTML].join("");
+    const was = fenced(), before = html(win);
+    await press(view, "#fix-plain");
+    const undo = countUndo(win);
+    t.ok("quote: Fix all changes the writer's text only", fenced() === was && /font-size: 10.5pt/.test(body(win).firstElementChild.innerHTML + body(win).firstElementChild.outerHTML)
+      && undo.n === 1 && clean(undo.first[0] ?? "") === before, { n: undo.n, html: html(win).slice(0, 300) });
+
+    // findings on both sides of quotes, in blocks and in loose text: one press fixes them all
+    const mid = '<blockquote type="cite"><p style="font-size: 14px">q</p></blockquote>';
+    const size = (px) => `<span style="font-size: ${px}">x</span>`;
+    write(win, '<p style="font-size: 14px">above</p>' + mid + "one " + size("14px") + " two<br>" + mid + '<p style="font-size: 16px">below</p>' + signature);
+    const start = html(win), theirs3 = () => [...body(win).querySelectorAll("blockquote, .moz-signature")].map((e) => e.outerHTML).join("");
+    const kept3 = theirs3();
+    const made = await csEval(win, "const read = await CS.checkWin.answer({cs: 'checkWin.read'}); const t0 = performance.now(); "
+      + "const a = await CS.checkWin.answer({cs: 'checkWin.fixAll', token: read.token}); return {ms: Math.round(performance.now() - t0), ok: a.ok, steps: a.steps, fixed: a.fixed, left: a.left};");
+    const all = html(win);
+    t.ok("three runs between quotes: one press fixes all, an undo step for each", made.ok && made.steps === 3 && made.fixed === 3 && made.left === 0
+      && all === start.replace('14px">above', '10.5pt">above').replace("one " + size("14px"), "one " + size("10.5pt")).replace('16px">below', '12pt">below'), { made, all });
+    t.ok("three runs between quotes: quotes and signature are byte-equal", theirs3() === kept3);
+    const three = countUndo(win);
+    t.ok("three runs between quotes: undo and redo are exact", three.n === 3 && clean(three.first[2] ?? "") === start && html(win) === all, three.n);
+    t.ok("three runs between quotes: within 1.5 s", made.ms < 1500, made.ms);
+    t.note("three runs between quotes: " + JSON.stringify(made));
+    await press(view, "#again");
+
+    // a reply with its real quote
+    const reply = await freshWin({ reply: true });
+    const p = editorDoc(reply).createElement("p");
+    p.setAttribute("style", "font-size: 14px");
+    p.textContent = "answer";
+    body(reply).insertBefore(p, body(reply).firstChild);
+    clearUndo(reply);
+    const other = await openWindow(reply);
+    const theirs = () => [...body(reply).querySelectorAll("blockquote[type=cite], .moz-cite-prefix, .moz-signature")].map((e) => e.outerHTML).join("");
+    const kept = theirs();
+    items = await report(reply);
+    await press(other, "#fix-plain");
+    const steps = countUndo(reply);
+    t.ok("reply: the writer's paragraph is fixed, quote and signature are byte-equal", items.some((i) => i.id === "pt-sizes")
+      && !(await report(reply)).some((i) => i.id === "pt-sizes") && theirs() === kept && kept !== "" && steps.n === 1, { n: steps.n, kept: kept.length, ids: items.map((i) => i.id) });
+  });
+
+  // a fix of an inline part changes no character beside it, in the message and in the stored one
+  await step("beside", async () => {
+    const win = await freshWin();
+    const word = (px) => `<span style="font-size: ${px}">word</span>`;
+    const beside = { "one space": ["one ", " two"], "two spaces": ["one  ", "  two"], Greek: ["\u03bb\u03ad\u03be\u03b7 ", " \u03bb\u03ad\u03be\u03b7"], breaks: ["one<br>", "<br>two"], "breaks and spaces": ["one <br>", "<br> two"], "a break behind": ["", "<br>"] };
+    const around = { loose: ["", ""], p: ["<p>", "</p>"], li: ["<ul><li>", "</li></ul>"], td: ["<table><tbody><tr><td>", "</td></tr></tbody></table>"] };
+    const wrong = [];
+    for (const [where, [open, close]] of Object.entries(around)) {
+      for (const [name, [before, after]] of Object.entries(beside)) {
+        for (const what of ["fix", "fixAll"]) {
+          write(win, open + before + word("14px") + after + close);
+          const start = html(win);
+          const a = await csEval(win, "const read = await CS.checkWin.answer({cs: 'checkWin.read'}); return CS.checkWin.answer({cs: 'checkWin.' + arg, token: read.token, index: read.items.findIndex((i) => i.id === 'pt-sizes')})", what);
+          const got = html(win), undo = countUndo(win);
+          if (!a.ok || got !== start.replace("14px", "10.5pt") || undo.n !== 1 || clean(undo.first[0] ?? "") !== start || html(win) !== got) wrong.push([where, name, what, a.ok || a.error, got]);
+        }
+      }
+    }
+    t.ok("beside: Fix and Fix all in loose text, p, li and td leave the text beside as it is, one undo step", wrong.length === 0, wrong.slice(0, 4));
+    write(win, `one ${word("14px")} two<br>three<br>${word("16px")}<br><p>four ${word("14px")} five</p>`);
+    await csEval(win, "const read = await CS.checkWin.answer({cs: 'checkWin.read'}); return CS.checkWin.answer({cs: 'checkWin.fixAll', token: read.token})");
+    const path = await sendLaterTo(win, "checkwin_beside");
+    const stored = (await IOUtils.readUTF8(path)).replace(/[ \r\n]+/g, " ");
+    t.ok("beside: the stored message has the fixed sizes and no no-break space", stored.includes(`one ${word("10.5pt")} two<br> three<br> ${word("12pt")}<br>`)
+      && stored.includes(`four ${word("10.5pt")} five`) && !/&nbsp;|\u00a0|=C2=A0/.test(stored), stored.slice(stored.indexOf("<body")));
+    eml.push(path);
+  });
+
+  await step("answers", async () => {
+    const win = await freshWin();
+    const ask = (m) => csEval(win, "return CS.checkWin.answer(arg)", m);
+    const P = '<p style="font-size: 14px">one</p>';
+    // why there is no fix
+    write(win, '<div style="font-size: 14px">mine<blockquote type="cite">q</blockquote></div>');
+    body(win).style.fontSize = "14px";
+    const read = await ask({ cs: "checkWin.read" });
+    body(win).removeAttribute("style");
+    const why = read.items.filter((i) => i.id === "pt-sizes").map((i) => [i.path.length, !!i.fix, i.noFix ?? null]);
+    t.ok("answers: a finding on the message itself or on what holds a quote has no fix and says why", JSON.stringify(why) === JSON.stringify([[0, false, "body"], [1, false, "fenced"]]), why);
+    // findings that came after the report
+    write(win, P + '<p style="color: rgb(1, 2, 3)">two</p>');
+    const first = await ask({ cs: "checkWin.read" });
+    body(win).insertAdjacentHTML("beforeend", P + P + '<blockquote type="cite">' + P + "</blockquote>");
+    const now = html(win);
+    const all = await ask({ cs: "checkWin.fixAll", token: first.token }), kind = await ask({ cs: "checkWin.fixAll", token: first.token, index: 0 });
+    t.ok("answers: a changed message: how many findings are not in the list", all.error === "changed" && all.possible === true && all.unseen === 2 && kind.unseen === (first.items[0].id === "pt-sizes" ? 2 : 0) && html(win) === now, { all, kind });
+    const forced = await ask({ cs: "checkWin.fixAll", token: first.token, force: true });
+    t.ok("answers: then it fixes those too", forced.ok && forced.fixed === 4 && (html(win).match(/14px/g) || []).length === 1, [forced.ok, forced.fixed, html(win)]);
+    // tokens
+    const [one, two] = [forced, await ask({ cs: "checkWin.read" })].map((a) => /^t\d+-([0-9a-z]+)$/.exec(a.token)?.[1]);
+    t.ok("answers: a part of every token is random", !!one && !!two && one !== two, [forced.token, one, two]);
+    // too large
+    write(win, P);
+    const small = await ask({ cs: "checkWin.read" });
+    body(win).append(editorDoc(win).createTextNode("x".repeat(3000001)));
+    const big = [];
+    for (const m of [{ cs: "checkWin.read" }, { cs: "checkWin.fix", token: small.token, index: 0 }, { cs: "checkWin.fixAll", token: small.token, force: true }]) big.push((await ask(m)).error);
+    t.ok("answers: too large, for read, fix and fix all", big.every((e) => e === "too-large") && html(win).includes("14px"), big);
+    write(win, "<p>a</p>");
+  });
+
+  await step("changed", async () => {
+    const win = await freshWin();
+    write(win, '<p style="font-size: 14px">one</p><p style="font-size: 16px">two</p>');
+    const view = await openWindow(win);
+    caretAt(editorDoc(win), "two", 3);
+    typeText(win, " typed");
+    const typed = html(win);
+    await onFinding(view, 0, "fix");
+    let seen = await page(view);
+    t.ok("changed: asked, nothing is changed", seen.ask && seen.apply && html(win) === typed, seen);
+    await press(view, "#ask-read");
+    seen = await page(view);
+    t.ok("changed: Check again reads the message as it is", !seen.ask && seen.rows === 2, seen);
+    typeText(win, "!");
+    await onFinding(view, 0, "fix");
+    await press(view, "#ask-apply");
+    seen = await page(view);
+    const items = await report(win);
+    t.ok("changed: 'as it is now' fixes the same element and keeps what was typed", items.length === 1 && /typed!/.test(html(win)) && !seen.ask, { seen, html: html(win) });
+    // the element is gone
+    await press(view, "#again");
+    body(win).firstElementChild.nextElementSibling.remove();
+    const gone = html(win);
+    await onFinding(view, 0, "fix");
+    seen = await page(view);
+    t.ok("changed: a fix whose element is gone is not offered again", seen.ask && !seen.apply && html(win) === gone, seen);
+    await press(view, "#ask-cancel");
+    await onFinding(view, 0, "show");
+    seen = await page(view);
+    t.ok("changed: Show of a finding that is gone says so", seen.ask || seen.notice !== "", seen);
+    // Fix all on what is not in the list, on both sides of a quote
+    write(win, '<p style="font-size: 14px">one</p><blockquote type="cite">q</blockquote><div style="font-size: 14px">x<blockquote type="cite">q</blockquote></div>');
+    await press(view, "#again");
+    const why = await inView(view, "return [...d.querySelectorAll('#list li p')].map((p) => p.textContent)");
+    t.ok("changed: a finding on what holds a quote says why it has no fix", why.length === 2 && why[1].length > why[0].length + 20, why);
+    body(win).insertAdjacentHTML("beforeend", '<p style="font-size: 16px">new</p>');
+    await press(view, "#fix-plain");
+    seen = await page(view);
+    t.ok("changed: the question says how many findings are not in the list", seen.ask && seen.apply && /1/.test(seen.unseen), seen);
+    await press(view, "#ask-apply");
+    seen = await page(view);
+    t.ok("changed: fixed on both sides of the quote, the number of undo steps is said", (await report(win)).length === 1 && countUndo(win).n === 2 && /2/.test(seen.notice), seen);
+    const stale = await csEval(win, "return CS.checkWin.answer({cs: 'checkWin.fix', token: 'old', index: 0})");
+    t.ok("an old token is refused", stale.ok === false && stale.error === "changed" && stale.possible === false, stale);
+    const missing = await csEval(win, "return CS.checkWin.answer({cs: 'checkWin.fixAll'})");
+    t.ok("a missing token is refused", missing.ok === false && missing.error === "changed", missing);
+    await csEval(win, "return CS.checkWin.answer({cs: 'checkWin.read'})");
+    const bad = await csEval(win, "const a = await CS.checkWin.answer({cs: 'checkWin.read'}); return CS.checkWin.answer({cs: 'checkWin.fix', token: a.token, index: 99})");
+    t.ok("an index out of range is refused", bad.ok === false && bad.error === "refused" && bad.key === "checkReportFixStale", bad);
+  });
+
+  await step("two", async () => {
+    const one = await freshWin();
+    write(one, '<p style="font-size: 14px">first window</p>');
+    const viewOne = await openWindow(one);
+    const two = await openCompose({ subject: "second" });
+    await commandsReady(two);
+    write(two, '<p style="color: rgb(1, 2, 3)">second window</p><p style="color: rgb(4, 5, 6)">x</p>');
+    const viewTwo = await openWindow(two);
+    t.ok("two windows: each has its own", checkViews().length === 2 && (await page(viewOne)).rows === 1 && (await page(viewTwo)).rows === 2, checkViews().length);
+    const untouched = html(two);
+    await press(viewOne, "#fix-plain");
+    t.ok("two windows: a fix stays in its own message", html(two) === untouched && (await report(one)).length === 0);
+    // asked again for the same window: it checks again and no second window opens
+    write(one, '<p style="font-size: 14px">again</p>');
+    await csEval(one, "return CS.commands.run('check.window')");
+    await waitFor(async () => (await page(viewOne)).rows === 1, "the window to check again", 10000, 100);
+    t.ok("asked again: the same window, with the new report", checkViews().length === 2, checkViews().length);
+    closeNoSave(one);
+    await waitFor(() => checkViews().length === 1, "the window of the closed compose window", 10000, 100).catch(() => null);
+    t.ok("compose window closed: its check window closes, the other stays", checkViews().length === 1 && checkViews()[0] === viewTwo, checkViews().length);
+  });
+
+  await step("stored", async () => {
+    const subject = "invented draft " + Date.now();
+    const win = await freshWin({ subject });
+    write(win, several());
+    const view = await openWindow(win);
+    await onFinding(view, 0, "show");
+    win.goDoCommand("cmd_saveAsDraft");
+    const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
+    // whichever folder the profile keeps drafts in
+    let drafts = null, message = null;
+    await waitFor(() => MailServices.accounts.allFolders.some((folder) => {
+      try {
+        message = [...folder.messages].find((m) => m.mime2DecodedSubject === subject);
+      } catch (e) { return false; }
+      drafts = folder;
+      return !!message;
+    }), "the draft", 30000, 200);
+    t.note("draft in " + drafts.URI.replace(/^.*\//, ""));
+    await sleep(1000);
+    const mbox = readBinary(drafts.filePath.path);
+    const draft = mbox.slice(mbox.lastIndexOf("Subject: " + subject));
+    t.ok("draft saved while the window is open holds no trace of it", draft.includes("Start.") && !/moz-extension|checkWin|check-window|data-cs|compose-studio/i.test(draft),
+      { start: draft.includes("Start."), trace: draft.match(/.{0,80}(moz-extension|checkWin|check-window|data-cs|compose-studio).{0,80}/i)?.[0] ?? null, body: draft.slice(draft.search(/\r?\n\r?\n/), 1200) });
+    await press(view, "#again");
+    await press(view, "#fix-plain");
+    t.ok("stored: nothing with a fix that needs no measuring is left", (await report(win)).every((i) => !i.fix), (await report(win)).map((i) => i.id));
+    eml.push(await sendLaterTo(win, "checkwin"));
+  });
+
+  await step("small", async () => {
+    const win = await freshWin();
+    write(win, several());
+    const view = await openWindow(win);
+    chromeOf(view).resizeTo(480, 360);
+    await sleep(600);
+    const seen = await inView(view, "content.scrollTo(0, d.documentElement.scrollHeight); await rest(); "
+      + "const b = d.getElementById('close').getBoundingClientRect(); "
+      + "return {top: b.top, bottom: b.bottom, h: content.innerHeight, w: content.innerWidth, sw: d.documentElement.scrollWidth};");
+    t.ok("480x360: the buttons at the foot are reached by scrolling, nothing runs out to the side",
+      seen.h < 360 && seen.top >= 0 && seen.bottom <= seen.h + 1 && seen.sw <= seen.w, seen);
+    chromeOf(view).resizeTo(520, 640);
+  });
+
+  await step("plain", async () => {
+    const win = await freshWin({ plain: true });
+    // the command list refuses a plain text window; the panel's button asks the background itself
+    await csEval(win, "return browser.runtime.sendMessage({cs: 'checkWin.open'})");
+    const view = await waitFor(() => checkViews()[0], "the check window", 20000, 50);
+    await idle(view);
+    const seen = await page(view);
+    t.ok("plain text: said, no list", seen.rows === 0 && seen.notice !== "", seen);
+    // a window is opened for a compose tab only
+    const { tabManager } = extension();
+    const main = tabManager.getWrapper(mainWindow().document.getElementById("tabmail").currentTabInfo).id;
+    const answers = await csEval(win, "const out = []; for (const tab of arg) out.push(await browser.runtime.sendMessage({cs: 'checkWin.open', tab}) === null); return out", [main, 0, -1, 987654]);
+    t.ok("no compose tab: no window, null is answered", answers.every((a) => a === true) && checkViews().length === 1, { main, answers, n: checkViews().length });
+  });
+
+  return t.result({ eml });
+}

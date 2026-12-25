@@ -43,7 +43,7 @@ and asks in a dialog; on a hidden desktop nobody answers it, and the program han
 | Suite | What it checks |
 |---|---|
 | `smoke.js` | the add-on loads and typed text arrives |
-| `door.js` | the door when an insert fails, when the engine leaves nothing or has nothing to do |
+| `door.js` | the door when an insert fails, when the engine leaves nothing or has nothing to do, and the text beside what it replaces |
 | `tables.js` | the door on tables: nesting, spans, neighbours, cell selections |
 | `big.js` | 1,000 cells, a picture of several MB, the scroll position |
 | `reply.js` | the door in a reply, next to the quote |
@@ -66,6 +66,8 @@ and asks in a dialog; on a hidden desktop nobody answers it, and the program han
 | `picturewin.js` | the picture window: how it opens, crop, turn, size, caption, link, placing, a remote and a quoted picture, a changed and a removed one, two compose windows, the stored message; needs `CS_E2E_OUT` for the last |
 | `tablewin.js` | the table window: one action of each group with apply, undo and redo, the stored message, a saved and a new table, hidden rows, a hostile table, changes behind its back, a quoted table, undo in the message after an apply, a table deleted and undone, the caret after an apply, new tables in list items and with a window open, two compose windows, closing, the menu and panel entries; needs `CS_E2E_OUT` |
 | `library.js` | the Quick Parts window: saving a selection (text, cells, list items, pictures), inserting with and without fields, undo and redo, F3 with a short name, hostile and imported blocks, quotes, two compose windows, plain text, the context menu, the stored message. The file picker is replaced by one that answers by itself; needs `CS_E2E_OUT` |
+| `checkwin.js` | the window "Check for Outlook": a clean message, every kind of finding with "Show" and "Fix", one undo step each, "Fix all" in one run and in several runs between quotes, the text beside an inline fix, quoted and signature text, the answers about what has no fix, what came in since and what is too large, a message changed behind the window, two compose windows, closing, a saved draft, the stored message, plain text, a small window; needs `CS_E2E_OUT` |
+| `settingsio.js` | export and import on the options page: into an empty state byte for byte, over a changed state, refused entries, broken, large and hostile files, the language; the page's buttons are clicked and the file is put into its field, so no file dialog opens |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not
