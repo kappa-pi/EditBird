@@ -587,9 +587,14 @@ async function suite() {
     await run(win, "blocks.saveSelection");
     const view = await libView();
     await until(async () => (await notice(view)) || (await shown(view)) === "view-props", "the answer to the save");
-    t.ok("an address that the sanitiser keeps in an attribute is refused with a sentence",
-      (await shown(view)) === "view-main" && (await notice(view)).length > 10, [await shown(view), await notice(view)]);
-    t.note("refusal shown: " + await notice(view));
+    // the sanitiser takes a background attribute away, so the block is saved without the address
+    await until(async () => (await shown(view)) === "view-props", "the form of the new block");
+    await fill(view, { "name": "Tracked" });
+    await press(view, "props-save");
+    await until(async () => (await stored()).quickParts.blocks.length === 1, "the block is stored");
+    const saved = (await stored()).quickParts.blocks[0];
+    t.ok("an address in a cell background is not stored with the block",
+      saved.html.includes("tracked") && !/background=|b\.png/i.test(saved.html), saved.html);
   });
 
   // ---- what is sent: saved from one message, inserted into another, stored ----

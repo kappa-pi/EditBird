@@ -371,7 +371,19 @@ async function suite() {
     }
     t.ok("not touched: pictures of every type, empty lines and controls are as they were after three applies",
       body(win).includes("#3366ff") && cell().isEqualNode(was), cell().outerHTML);
-    const stored = await IOUtils.readUTF8(await sendLaterTo(win, "tablewin-untouched"));
+    // the data of these pictures is no picture: the check before sending would stop the message
+    const sendCheck = async (value) => {
+      await extension().wakeupBackground();
+      const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+      await inView(view, `await content.wrappedJSObject.browser.storage.local.set(Cu.cloneInto({settings: {sendCheck: "${value}"}}, content));`);
+    };
+    await sendCheck("off");
+    let stored;
+    try {
+      stored = await IOUtils.readUTF8(await sendLaterTo(win, "tablewin-untouched"));
+    } finally {
+      await sendCheck("on");
+    }
     t.ok("not touched: the stored message has every picture", types.every((x) => stored.includes(`image/${x}`))
       && (stored.match(/cid:/g) ?? []).length === types.length, (stored.match(/^Content-Type.*/gm) ?? []).join(" "));
     for (const [html, word] of [['<img src="javascript:x()" alt="Site plan">', "Site plan"], ["<svg><circle r=\"5\"></circle></svg>", "svg"],
