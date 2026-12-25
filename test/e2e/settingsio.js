@@ -119,7 +119,7 @@ async function suite() {
     table.rows[0].cells[0].textContent = "Item";
     const block = (id, name, more) => JSON.parse(w.JSON.stringify(CS.blocks.validate(X({id, name, html: "<p>" + name + " \\u03b1\\u03b2</p>", created: 1, changed: 2, ...more})).block));
     return JSON.stringify({
-      settings: {language: "en", open: "popup", pasteWord: "merge", pasteExcel: "keep", pasteOther: "merge"},
+      settings: {language: "en", open: "popup", pasteWord: "merge", pasteExcel: "keep", pasteOther: "merge", sendCheck: "off"},
       styles: [style("letter", "Letter", {sizePt: 11}), style("small", "Small", {basedOn: "letter", sizePt: 9})],
       tableStyles: [Object.assign(JSON.parse(w.JSON.stringify(CS.table.style.get("Banded"))), {name: "Offer"})],
       tables: [JSON.parse(w.JSON.stringify(CS.table.model.save(table, X({name: "Price list", text: true}))))],
