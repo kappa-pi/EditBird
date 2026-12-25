@@ -372,6 +372,7 @@
           trials.set(same, trialOf(root, found, tried));
         }
         if (trials.get(same)(id)) item.fix = fixes.get(same);
+        else item.noFix = "stays"; // there is a fix, and the finding would be there after it
       }
       return item;
     });

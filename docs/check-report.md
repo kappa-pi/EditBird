@@ -53,7 +53,8 @@ and the finding stays. A table around `root` is not part of what is checked and 
 A fix is offered for a finding only when running it on a copy lowers the number of findings of that
 id there (`build` runs it on a copy of the element the fix works on, in a document of its own; for a
 size or column widths it would ask the caller for, stand-in numbers are taken). One fix that serves
-several findings is offered for those it takes away.
+several findings is offered for those it takes away. A finding whose fix is not offered for this reason has
+`noFix: "stays"`.
 
 `CS.checkReport.applyFix(root, fix, measured)` runs a fix on a copy of what `build` saw, made with
 `cloneNode(true)` (HTML written out and parsed again can have other paths). It returns

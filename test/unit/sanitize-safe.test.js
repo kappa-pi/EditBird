@@ -48,6 +48,17 @@ function textOf(cell) {
 }
 const cellsOf = (html) => [...bodyOf(html).querySelectorAll("td, th")].map(textOf);
 
+test("a table of the writer's own brings no mark of a quote, a reply line, a forwarded message or a signature", () => {
+  const html = '<table class="grid"><tbody><tr><td class="moz-signature  mine"><blockquote type="CITE" cite="mid:a">q</blockquote></td>'
+    + '<td class="Moz-Cite-Prefix"><ol type="a"><li class="a  b">x</li></ol><div class="moz-forward-container">f</div></td></tr></tbody></table>';
+  const own = CS.sanitize.safe(html, { window, own: true });
+  assert.equal(own.html, '<table class="grid"><tbody><tr><td class="mine"><blockquote cite="mid:a">q</blockquote></td>'
+    + '<td><ol type="a"><li class="a  b">x</li></ol><div>f</div></td></tr></tbody></table>');
+  assert.deepEqual(own.removed, [{ kind: "mark", name: "class", count: 3 }, { kind: "mark", name: "type", count: 1 }]);
+  assert.deepEqual(own.refused, []);
+  assert.equal(safe(html).html, html);
+});
+
 test("the hostile tables lose what is active and keep every cell with its text", () => {
   for (const html of HOSTILE) {
     const out = safe(html).html;

@@ -361,7 +361,7 @@
     const emptied = !view.hasChildNodes();
     view.replaceWith(...view.childNodes);
     dropUnseen(holder);
-    writeSizes(holder, copies);
+    if (!opts.fence) writeSizes(holder, copies); // in a part of others only what the writer changed
     for (const el of leftovers) {
       if (el !== caret && holder.contains(el) && CS.char.isLeftover(el) && !marks.flat().some((m) => m.m === el)) el.remove();
     }
@@ -509,6 +509,7 @@
   function insert(parent, index, nodes) {
     const holder = document.createElement("div");
     holder.append(...nodes);
+    dropUnseen(holder);
     fillCells(holder);
     joinText(holder, []);
     normalise(holder);
@@ -518,7 +519,7 @@
     const intended = [...holder.childNodes];
     const pad = end && end.padding ? end.br : null, padParent = pad && pad.parentNode;
     if (pad) pad.remove();
-    const html = holder.innerHTML;
+    const html = CS.sanitize.markup(holder, true);
     if (pad) padParent.append(pad);
 
     const countBefore = parent.childNodes.length, htmlBefore = parent.innerHTML;

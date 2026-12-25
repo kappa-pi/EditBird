@@ -203,6 +203,14 @@ test("both languages have the same texts, and every text that is named exists", 
     ...pages.matchAll(/data-i18n="(\w+)"/g)].map((m) => m[1]));
   const code = [...UI, "ui/picture/form.js", ...TABLE_UI, ...LIBRARY, ...SOURCE].map(read).join("\n");
   for (const m of code.matchAll(/(?:msg\(|word\(|"data-i18n": )"(\w+)"/g)) named.add(m[1]);
+  // These hand the name of a text on, in a list or an array: every name that stands in them counts.
+  const handed = [...["check", "source"].flatMap((dir) => readdirSync(new URL(`../../src/ui/${dir}/`, import.meta.url))
+    .filter((f) => f.endsWith(".js")).map((f) => `ui/${dir}/${f}`)), "ui/options/io.js"];
+  for (const path of handed) {
+    const found = [...read(path).matchAll(/["'`]((?:checkReport|checkWin|sourceWin|libraryWin|optionsIo|settingsIo)[A-Z]\w*)["'`]/g)].map((m) => m[1]);
+    for (const name of found) assert.ok(en[name] && el[name], `${name} in ${path}`);
+    for (const name of found) named.add(name);
+  }
   for (const name of named) assert.ok(en[name], name);
   // no text that nothing names: the whole name stands in a source file, or its stem does
   const all = code + pages + JSON.stringify(manifest) + read("engine/table-sort.js") + read("engine/check-report.js");

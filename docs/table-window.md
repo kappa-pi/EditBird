@@ -306,6 +306,7 @@ sentence, and stays in the storage. The window opens also when the storage does 
 |---|---|
 | `script`, `iframe`, `frame`, `frameset`, `portal`, `template`, `noembed`, `noframes`, `base`, `meta`, `link`, `param`, `source`, `track` | removed |
 | event attributes, `srcdoc`, `http-equiv`, `autofocus` | removed |
+| the marks of a quote, a reply line, a forwarded message and a signature (`type="cite"` of a `blockquote`, the `moz-` class names) | the mark is removed, the element stays |
 | `noscript`, `plaintext` | the element goes, its content stays |
 | an address that runs or that nobody can follow (`javascript:`, `data:` in a link, a relative one that was not there) | the attribute is removed |
 | a picture: `data:image/*` of any type, `cid:`, `http(s):`, and any other that was there | stays, also as the background of a cell |

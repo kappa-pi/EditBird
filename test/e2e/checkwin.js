@@ -291,6 +291,12 @@ async function suite() {
     body(win).removeAttribute("style");
     const why = read.items.filter((i) => i.id === "pt-sizes").map((i) => [i.path.length, !!i.fix, i.noFix ?? null]);
     t.ok("answers: a finding on the message itself or on what holds a quote has no fix and says why", JSON.stringify(why) === JSON.stringify([[0, false, "body"], [1, false, "fenced"]]), why);
+    // a fix that would leave its own finding is not offered: the row says so
+    write(win, '<table width="300" cellspacing="0" cellpadding="0" style="border-collapse: collapse; width: 300px; background: url(x.png)"><tbody><tr><td width="300" style="width: 300px">a</td></tr></tbody></table>');
+    const view = await openWindow(win), at = (await report(win)).findIndex((i) => i.id === "cell-bgcolor");
+    const row = at < 0 ? null : await inView(view, "return d.getElementById('finding-' + arg).textContent;", at);
+    t.ok("answers: a finding that its fix would leave has no Fix and says why", (await buttons(view, at))?.join() === "show"
+      && /There is no fix: the finding would still be there/.test(row), [at, row, await buttons(view, at)]);
     // findings that came after the report
     write(win, P + '<p style="color: rgb(1, 2, 3)">two</p>');
     const first = await ask({ cs: "checkWin.read" });

@@ -225,6 +225,17 @@ async function suite() {
     });
   }
 
+  await step("insert", async () => {
+    await load("<p>a</p><!-- c --><p>b</p>", (x) => caretAt(x, "b", 1));
+    const r = await csEval(win, "const pre = document.createElement('pre'); pre.append('\\n\\nx'); const n = document.createElement('template'); "
+      + "return CS.door.insert(document.body, 1, [pre, n]);");
+    const got = html();
+    t.ok("insert: the empty first line of a <pre> stays, a template goes", r.ok && b.childNodes[1].textContent === "\n\nx" && b.childNodes.length === 4, [r, got]);
+    cmd(win, "cmd_undo");
+    await sleep(60);
+    t.ok("insert: undo, exact", html() === "<p>a</p><!-- c --><p>b</p>" && !editor.canUndo, html());
+  });
+
   closeAll();
   return t.result();
 }

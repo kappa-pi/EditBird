@@ -423,6 +423,12 @@ async function suite() {
     const out = body(win);
     t.ok("hostile table: nothing active is left after Apply", !/ on[a-z]+=|javascript:|<iframe|<script/i.test(out), out);
     t.ok("hostile table: the text stays", /k0/.test(out) && /k1/.test(out) && editorDoc(win).querySelectorAll("tr").length === 2, out);
+    // a mark of a quote or a signature would make the writer's own table a part of others
+    const marked = await csEval(win, "const read = CS.tableWin.send({cs: 'tableWin.read'}); return CS.tableWin.send({cs: 'tableWin.apply', token: read.token, "
+      + "html: read.table.replace('k1', '<blockquote type=\"cite\">k1</blockquote><p class=\"moz-signature x\">k2</p>')});");
+    const kept = body(win);
+    t.ok("hostile table: marks of a quote and a signature go, their text stays", !marked.error && /<blockquote>k1<\/blockquote><p class="x">k2<\/p>/.test(kept)
+      && !/type="?cite|moz-signature/.test(kept), [marked.error, kept]);
   });
 
   await step("changed meanwhile", async () => {

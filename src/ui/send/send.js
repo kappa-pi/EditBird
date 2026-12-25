@@ -4,7 +4,8 @@
 
 // The window that says why a message was not sent: the pictures that will not arrive or may look
 // different, each to go to or to remove, the sizes that are missing to write, and "send anyway" or
-// "cancel". It closes with its message. Address: ?tab=<compose tab id>.
+// "cancel". "Check for Outlook" opens the window with all findings, and this one stays.
+// It closes with its message. Address: ?tab=<compose tab id>.
 import { localize, msg, useLanguage } from "../shared/i18n.js";
 import { validSettings } from "../shared/settings.js";
 
@@ -64,6 +65,9 @@ byId("anyway").addEventListener("click", async () => {
   await ask({ cs: "send-anyway" }).catch(() => null);
   await toMessage();
   window.close();
+});
+byId("check").addEventListener("click", () => {
+  browser.runtime.sendMessage({ cs: "checkWin.open", tab: tabId }).catch((e) => console.error(e));
 });
 byId("cancel").addEventListener("click", () => window.close());
 browser.tabs.onRemoved.addListener((id) => { if (id === tabId) window.close(); });

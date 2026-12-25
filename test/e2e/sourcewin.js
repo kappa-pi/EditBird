@@ -423,6 +423,28 @@ async function suite() {
     }
   });
 
+  await step("a picture without a size beside the change", async () => {
+    const px = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4oKAARww4OQDxpwwBoePZqAAAAABJRU5ErkJggg==";
+    const line = `<p>zero</p>word one <img src="${px}"> rest<br><p>three</p>`;
+    const { win, d } = await replyWin("<p>own</p>");
+    d.querySelector("blockquote[type=cite]").innerHTML = line;
+    await until(() => d.querySelector("blockquote[type=cite] img").naturalWidth, "the picture", 10000);
+    clearUndo(win);
+    let before = bodyHTML(win), r = await applied(win, "whole", "word", "WORD");
+    t.ok("in a quote: applied", r.ok && r.steps === 1, r.error);
+    same("in a quote: only the word is another one, the picture gets no size", bodyHTML(win).replace("WORD", "word"), before);
+    undoable(win, "in a quote", before);
+    d.body.innerHTML = line;
+    await until(() => d.querySelector("img").naturalWidth, "the picture", 10000);
+    clearUndo(win);
+    before = bodyHTML(win);
+    r = await applied(win, "own", "word", "WORD");
+    t.ok("in own text: applied", r.ok && r.steps === 1, r.error);
+    same("in own text: its line is put in again, so the picture gets the size it is shown at", bodyHTML(win).replace("WORD", "word"),
+      before.replace(/(<img [^>]*)>/, '$1 width="4" height="3">'));
+    undoable(win, "in own text", before);
+  });
+
   await step("large tables", async () => {
     await reset();
     const win = await freshWin(), d = editorDoc(win);

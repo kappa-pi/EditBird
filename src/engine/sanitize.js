@@ -153,6 +153,7 @@
   // What the mail program marks a quote, a reply line, a forwarded message and a signature with. In
   // the writer's own text such a mark would make it a part of others, which no command changes.
   const FENCE_CLASSES = new Set(["moz-signature", "moz-cite-prefix", "moz-forward-container"]);
+  const isMarked = (value) => value.split(/\s+/).some((c) => FENCE_CLASSES.has(c.toLowerCase()));
   const unmarked = (value) => value.split(/\s+/).filter((c) => c && !FENCE_CLASSES.has(c.toLowerCase())).join(" ");
 
   const instances = new WeakMap();
@@ -184,7 +185,7 @@
         if (!handled.has(node)) handled.set(node, new Set());
         handled.get(node).add(name);
       };
-      if (ours && ((name === "class" && unmarked(data.attrValue) !== data.attrValue.split(/\s+/).filter(Boolean).join(" "))
+      if (ours && ((name === "class" && isMarked(data.attrValue))
           || (name === "type" && node.nodeName.toLowerCase() === "blockquote" && data.attrValue.toLowerCase() === "cite"))) {
         report("mark", name);
         const rest = name === "class" ? unmarked(data.attrValue) : "";
@@ -314,7 +315,21 @@
     return text.length > 60 ? `${text.slice(0, 60)}\u2026` : text;
   }
 
-  function takeOut(root, keep, report, refuse) {
+  // Takes the marks of a quote, a reply line, a forwarded message and a signature off an element.
+  function unmark(el, report) {
+    const names = el.getAttribute("class");
+    if (names && isMarked(names)) {
+      report("mark", "class");
+      if (unmarked(names)) el.setAttribute("class", unmarked(names));
+      else el.removeAttribute("class");
+    }
+    if (el.localName === "blockquote" && el.getAttribute("type")?.toLowerCase() === "cite") {
+      report("mark", "type");
+      el.removeAttribute("type");
+    }
+  }
+
+  function takeOut(root, keep, report, refuse, own) {
     // the list is taken first: unwrapping moves nodes, which stay in the list
     for (const el of [...root.querySelectorAll("*")]) {
       const tag = el.localName;
@@ -325,6 +340,7 @@
         el.remove();
         continue;
       }
+      if (own) unmark(el, report);
       for (const { name } of [...el.attributes]) {
         const plain = name.toLowerCase();
         if (/^on/.test(plain) || plain === "srcdoc" || plain === "http-equiv" || plain === "autofocus") {
@@ -377,10 +393,11 @@
   // what was looked at. html is null when it never settles, or when
   // rows or cells are lost on the way: broken HTML can do that. It is parsed in quirks mode, as the
   // message is: there a paragraph can hold a table.
+  // own: as for clean(), the marks of the parts of others go.
   // refused: [{kind: "picture" | "content", name}], what was taken out and is seen in the message.
   const CELLS = "tr,td,th";
   function safe(html, options) {
-    const { window, keepUrls } = options || {};
+    const { window, keepUrls, own } = options || {};
     if (!window) throw new TypeError("safe() needs a window");
     const counts = new Map();
     const report = (kind, name) => {
@@ -398,7 +415,7 @@
       const { body } = parser.parseFromString(`<body>${text}`, "text/html");
       const read = body.querySelectorAll(CELLS).length;
       if (cells !== null && read !== cells) break;
-      takeOut(body, keep, report, refuse);
+      takeOut(body, keep, report, refuse, own === true);
       cells = body.querySelectorAll(CELLS).length;
       const next = markup(body, true);
       if (next === text) return { html: next, removed: [...counts.values()], refused };

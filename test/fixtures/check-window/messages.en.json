@@ -224,6 +224,9 @@
   "checkWinNoFixFenced": {
     "message": "There is no fix: it would replace quoted or forwarded text or the signature."
   },
+  "checkWinNoFixStays": {
+    "message": "There is no fix: the finding would still be there after it."
+  },
   "checkWinMore": {
     "message": "Further findings that are not listed: $1. Fix some and check again."
   },

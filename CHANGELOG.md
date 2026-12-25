@@ -121,7 +121,7 @@
 - The table window opens from the menu of the message and from the panel; one window for each compose window.
   Applying is one undo step; tables in quoted text and signatures are refused.
 - Quick Parts window: saved blocks with categories, search and preview, inserting with fields, export and import.
-- The window "Check for Outlook", opened from the panel: the findings by weight, "Show",
+- The window "Check for Outlook", opened from the panel and from the check before sending: the findings by weight, "Show",
   "Fix" and "Fix all", each fix one undo step; quoted and signature text is never changed.
 - Export and import of options, styles, saved tables, picture borders and Quick Parts on the options
   page, with a preview and the entries that are left out named with the reason.

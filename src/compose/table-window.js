@@ -281,9 +281,10 @@
     .flatMap((a) => (a.name === "srcset" ? [a.value, ...a.value.split(",").map((s) => s.trim().split(/\s+/)[0])] : [a.value])));
 
   // The HTML without what could act, as nodes of a document of its own: { nodes }, or { error }, the
-  // answer for the window, when something that is seen in the message would be lost.
+  // answer for the window, when something that is seen in the message would be lost. The table is the
+  // writer's own: it brings no mark of a quote or a signature.
   function safeNodes(html, keepUrls) {
-    const { html: safe, refused } = CS.sanitize.safe(html, { window, keepUrls });
+    const { html: safe, refused } = CS.sanitize.safe(html, { window, keepUrls, own: true });
     if (refused.length) return { error: refuse(refused[0].kind, refused[0].name) };
     if (safe === null) return { error: refuse("unsettled") };
     const body = new DOMParser().parseFromString(`<body>${safe}`, "text/html").body;

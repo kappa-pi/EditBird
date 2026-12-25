@@ -16,7 +16,7 @@ that the compose side can be written from it.
 ## How the window is opened
 
 The command `check.window` of the command list and the button "Check for Outlook" on the
-Text tab of the panel send `{ cs: "checkWin.open", tab? }` to the background page; without `tab` it
+Text tab of the panel and in the window of the check before sending (`ui/send/`) send `{ cs: "checkWin.open", tab? }` to the background page; without `tab` it
 is the tab of the sender. The answer is the number of the window; for a tab that is not a compose tab
 it is `null`, and nothing is opened. The command list refuses a message in plain text; the button opens the
 window, which says so. The background page opens it, as a popup window:
@@ -69,7 +69,7 @@ The answer to `checkWin.read`, and part of the answer to a fix that was made:
   sends a fix back: `index` is the place of the item in this list.
   An item whose fix cannot be made in the message has `fix: null` and `noFix`, the reason: `"body"`,
   it would replace the whole message; `"fenced"`, it would replace an element that holds quoted or
-  forwarded text or the signature.
+  forwarded text or the signature; `"stays"`, the finding would be there after it (set by `build`).
 - `counts`: those of `build`. The page reads `fenced`, `bytes` and `gmailClip`.
 
 ### Answer to `checkWin.show`

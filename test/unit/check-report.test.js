@@ -240,6 +240,7 @@ test("a fix that leaves the count of its own finding as it is, is not offered", 
     + '<table bgcolor="#eeeeee"><tbody><tr><td>x</td></tr></tbody></table>');
   const found = R.build(body).items.filter((i) => i.id === "cell-bgcolor");
   assert.deepEqual(found.map((i) => [i.path[0], !!i.fix]), [[0, false], [1, true]]);
+  assert.deepEqual(found.map((i) => i.noFix), ["stays", undefined]);
   // the other findings of the first table keep their fix, which is the same one
   assert.ok(R.build(body).items.some((i) => i.path[0] === 0 && i.fix?.call === "CS.table.normalize"));
   assert.equal(R.applyFix(body, found[1].fix, [50]).ok, true);

@@ -162,6 +162,7 @@ test("a fix in several undo steps says so, and a finding says why it has no fix"
   const plain = say({ fix: null });
   assert.equal(say({ fix: null, noFix: "body" }), `${plain} ${en.checkWinNoFixBody.message}`);
   assert.equal(say({ fix: null, noFix: "fenced" }), `${plain} ${en.checkWinNoFixFenced.message}`);
+  assert.equal(say({ fix: null, noFix: "stays" }), `${plain} ${en.checkWinNoFixStays.message}`);
   for (const more of [{ noFix: "body" }, { fix: null, noFix: "toString" }, { fix: null, noFix: ["body"] }, { fix: null, noFix: "body", fenced: true }]) assert.equal(say(more), plain);
 });
 

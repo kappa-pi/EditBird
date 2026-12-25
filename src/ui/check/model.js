@@ -18,7 +18,7 @@ export const WAIT_MS = 10000;
 export const WAIT_ALL_MS = 30000;
 const SUB_MOST = 200;
 // Why a finding that could be fixed elsewhere has no fix here.
-const NO_FIX_KEYS = { body: "checkWinNoFixBody", fenced: "checkWinNoFixFenced" };
+const NO_FIX_KEYS = { body: "checkWinNoFixBody", fenced: "checkWinNoFixFenced", stays: "checkWinNoFixStays" };
 
 const isObject = (value) => Object.prototype.toString.call(value) === "[object Object]";
 const whole = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : null);

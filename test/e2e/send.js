@@ -190,6 +190,24 @@ async function suite() {
     eml.push({ path, errors: ["img-size"] });
   });
 
+  await step("Check for Outlook", async () => {
+    const checks = () => views().filter((v) => (v.xulBrowser.currentURI?.spec || "").includes("/ui/check/check.html"));
+    const win = await open(`<p>one <img src="${LOCAL}" alt="local" width="4" height="3"></p>`);
+    const before = strip(win), view = await stopped(win);
+    await press(view, "check");
+    const check = await waitFor(() => checks()[0], "the window Check for Outlook", 15000, 100);
+    const rows = await waitFor(() => inView(check, "return [...d.querySelectorAll('#list [id^=finding-]')].map((p) => p.textContent);").then((r) => r.length && r), "its list", 15000, 200);
+    t.ok("Check for Outlook opens from here, for this message, and lists the picture", rows.length === 1 && rows[0].length > 10, rows);
+    await press(view, "check");
+    await sleep(800);
+    t.ok("pressed again: the same window; nothing is sent or changed and this window stays", checks().length === 1 && !win.closed
+      && strip(win) === before && !!sendView(), [checks().length, win.closed]);
+    closeNoSave(win);
+    await closed();
+    await waitFor(() => !checks().length, "the window Check for Outlook to close", 10000, 100);
+    t.ok("both close with their message", !sendView() && !checks().length, true);
+  });
+
   await step("the message is closed", async () => {
     const win = await open(`<p>plain <img src="${DATA}" width="4"></p>`);
     await stopped(win);
