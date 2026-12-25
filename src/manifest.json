@@ -30,6 +30,7 @@
         "engine/sanitize.js",
         "engine/output-rules.js",
         "engine/list.js",
+        "engine/legal.js",
         "engine/paste/detect.js",
         "engine/paste/office-css.js",
         "engine/paste/word-lists.js",
@@ -41,7 +42,9 @@
         "engine/island.js",
         "engine/char.js",
         "engine/para.js",
+        "engine/style.js",
         "engine/table-model.js",
+        "engine/box.js",
         "engine/table.js",
         "engine/table-style.js",
         "engine/table-models.js",
@@ -51,7 +54,11 @@
         "compose/commands.js",
         "compose/state.js",
         "compose/paste-hook.js",
-        "compose/main.js"
+        "compose/main.js",
+        "compose/styles.js",
+        "compose/style-keys.js",
+        "compose/lists.js",
+        "compose/list-keys.js"
       ]
     }
   ],
@@ -104,6 +111,22 @@
     "align-justify": {
       "suggested_key": { "default": "Alt+Shift+J" },
       "description": "__MSG_alignJustify__"
+    },
+    "style-normal": {
+      "suggested_key": { "default": "Ctrl+Shift+N" },
+      "description": "__MSG_style_normal__"
+    },
+    "style-heading1": {
+      "suggested_key": { "default": "Alt+Shift+1" },
+      "description": "__MSG_style_heading1__"
+    },
+    "style-heading2": {
+      "suggested_key": { "default": "Alt+Shift+2" },
+      "description": "__MSG_style_heading2__"
+    },
+    "style-heading3": {
+      "suggested_key": { "default": "Alt+Shift+3" },
+      "description": "__MSG_style_heading3__"
     }
   },
   "permissions": [

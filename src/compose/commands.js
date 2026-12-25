@@ -572,4 +572,6 @@
   });
 
   CS.commands = { register, run, isPlainText, setPlainText, has: (id) => registry.has(id) };
+  // For the commands that other files register.
+  CS.commands.tools = { fail, done, outcome, ownRuns, onBlocks, wordRange };
 })((globalThis.CS = globalThis.CS || {}));

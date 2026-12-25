@@ -620,6 +620,10 @@
     }
   }
 
+  // A paragraph with a typed legal number (engine/legal.js) hangs on it as an item does on its list.
+  const isNumbered = (el) => [...el.querySelectorAll("span[data-cs-num]")]
+    .some((span) => span.closest("p,div,h1,h2,h3,h4,h5,h6,li") === el);
+
   // Writes a resolved paragraph style on one element; returns the element that stands for it.
   function paint(block, d, ctx) {
     let el = block;
@@ -633,7 +637,10 @@
         setStyle(el, { "white-space": null });
       }
       el = retag(el, tag);
-      writeStyle(el, OWNED, blockDecls(d, tag));
+      if (isNumbered(el)) {
+        if (prop(el, "margin") !== null) CS.para.setMargins(el, {}); // the shorthand holds the indent too
+        writeStyle(el, ITEM_OWNED, without(blockDecls(d, tag), LIST_OWNED));
+      } else writeStyle(el, OWNED, blockDecls(d, tag));
     }
     el.removeAttribute("align");
     setMark(el, d.id);
@@ -698,6 +705,22 @@
       el.normalize();
       return el;
     }));
+  }
+
+  // Paragraphs as the mail program writes them: what a paragraph style owns goes, and the mark. For
+  // a Normal that is no style of its own; blocks: what apply() or clear() returned for it.
+  function bare(blocks, set) {
+    const styles = cleanSet(set), ctx = contextOf(styles, { d: resolve(styles, "normal") });
+    for (const el of blocks.filter(isParagraph)) {
+      for (const span of markedSpans(el)) if (ctx.isItemSpan(span)) unstyle(span, ctx);
+      const owned = el.nodeName === "LI" || isNumbered(el) ? ITEM_OWNED : OWNED, isIndent = (name) => /^margin-(left|right)$/.test(name) && prop(el, name) !== null;
+      // an indent that stays needs the space above and below beside it
+      const keeps = LIST_OWNED.some((name) => !owned.includes(name) && isIndent(name));
+      writeStyle(el, owned.filter((name) => !(keeps && /^margin-(top|bottom)$/.test(name))), {});
+      el.removeAttribute(MARKER);
+      el.normalize();
+    }
+    return blocks;
   }
 
   // Back to Normal: the paragraphs get it, character styles go. Direct formatting stays, also what
@@ -966,6 +989,6 @@
 
   CS.style = {
     MARKER, builtins, validate, validateSet, resolve, apply, clear, read, fromSelection, applyAgain,
-    rename, remove, afterEnter, wrapLoose,
+    rename, remove, afterEnter, wrapLoose, bare,
   };
 })((globalThis.CS = globalThis.CS || {}));

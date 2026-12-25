@@ -23,7 +23,14 @@
   const TYPES = {
     disc: "disc", circle: "circle", square: "square", decimal: "1", "lower-alpha": "a",
     "upper-alpha": "A", "lower-roman": "i", "upper-roman": "I",
+    // No type attribute says these two: classic Outlook shows a disc, and numbers, instead.
+    dash: "disc", "lower-greek": null,
   };
+  // Styles that are offered beside those above and belong to no scheme.
+  const MORE = { bullet: ["dash"], number: ["lower-greek"] };
+  // What list-style-type says where that is not the name of the style.
+  const CSS_OF = { dash: "'\u2013 '" };
+  const DASH = /^(["'])[\u2013\u2014-]\s*\1$/;
   const SCHEMES = { numbers: ["decimal", "lower-alpha", "lower-roman"], bullets: BULLETS };
   const SIDES = ["top", "right", "bottom", "left"];
   // The space around a list is that of its items. Without this every program adds its own.
@@ -84,7 +91,8 @@
   // The last style the CSS of the list names, whether this engine knows it or not.
   function cssStyle(list) {
     const named = CS.cssText.parseDecls(list.getAttribute("style") || "").map(namedIn).filter(Boolean);
-    return named.length ? named.at(-1).replace("latin", "alpha") : null;
+    if (!named.length) return null;
+    return DASH.test(named.at(-1)) ? "dash" : named.at(-1).replace("latin", "alpha");
   }
 
   // The style the list says it has, in CSS or else by its type. null: none, or another one than
@@ -136,7 +144,8 @@
     };
   }
 
-  const fits = (kind, style) => (kind === "number" ? NUMBERS : BULLETS).includes(style);
+  const fits = (kind, style) => (kind === "number" ? NUMBERS : BULLETS).includes(style) || MORE[kind]?.includes(style) === true;
+  const kindOfStyle = (style) => ["bullet", "number"].find((kind) => fits(kind, style)) ?? null;
 
   // The tree: { lists: [{ el, kind, style, level, start, items }], valid }, every item
   // { el, level, value, lists }. valid is false when the tree leaves something out (a list
@@ -215,8 +224,9 @@
   }
 
   function paint(list, style) {
-    list.setAttribute("type", TYPES[style]);
-    setStyle(list, { "list-style": null, "list-style-type": style });
+    if (TYPES[style]) list.setAttribute("type", TYPES[style]);
+    else list.removeAttribute("type");
+    setStyle(list, { "list-style": null, "list-style-type": CSS_OF[style] ?? style });
     // Letters and roman numbers begin at 1.
     if (style !== "decimal" && valuesOf(list)[0] < 1) {
       writeStart(list, 1, true);
@@ -422,7 +432,8 @@
 
   // The style the scheme gives one level below a list of this style.
   function below(style, level) {
-    const scheme = Object.values(SCHEMES).find((names) => names.includes(style));
+    // (a dash has a round bullet below it)
+    const scheme = Object.values(SCHEMES).find((names) => names.includes(style)) ?? (MORE.bullet.includes(style) ? BULLETS : null);
     return scheme ? scheme[(scheme.indexOf(style) + 1) % 3] : SCHEMES.numbers[(level - 1) % 3];
   }
 
@@ -866,7 +877,8 @@
 
   CS.list = {
     read, create, setType, setStart, restart, continuePrevious, indent, outdent, scheme,
-    repair, normalize, toParagraphs, fromParagraphs,
+    repair, normalize, toParagraphs, fromParagraphs, kindOfStyle,
+    more: (kind) => [...(MORE[kind] ?? [])],
     styles: (kind) => [...(kind === "number" ? NUMBERS : BULLETS)],
     schemes: () => Object.keys(SCHEMES),
   };

@@ -10,6 +10,7 @@
 
   const FONTS = [
     ["Aptos", "Calibri", "Arial", "Helvetica", "sans-serif"],
+    ["Aptos Display", "Aptos", "Calibri", "Arial", "sans-serif"],
     ["Calibri", "Carlito", "Arial", "sans-serif"],
     ["Cambria", "Caladea", "Georgia", "serif"],
     ["Arial", "Helvetica", "sans-serif"],
@@ -27,7 +28,7 @@
   const BY_NAME = new Map(FONTS.map((chain) => [chain[0].toLowerCase(), chain]));
   // Families of the Office themes: Office has them, and what is pasted from it names them.
   // Not in FONTS: a stack that came with a clip is not changed.
-  const OFFICE = new Set(["aptos display", "aptos narrow", "calibri light"]);
+  const OFFICE = new Set(["aptos narrow", "calibri light"]);
   const GENERIC = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"]);
 
   // Single quotes: the stack goes into a style="..." attribute.

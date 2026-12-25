@@ -475,5 +475,221 @@
   },
   "modeText": {
     "message": "text only"
+  },
+  "tabStyles": {
+    "message": "Styles"
+  },
+  "groupStyles": {
+    "message": "Styles"
+  },
+  "style_normal": {
+    "message": "Normal"
+  },
+  "style_no_spacing": {
+    "message": "No Spacing"
+  },
+  "style_title": {
+    "message": "Title"
+  },
+  "style_subtitle": {
+    "message": "Subtitle"
+  },
+  "style_heading1": {
+    "message": "Heading 1"
+  },
+  "style_heading2": {
+    "message": "Heading 2"
+  },
+  "style_heading3": {
+    "message": "Heading 3"
+  },
+  "style_quote": {
+    "message": "Quote"
+  },
+  "style_intense_quote": {
+    "message": "Intense Quote"
+  },
+  "style_code": {
+    "message": "Code"
+  },
+  "style_emphasis": {
+    "message": "Emphasis"
+  },
+  "style_strong": {
+    "message": "Strong"
+  },
+  "styleOptions": {
+    "message": "Style options"
+  },
+  "styleApply": {
+    "message": "Apply"
+  },
+  "styleMatch": {
+    "message": "Change to match selection"
+  },
+  "styleAgain": {
+    "message": "Apply again to all"
+  },
+  "styleRename": {
+    "message": "Rename"
+  },
+  "styleDelete": {
+    "message": "Delete"
+  },
+  "styleClear": {
+    "message": "Back to Normal"
+  },
+  "styleName": {
+    "message": "Name of the style"
+  },
+  "styleNew": {
+    "message": "New style from selection"
+  },
+  "groupBox": {
+    "message": "Borders and shading"
+  },
+  "side_top": {
+    "message": "Top"
+  },
+  "side_right": {
+    "message": "Right"
+  },
+  "side_bottom": {
+    "message": "Bottom"
+  },
+  "side_left": {
+    "message": "Left"
+  },
+  "boxLine": {
+    "message": "Line"
+  },
+  "line_solid": {
+    "message": "solid"
+  },
+  "line_dashed": {
+    "message": "dashed"
+  },
+  "line_dotted": {
+    "message": "dotted"
+  },
+  "line_double": {
+    "message": "double"
+  },
+  "boxWidth": {
+    "message": "Width"
+  },
+  "boxColor": {
+    "message": "Colour"
+  },
+  "boxFill": {
+    "message": "Shading"
+  },
+  "boxPadding": {
+    "message": "Padding (pt)"
+  },
+  "boxApply": {
+    "message": "Apply box"
+  },
+  "boxRemove": {
+    "message": "Remove box"
+  },
+  "errorNameTaken": {
+    "message": "There is a style with this name already."
+  },
+  "errorNotTogether": {
+    "message": "A box needs paragraphs that follow each other in one place."
+  },
+  "tabLists": {
+    "message": "Lists"
+  },
+  "groupLists": {
+    "message": "Lists"
+  },
+  "listBullets": {
+    "message": "Bullets"
+  },
+  "listNumbers": {
+    "message": "Numbering"
+  },
+  "listType": {
+    "message": "Kind"
+  },
+  "listDisc": {
+    "message": "• Dot"
+  },
+  "listCircle": {
+    "message": "○ Circle"
+  },
+  "listSquare": {
+    "message": "▪ Square"
+  },
+  "listDash": {
+    "message": "– Dash"
+  },
+  "listLevel": {
+    "message": "Level"
+  },
+  "listOutdent": {
+    "message": "Level out"
+  },
+  "listIndent": {
+    "message": "Level in"
+  },
+  "listStart": {
+    "message": "Start at"
+  },
+  "listRestart": {
+    "message": "Restart at 1"
+  },
+  "listContinue": {
+    "message": "Continue numbering"
+  },
+  "listScheme": {
+    "message": "Multi-level scheme"
+  },
+  "listSchemeNumbers": {
+    "message": "1. a. i."
+  },
+  "listSchemeBullets": {
+    "message": "• ○ ▪"
+  },
+  "groupLegal": {
+    "message": "Legal numbering"
+  },
+  "legalScheme": {
+    "message": "Numbers"
+  },
+  "legalArticle": {
+    "message": "Article 1"
+  },
+  "legalApply": {
+    "message": "Number"
+  },
+  "legalRenumber": {
+    "message": "Renumber"
+  },
+  "legalRemove": {
+    "message": "Remove numbers"
+  },
+  "errorNotInList": {
+    "message": "The cursor is not in a list."
+  },
+  "errorNotLegal": {
+    "message": "There is no numbered paragraph at the selection."
+  },
+  "errorFirstItem": {
+    "message": "The first item of a list cannot go a level in."
+  },
+  "errorListDepth": {
+    "message": "A list has at most nine levels."
+  },
+  "errorNoPrevious": {
+    "message": "There is no list before this one to continue."
+  },
+  "errorNotNumbered": {
+    "message": "Only a numbered list can continue numbering."
+  },
+  "errorLevel": {
+    "message": "This numbering has no such level."
   }
 }

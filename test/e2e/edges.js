@@ -13,10 +13,11 @@ const kinds = { table: '<table id="t"><tbody><tr><td>x</td></tr></tbody></table>
 const pres = ["", "<p>b</p>", "lead", "lead<br>", "<p>b</p>\n", "<p>b</p><br>", "<p><br></p>", K, "<ul><li>u</li></ul>", Q, Q + "<p>b</p>", PX, "<hr>", "<b>lead</b>"];
 const posts = ["", "<p>e</p>", "<br>", "<br><br>", "<br>tail", "<br>" + Q, "<br><p>e</p>", "<br><p>e</p><br>", "tail<p>e</p>", "<b>tail</b>", "\n<p>e</p>", "\n", K, "<ul><li>u</li></ul>", "<br><ul><li>u</li></ul>", "<p><br></p>", "<br><p><br></p>", PX + Q, "<br>" + PX + Q, "\n" + SG, "<br>" + SG, "<hr>"];
 const wraps = { body: ["", ""], div: ["<p>1</p><div>", "</div>2"], cell: ["<table><tbody><tr><td>", "</td><td>r</td></tr></tbody></table>"], quote: ["<blockquote>", "</blockquote>"], item: ["<ul><li>", "</li><li>z</li></ul>"], font: ["<p>1</p><font color=\"red\">", "</font><p>2</p>"], span: ["<div><span><b>", "</b></span></div>"] };
-const win = await freshWin(), d = editorDoc(win), n = {}, bad = [], edges = {}; let cnt = 0, steps = 0; const held = { expected: 0, refused: 0 };
+const win = await freshWin(), d = editorDoc(win), n = {}, bad = [], edges = {}; let paused = Date.now(), steps = 0; const held = { expected: 0, refused: 0 };
 for (const [wn, w] of Object.entries(wraps)) for (const [kn, T] of Object.entries(kinds)) { if (arg && arg.wraps && !arg.wraps.includes(wn)) continue; const k = wn + " / " + kn; n[k] = [0, 0, 0]; for (const a of pres) for (const z of posts) {
   if (wn !== "body" && (a + z).includes("moz-")) continue; // fences only at body level
-  if (++cnt % 20 === 0) await sleep(10); // a long run without a pause is cut off as a slow script and never returns
+  // five seconds without a pause, and the program asks about a slow script in a dialog that nobody answers
+  if (Date.now() - paused > 250) { await sleep(10); paused = Date.now(); }
   d.body.innerHTML = w[0] + a + T + z + w[1]; clearUndo(win); const B0 = d.body.innerHTML;
   const r = Cu.evalInSandbox("(()=>{const t=document.getElementById('t');getSelection().collapse(t,0);try{return JSON.stringify(CS.door.replace(t,h=>{h.firstChild.setAttribute('data-new','1')}));}catch(e){return JSON.stringify({ok:false,diff:String(e)})}})()", contentScriptContext(win).cloneScope);
   const o = JSON.parse(r), got = d.body.innerHTML;

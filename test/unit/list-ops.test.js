@@ -454,3 +454,20 @@ test("the engine file uses no DOM global and no import", async () => {
   const made = L.create(window.document, { kind: "number", start: 4 });
   assert.equal(made.outerHTML, '<ol type="1" style="list-style-type: decimal; margin-top: 0pt; margin-bottom: 0pt" start="4"></ol>');
 });
+
+test("dash and Greek letters: the style, its type attribute, and a second look at it", () => {
+  const root = copy("<ul><li>a</li></ul>");
+  assert.equal(L.setType(root.firstChild, { kind: "bullet", style: "dash" }).ok, true);
+  let list = root.firstChild;
+  assert.equal(CS.cssText.getProp(list.getAttribute("style"), "list-style-type"), "'– '");
+  assert.equal(list.getAttribute("type"), "disc");
+  assert.equal(L.read(root).lists[0].style, "dash");
+  assert.equal(L.setType(list, { kind: "number", style: "lower-greek" }).ok, true);
+  list = root.firstChild;
+  assert.equal(list.getAttribute("type"), null);
+  assert.equal(L.read(root).lists[0].style, "lower-greek");
+  assert.equal(L.kindOfStyle("dash"), "bullet");
+  assert.equal(L.kindOfStyle("lower-greek"), "number");
+  assert.equal(L.kindOfStyle("stars"), null);
+  assert.deepEqual(L.more("bullet"), ["dash"]);
+});

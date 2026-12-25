@@ -61,6 +61,10 @@ const ERRORS = {
   "fence": "errorFence", "not-applied": "errorNotApplied", "plain-text": "errorPlainText", "not-ready": "errorNotReady",
   "bad-argument": "errorBadArgument", "command-failed": "errorCommandFailed", "not-restored": "errorNotRestored",
   "no-selection": "errorNoSelection", "no-block": "errorNoBlock", "no-clip": "errorNoClip",
+  "name-taken": "errorNameTaken", "not-together": "errorNotTogether",
+  "not-in-list": "errorNotInList", "not-legal": "errorNotLegal", "first-item": "errorFirstItem",
+  "too-deep-list": "errorListDepth", "no-previous": "errorNoPrevious", "not-numbered": "errorNotNumbered",
+  "level": "errorLevel",
 };
 
 // The sentences for an answer {ok, steps, notice, error}, or for a list of warnings, as

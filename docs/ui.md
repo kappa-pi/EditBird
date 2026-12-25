@@ -14,7 +14,8 @@ All of it changes a message only by `{cs: "run", id, args}` to the compose tab, 
 
 ## Panel
 
-Two tabs. **Format text**: font, size (typed or from the list), grow, shrink, bold, italic, underline,
+Four tabs: **Format text**, **Insert**, **Styles** and **Lists**; the last two have sections of their own
+below. **Format text**: font, size (typed or from the list), grow, shrink, bold, italic, underline,
 strikethrough, subscript, superscript, clear, change case, font colour, highlight, alignment, indents,
 line spacing (multiple or exact), space before and after, horizontal line, and the format of the whole
 message. **Insert**: says where the mail program's own features are (link, symbols, plain underline,
@@ -59,7 +60,7 @@ window. Its size and place are stored (`toolBounds`).
 
 In the message, under the add-on's name: Font, Text highlight colour, Alignment, Line spacing, indent
 more and less, clear formatting, horizontal line, Paste (next paste and last paste again, each in three
-modes), and opening the pinned window. The entries act on the
+modes), Styles, Lists (inside a list only), and opening the pinned window. The entries act on the
 selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden
 (`menus.onShown`). The entries do not show which formats are on.
 
@@ -126,3 +127,82 @@ shortcuts in the Add-ons Manager follow the language of the mail program.
 `test/unit/ui.test.js` covers the pure parts, the texts and the manifest's shortcuts.
 `test/e2e/ui.js` drives the popup, the pinned window, the menu, the shortcuts and the options page in
 a running mail program.
+
+## Styles
+
+The third tab of the panel, the group "Styles" of the context menu and the shortcuts below run the
+`style.*` and `box.*` commands (`compose/styles.js`; what a style is: `docs/styles.md`).
+
+- The gallery shows every style with its own look; the styles at the selection are marked, none when
+  the selection mixes them. Arrow keys, Home and End move in it, Enter applies.
+- The menu of an entry (right click, the menu key, Shift+F10, or the button under the gallery): apply,
+  change to match the selection, apply again to all, rename, delete. Built-in styles are not renamed
+  or deleted. Deleting takes the mark off; the paragraphs keep their look.
+- "New style from selection" takes the name in the field; the paragraph it was taken from gets the style.
+- "Borders and shading": which sides, line, width, colour, fill and padding; apply and remove.
+- The panel asks for `{cs: "styles"}` while the tab is shown. Own styles and changed built-in ones are
+  stored in `storage.local` under `styles`. Undo takes the message back, not the stored definition. What
+  Normal is before and after the writer changes it: `docs/styles.md`.
+- Commands in a quote, a forwarded message or a signature are refused. Where the own text is split by a
+  quote, a change of a style is one undo step for each part.
+
+| Keys | Does |
+|---|---|
+| Ctrl+Shift+N | Normal (the key of Word) |
+| Alt+Shift+1, 2, 3 | Heading 1, 2, 3 (Ctrl+Alt is left alone, see above) |
+
+The keyboard repairs (`compose/style-keys.js`) act on these keys only:
+
+- Enter at the end of a heading, or of any style that is followed by another one, starts a Normal
+  paragraph; also with the end of the heading selected, which goes.
+- Enter on an empty item of a list leaves the list into a Normal paragraph. The items behind it are a
+  list of their own that numbers on.
+- With the whole message selected, Backspace and Delete leave one empty Normal paragraph, Enter two, and
+  a character is in a Normal paragraph.
+- When the writer has changed Normal, the first key of a new message puts its paragraph into Normal. A
+  reply or a forwarded message is left alone, and so is a text that is composed with an input method.
+
+Each is one undo step together with its key. In plain-text messages they do nothing.
+
+## Lists
+
+The "Lists" tab of the panel and the group "Lists" of the context menu (shown inside a list only) run the
+`list.*` and `legal.*` commands (`compose/lists.js`; the engines: `docs/lists.md`,
+`docs/legal-numbering.md`). Each command is one undo step and is refused in a quote, a forwarded message or a
+signature.
+
+| Command | Does |
+|---|---|
+| `list.bullets`, `list.numbers` | the paragraphs become a list; a list of the other kind changes; off when all of the selection is such a list |
+| `list.type {style}` | `disc`, `circle`, `square`, `dash`, `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman`, `lower-greek` for the lists of the selected items |
+| `list.indent`, `list.outdent` | one level in or out, up to nine; out of the first level an item becomes a paragraph. When the first selected item has no item above it in its list, none moves in |
+| `list.start {start}`, `list.restart {value}` | the number the list begins with; a new list from the item on |
+| `list.continue` | joins the list right before, or numbers on from the one before in the same cell or quote |
+| `list.scheme {scheme}` | `numbers` or `bullets` on every level of the list |
+| `legal.apply {level, scheme}`, `legal.level {by}`, `legal.remove` | typed legal numbers on the selected paragraphs |
+| `legal.renumber` | counts again: the selected numbered paragraphs, without a selection the whole message |
+
+- A level of legal numbering without a level above it shows `1` for that level: a level 2 paragraph at the
+  start is `1.1.`, and the first level 1 paragraph after it is `1.`.
+- Where a quote stands between numbered paragraphs, the numbers on each side of it are one undo step each.
+- `list.bullets`, `list.numbers` and `list.type` on paragraphs with legal numbers take the numbers away first
+  and count the ones behind again, in the same undo step. Numbers behind a quote wait for `legal.renumber`.
+- The mail program's own bulleted and numbered list buttons run `list.bullets` and `list.numbers`. Its indent
+  and outdent commands (toolbar, Format menu, Ctrl+] and Ctrl+[) run `list.indent` and `list.outdent` when list
+  items are selected; with items and paragraphs selected only the items move. Elsewhere they are the editor's.
+
+Keys, each one undo step:
+
+| Key | In | Does |
+|---|---|---|
+| Tab, Shift+Tab | a list item, or with items selected | level in or out |
+| Tab, Shift+Tab | the start of a numbered paragraph, or with such paragraphs selected | legal level |
+| Enter | an empty item of a sub-list | one level out |
+| Enter | an item with a number of its own (`value`), also with a selection that ends in one of the next items or in its sub-list | splits it; the new item has none |
+| Enter | the end of an item that has a sub-list | a new item of the same level before the sub-list, which goes with the new item |
+| Backspace | the start of an item | a further paragraph of the item above |
+| Backspace | the start of that paragraph, or of the first item of a list | leaves the list |
+
+A key whose command is not there stays the editor's.
+
+Test: `test/e2e/listcmds.js`.

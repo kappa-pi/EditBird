@@ -64,3 +64,20 @@
 - Fields in blocks and templates: date, time, recipient and sender names, subject.
 - Legal numbering engine: 1.1.1 schemes with renumber, promote, demote, and taking over typed numbers.
 - Picture arithmetic and the mail-safe form of a picture.
+- Styles and borders in the compose window: a "Styles" page in the panel, context menu entries, Ctrl+Shift+N and
+  Alt+Shift+1, 2, 3; new styles from the selection; a Normal paragraph after a heading, a list and a deleted message.
+- Lists in the compose window: bullets and numbering with their kinds (also dash and Greek letters), level in
+  and out, start number, restart and continue, multi-level schemes, and legal numbering with renumber: a
+  "Lists" page in the panel and context menu entries inside a list.
+- Keys in lists: Tab and Shift+Tab change the level, Enter does not copy an item's number, Backspace at the
+  start of an item makes it a further paragraph of the item above.
+- Enter at the end of an item that has a sub-list opens an item of the same level, not one in the sub-list.
+- The list commands also work in windows that were open when the add-on was updated.
+- The mail program's own indent and outdent commands change the level of a list item without damage to the list.
+- Bullets and numbering on paragraphs with legal numbers take the typed numbers away first.
+- A style on a paragraph with a legal number leaves the indent of the number as it is.
+- The tabs of the panel stay on one line each, also in Greek.
+- Enter on an empty item in the middle of a list keeps the numbers of the items behind it.
+- Normal is the plain paragraph in the mail program's own font until the writer changes it. Then it is a style like the
+  others, and a new message starts with it.
+- Typing over "select all", and Enter with the end of a heading selected, leave a Normal paragraph.

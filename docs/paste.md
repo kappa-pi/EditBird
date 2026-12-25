@@ -62,7 +62,7 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    placeholder of the same size with alternative text. No RTF picture is used twice, and none when
    it is cropped or when several could be meant.
 7. **Mode** (`clean.js`). First a paragraph or `<div>` with a border becomes a table of one cell
-   with that border, padding and fill. `keep` fills a missing font from `MsoNormal` (Word) or from
+   with that border, padding and fill, marked `data-cs-style="box"`. `keep` fills a missing font from `MsoNormal` (Word) or from
    the `td` rule (Excel, header cells too), but not on headings. `merge` removes family, size and colour and sets
    those of `target` on every block and cell; bold, italic, fills and borders stay, and text on a
    fill of the clip keeps the colour it has there. `text` uses `text/plain` only (Excel columns are
