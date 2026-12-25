@@ -185,6 +185,10 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel` | replaces an island in one undo step |
 | `CS.commands` | `compose/commands.js` | all above | the commands |
 | `CS.state` | `compose/state.js` | `CS.cssText`, `CS.island`, `CS.para`, `CS.sel`, `CS.commands` | formatting at the selection |
+| `CS.styles` | `compose/styles.js` | `CS.style`, `CS.box`, `CS.commands`, `CS.state`, `CS.door` | the `style.*` and `box.*` commands, the stored styles, what the panel shows (`docs/ui.md`) |
+| - | `compose/style-keys.js` | `CS.styles`, `CS.style`, `CS.door` | the Normal paragraph after a heading, after leaving a list and after everything was deleted |
+| `CS.lists` | `compose/lists.js` | `CS.list`, `CS.legal`, `CS.commands`, `CS.door` | the `list.*` and `legal.*` commands, what the panel shows, the mail program's list buttons (`docs/ui.md`) |
+| - | `compose/list-keys.js` | `CS.lists`, `CS.list`, `CS.para` | Tab, Shift+Tab, Enter and Backspace in lists and numbered paragraphs |
 
 `style` attributes are read and written as text through `CS.cssText`, never through
 `element.style`, which drops `mso-line-height-rule` and similar properties. Reading drops what a

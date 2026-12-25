@@ -46,11 +46,19 @@ async function fitMenu(info, tab) {
   await ready;
   const plain = (await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false)) === true;
   const onPicture = info.mediaType === "image";
-  if (plain === hidden && onPicture === pictured) return;
+  if (plain === hidden && onPicture === pictured) return fitLists(tab, plain);
   [hidden, pictured] = [plain, onPicture];
   for (const entry of MENU) {
     await browser.menus.update(idOf(entry), { visible: !plain && (onPicture || entry.title !== "groupPicture") });
   }
+  await browser.menus.refresh();
+  await fitLists(tab, plain);
+}
+
+// The entries for lists show inside a list only.
+async function fitLists(tab, plain) {
+  const state = plain ? null : await browser.tabs.sendMessage(tab.id, { cs: "lists" }).catch(() => null);
+  await browser.menus.update("menu-groupLists", { visible: state?.inList === true });
   await browser.menus.refresh();
 }
 

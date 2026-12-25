@@ -48,6 +48,22 @@ export const ACTIONS = Object.freeze({
   "paste-again-keep": again("keep"),
   "paste-again-merge": again("merge"),
   "paste-again-text": again("text"),
+  "style-normal": ["style.apply", { id: "normal" }],
+  "style-heading1": ["style.apply", { id: "heading1" }],
+  "style-heading2": ["style.apply", { id: "heading2" }],
+  "style-heading3": ["style.apply", { id: "heading3" }],
+  "style-title": ["style.apply", { id: "title" }],
+  "style-quote": ["style.apply", { id: "quote" }],
+  "style-code": ["style.apply", { id: "code" }],
+  "style-emphasis": ["style.apply", { id: "emphasis" }],
+  "style-strong": ["style.apply", { id: "strong" }],
+  "style-clear": ["style.clear"],
+  "list-bullets": ["list.bullets"],
+  "list-numbers": ["list.numbers"],
+  "list-indent": ["list.indent"],
+  "list-outdent": ["list.outdent"],
+  "list-restart": ["list.restart"],
+  "list-continue": ["list.continue"],
 });
 
 // The shortcut that opens the pinned window: not a command of the message.
@@ -72,6 +88,10 @@ export const MENU = Object.freeze([
   { title: "groupPaste", items: ["paste-next-keep", "paste-next-merge", "paste-next-text", "paste-again-keep",
     "paste-again-merge", "paste-again-text"] },
   PIN,
+  { title: "groupStyles", items: ["style-normal", "style-heading1", "style-heading2", "style-heading3", "style-title",
+    "style-quote", "style-code", "style-emphasis", "style-strong", "style-clear"] },
+  // shown inside a list only (background.js)
+  { title: "groupLists", items: ["list-indent", "list-outdent", "list-restart", "list-continue", "list-bullets", "list-numbers"] },
 ]);
 
 export const TITLES = Object.freeze({
@@ -87,4 +107,8 @@ export const TITLES = Object.freeze({
   "picture-corners": "pictureCorners", "picture-size-original": "pictureOriginal",
   "paste-next-keep": "pasteNextKeep", "paste-next-merge": "pasteNextMerge", "paste-next-text": "pasteNextText",
   "paste-again-keep": "pasteAgainKeep", "paste-again-merge": "pasteAgainMerge", "paste-again-text": "pasteAgainText",
+  "style-normal": "style_normal", "style-heading1": "style_heading1", "style-heading2": "style_heading2", "style-heading3": "style_heading3", "style-title": "style_title",
+  "style-quote": "style_quote", "style-code": "style_code", "style-emphasis": "style_emphasis", "style-strong": "style_strong", "style-clear": "styleClear",
+  "list-bullets": "listBullets", "list-numbers": "listNumbers", "list-indent": "listIndent", "list-outdent": "listOutdent",
+  "list-restart": "listRestart", "list-continue": "listContinue",
 });

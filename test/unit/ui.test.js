@@ -17,7 +17,7 @@ const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url
 const manifest = JSON.parse(read("manifest.json"));
 const en = JSON.parse(read("_locales/en/messages.json"));
 const el = JSON.parse(read("_locales/el/messages.json"));
-const UI = ["background.js", "ui/panel/panel.js", "ui/options/options.js", "ui/send/send.js",
+const UI = ["background.js", "ui/panel/panel.js", "ui/panel/styles-tab.js", "ui/panel/lists-tab.js", "ui/options/options.js", "ui/send/send.js",
   ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
 
 test("settings are checked when read", () => {
@@ -124,6 +124,8 @@ const commands = () => {
   vm.runInContext(read("compose/paste-hook.js"), context);
   vm.runInContext(read("compose/painter.js"), context);
   vm.runInContext(read("compose/picture.js"), context);
+  vm.runInContext(read("compose/styles.js"), context);
+  vm.runInContext(read("compose/lists.js"), context);
   return context.CS.commands;
 };
 
@@ -152,7 +154,8 @@ test("every action runs a command that exists and has a title", () => {
 test("every shortcut names an action and takes Alt+Shift and a letter of its own", () => {
   const keys = Object.values(manifest.commands).map((c) => c.suggested_key.default);
   assert.equal(new Set(keys).size, keys.length);
-  for (const k of keys) assert.match(k, /^Alt\+Shift\+[A-Z]$/);
+  // (Word's own key for Normal, and the digits for the headings)
+  for (const k of keys) assert.match(k, /^(Alt\+Shift\+[A-Z0-9]|Ctrl\+Shift\+N)$/);
   // Alt+Shift and the access key of a menu of the compose window opens that menu instead (English program:
   // File, Edit, View, Insert, Format, Options, Security, Tools, Help)
   for (const k of keys) assert.ok(!"FEVIOPCTH".includes(k.at(-1)), `${k} is the access key of a menu`);

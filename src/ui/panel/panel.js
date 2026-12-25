@@ -13,6 +13,8 @@ import {
   CASES, FONTS, HIGHLIGHTS, SIZES, SPACINGS, TEXT_COLORS, follower, lineChoice, parseColor, parseNumber, pressed,
   sentences, showNumber,
 } from "../shared/view.js";
+import { showStyles, stylesTab } from "./styles-tab.js";
+import { listsTab, showLists } from "./lists-tab.js";
 
 const query = new URLSearchParams(location.search);
 const pinned = query.has("window");
@@ -494,6 +496,8 @@ function showPicture(found, open) {
 }
 
 const TABS = [["text", "tabText", textTab], ["insert", "tabInsert", insertTab], ["picture", "tabPicture", pictureTab]];
+TABS.push(["styles", "tabStyles", () => stylesTab({ h, button, word, run, row, msg })]);
+TABS.push(["lists", "tabLists", () => listsTab({ h, button, word, run, row, number, list, labelled, refuse })]);
 function showTab(name, focus) {
   for (const [id] of TABS) {
     const tab = document.getElementById(`tab-${id}`), on = id === name;
@@ -588,6 +592,8 @@ async function refresh() {
   if (!document.hasFocus()) dropTyped();
   const tab = await target().catch(() => null);
   show(tab ? await send(tab, { cs: "state" }).catch(() => null) : null);
+  await showStyles(tab, send, localize);
+  await showLists(tab, send, set, choose);
 }
 
 // ---- the pinned window ----

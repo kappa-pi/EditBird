@@ -128,6 +128,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     const other = copy.replayOn(again.table, { measured: again.measured });
     return {
       kind: "stale",
+      sorted: copy.holdsSort(),
       // The window's changes on the table as it is now, sent at once.
       replay: other ? async () => {
         copy = other;

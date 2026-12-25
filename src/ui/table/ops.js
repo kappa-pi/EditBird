@@ -5,12 +5,14 @@
 // The actions of the table window on a <table>, each made of calls of the engine (CS.table).
 // An action is a name, plain arguments and the selected rectangle: the same three give the same
 // result on a table of the same shape, which is what lets the changes be applied again to a
-// table that was edited in the message meanwhile.
+// table that was edited in the message meanwhile. Only a sort goes by the texts as well: changes
+// with a sort are not applied again (copy.js).
 // Every call answers { ok, reason, selection, deleted }. The table is changed in place; the
 // caller hands in a copy and drops it when ok is false.
 
 import { keeping } from "./keep.js";
 import { cellsIn, isWhole } from "./selection.js";
+import { sortRows, styleAgain } from "./sorting.js";
 import { hiddenCells } from "./state.js";
 import { fits } from "./values.js";
 
@@ -207,6 +209,21 @@ function merge(table, args, box, ctx) {
   return from(CS().table.merge(table, box, options(table, ctx)));
 }
 
+// Rows are moved as they are, so nothing has to be taken back afterwards. In a table with a table
+// style the fill of the rows moved with them: the style is laid out again. The widths stay.
+function sort(table, args, box, ctx) {
+  const was = CS().table.style.read(table) ? table.cloneNode(true) : null;
+  const cells = was && CS().tableModel.read(table).cells.map((c) => c.el).filter(Boolean);
+  const found = sortRows(table, args, box);
+  if (!found.ok) return { ...refused(found.reason), key: found.key };
+  if (was && found.report.moved > 0) {
+    const again = keeping(table, (t) => styleAgain(t, was, cells, options(t, ctx)),
+      options(table, ctx));
+    if (!again.ok) return refused(again.reason);
+  }
+  return { ...done(found.selection), report: found.report, measured: ctx.measured ?? null };
+}
+
 // null: the whole table, which some calls of the engine tell apart.
 const part = (table, box) => (isWhole(CS().tableModel.read(table), box) ? null : box);
 
@@ -216,6 +233,7 @@ const ACTIONS = {
   deleteRows: (t, a, box, ctx) => from(CS().table.deleteRows(t, box, options(t, ctx))),
   deleteColumns: (t, a, box, ctx) => from(CS().table.deleteColumns(t, box, options(t, ctx))),
   deleteTable: () => ({ ok: true, reason: null, selection: null, deleted: true }),
+  sort,
   merge,
   split: (t, a, box, ctx) => from(CS().table.split(t, box, a.rows ?? undefined,
     a.cols ?? undefined, options(t, ctx))),
@@ -250,6 +268,7 @@ export function perform(table, name, args, box, ctx = {}) {
     return refused("selection");
   }
   if (name === "deleteTable") return ACTIONS.deleteTable();
+  if (name === "sort") return sort(table, args ?? {}, box, ctx);
   return keeping(table, (t) => ACTIONS[name](t, args ?? {}, box, ctx), options(table, ctx));
 }
 

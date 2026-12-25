@@ -53,7 +53,8 @@ roughly.
 A margin in a mail needs a top and a bottom value too. A paragraph without its own gets those of the
 option `spacing`: `{ before, after }` in pt, what the paragraph shows, or a `Map` from paragraph to
 that. Without the option a `<div>` gets 0, which is what it has; a `<p>` or heading gets 0 and
-`warnings` has `spacing`, because it moves closer to its neighbours. `remove()` takes the added margins
+`warnings` has `spacing`, because it moves closer to its neighbours. The commands of the compose window give
+what the paragraph shows, to the half point. `remove()` takes the added margins
 away unless they were changed, and puts the earlier indent back. An indent in a unit that cannot be
 kept is lost, with the warning `indent`.
 
@@ -109,4 +110,8 @@ An adopted paragraph has no earlier indent stored: `remove()` takes its left mar
 ## Limits
 
 - Paragraphs that are loose lines in the body have to be made `<p>` elements first.
+- In the compose window Enter in a numbered paragraph is the editor's own: the new paragraph has the
+  indent and no number, and is not counted. `legal.apply` gives it one and counts the ones behind again.
+- `legal.remove` puts the earlier indent back, also under a style that was given meanwhile. The style is
+  written again with "apply again to all".
 - A custom word is lost when the only first-level item of its run is moved down.

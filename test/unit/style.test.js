@@ -358,6 +358,26 @@ test("deep and long paragraphs are quick", () => {
   }
 });
 
+test("a paragraph with a typed legal number keeps its hanging indent under a style", () => {
+  const html = '<p style="margin-top: 0pt; margin-bottom: 13pt; margin-left: 39.6pt; text-indent: -21.6pt">'
+    + '<span data-cs-num="l2 dot n1.1. t0pt b13pt">1.1.&nbsp; </span>Text</p>';
+  const el = body(html + html);
+  for (const id of ["heading1", "intense-quote", "normal"]) {
+    const styled = S.apply([el.firstChild], def(id)).blocks[0];
+    assert.deepEqual([styleOf(styled, "margin-left"), styleOf(styled, "text-indent")], ["39.6pt", "-21.6pt"], id);
+    assert.equal(styleOf(styled, "margin-top"), { "heading1": "18pt", "intense-quote": "18pt", "normal": "0pt" }[id]);
+    assert.equal(styled.querySelector("[data-cs-num]").textContent, "1.1.\u00a0 ");
+    assert.deepEqual(lint(el), []);
+  }
+  const plain = S.bare([el.firstChild], set())[0];
+  assert.deepEqual([styleOf(plain, "margin-left"), styleOf(plain, "text-indent"), plain.hasAttribute("data-cs-style")], ["39.6pt", "-21.6pt", false]);
+  assert.deepEqual(lint(el), []);
+  // the shorthand holds the indent too
+  const short = body('<p style="margin: 1pt 2pt 3pt 18pt; text-indent: -18pt"><span data-cs-num="l1 dot n1.">1.&nbsp;&nbsp; </span>a</p>');
+  const kept = S.apply([short.firstChild], def("heading2")).blocks[0];
+  assert.deepEqual(["margin-left", "margin-top", "text-indent"].map((name) => styleOf(kept, name)), ["18pt", "8pt", "-18pt"]);
+});
+
 // ---- read, new style, apply again, rename, remove ----
 
 test("read matches the look of an unmarked paragraph", () => {
@@ -369,6 +389,17 @@ test("read matches the look of an unmarked paragraph", () => {
   assert.equal(S.read(el.children[2]), "heading2");
   assert.equal(S.read(el.children[3]), null);
   assert.equal(S.read(el), null);
+});
+
+test("bare() takes away what a paragraph style owns, and the mark", () => {
+  const el = body('<h1 id="a">x <span style="color: #c00000">y</span></h1><p style="letter-spacing: 1pt">z</p><ul><li>i<ul><li>j</li></ul></li></ul>');
+  const blocks = S.apply([el.children[0], el.children[1], el.querySelector("li")], def("quote")).blocks;
+  const plain = S.bare(S.apply(blocks, def("normal")).blocks, set());
+  assert.equal(plain[0].outerHTML, '<p id="a">x <span style="color: #c00000">y</span></p>');
+  assert.equal(plain[1].outerHTML, '<p style="letter-spacing: 1pt">z</p>');
+  assert.equal(el.querySelector("ul").outerHTML, "<ul><li>i<ul><li>j</li></ul></li></ul>");
+  assert.equal(S.read(plain[0]), "normal");
+  assert.deepEqual(lint(el), []);
 });
 
 test("read answers only with a style of the set", () => {

@@ -43,7 +43,7 @@ export function styleOptions() {
   ];
 }
 
-// api: { act(name, args), mark() -> the decimal mark, seen(), models, say(key) }
+// api: { act(name, args), sort(), mark() -> the decimal mark, seen(), models, say(key) }
 export function createControls(api) {
   const act = (name, args) => api.act(name, args);
   let state = null;
@@ -129,6 +129,8 @@ export function createControls(api) {
     }
     const split = button("tableWinSplit", doSplit);
     onState((s) => { split.disabled = !s.canSplit; });
+    const sort = button("tableWinSort", () => api.sort(), { "id": "sort", "aria-haspopup": "dialog" });
+    onState((s) => { sort.disabled = s.rowCount < 2; });
     return [
       group("tableWinRows", row("tableWinRows", [
         command("tableWinInsertAbove", "insertRows", { where: "above" }),
@@ -158,6 +160,7 @@ export function createControls(api) {
         toggle("tableWinHeaderCell", (s) => s.headerCell,
           (value) => act("headerCell", { on: value !== true })),
       ])),
+      row("tableWinSortTitle", [sort]),
       row("tableWinDeleteTable", [command("tableWinDeleteTable", "deleteTable", {}, null)]),
     ];
   };

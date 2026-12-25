@@ -907,5 +907,221 @@
   },
   "mentionFieldNone": {
     "message": "Να μην προστίθεται"
+  },
+  "tabStyles": {
+    "message": "Στυλ"
+  },
+  "groupStyles": {
+    "message": "Στυλ"
+  },
+  "style_normal": {
+    "message": "Βασικό"
+  },
+  "style_no_spacing": {
+    "message": "Χωρίς διάστιχο"
+  },
+  "style_title": {
+    "message": "Τίτλος"
+  },
+  "style_subtitle": {
+    "message": "Υπότιτλος"
+  },
+  "style_heading1": {
+    "message": "Επικεφαλίδα 1"
+  },
+  "style_heading2": {
+    "message": "Επικεφαλίδα 2"
+  },
+  "style_heading3": {
+    "message": "Επικεφαλίδα 3"
+  },
+  "style_quote": {
+    "message": "Απόσπασμα"
+  },
+  "style_intense_quote": {
+    "message": "Έντονο απόσπασμα"
+  },
+  "style_code": {
+    "message": "Κώδικας"
+  },
+  "style_emphasis": {
+    "message": "Έμφαση"
+  },
+  "style_strong": {
+    "message": "Έντονο"
+  },
+  "styleOptions": {
+    "message": "Επιλογές στυλ"
+  },
+  "styleApply": {
+    "message": "Εφαρμογή"
+  },
+  "styleMatch": {
+    "message": "Ενημέρωση ώστε να συμφωνεί με την επιλογή"
+  },
+  "styleAgain": {
+    "message": "Εφαρμογή ξανά σε όλα"
+  },
+  "styleRename": {
+    "message": "Μετονομασία"
+  },
+  "styleDelete": {
+    "message": "Διαγραφή"
+  },
+  "styleClear": {
+    "message": "Επαναφορά στο Βασικό"
+  },
+  "styleName": {
+    "message": "Όνομα του στυλ"
+  },
+  "styleNew": {
+    "message": "Νέο στυλ από την επιλογή"
+  },
+  "groupBox": {
+    "message": "Περιγράμματα και σκίαση"
+  },
+  "side_top": {
+    "message": "Επάνω"
+  },
+  "side_right": {
+    "message": "Δεξιά"
+  },
+  "side_bottom": {
+    "message": "Κάτω"
+  },
+  "side_left": {
+    "message": "Αριστερά"
+  },
+  "boxLine": {
+    "message": "Γραμμή"
+  },
+  "line_solid": {
+    "message": "συνεχής"
+  },
+  "line_dashed": {
+    "message": "διακεκομμένη"
+  },
+  "line_dotted": {
+    "message": "με κουκκίδες"
+  },
+  "line_double": {
+    "message": "διπλή"
+  },
+  "boxWidth": {
+    "message": "Πλάτος"
+  },
+  "boxColor": {
+    "message": "Χρώμα"
+  },
+  "boxFill": {
+    "message": "Σκίαση"
+  },
+  "boxPadding": {
+    "message": "Εσωτερικό περιθώριο (στ.)"
+  },
+  "boxApply": {
+    "message": "Εφαρμογή πλαισίου"
+  },
+  "boxRemove": {
+    "message": "Κατάργηση πλαισίου"
+  },
+  "errorNameTaken": {
+    "message": "Υπάρχει ήδη στυλ με αυτό το όνομα."
+  },
+  "errorNotTogether": {
+    "message": "Ένα πλαίσιο χρειάζεται συνεχόμενες παραγράφους στο ίδιο σημείο."
+  },
+  "tabLists": {
+    "message": "Λίστες"
+  },
+  "groupLists": {
+    "message": "Λίστες"
+  },
+  "listBullets": {
+    "message": "Κουκκίδες"
+  },
+  "listNumbers": {
+    "message": "Αρίθμηση"
+  },
+  "listType": {
+    "message": "Είδος"
+  },
+  "listDisc": {
+    "message": "• Κουκκίδα"
+  },
+  "listCircle": {
+    "message": "○ Κύκλος"
+  },
+  "listSquare": {
+    "message": "▪ Τετράγωνο"
+  },
+  "listDash": {
+    "message": "– Παύλα"
+  },
+  "listLevel": {
+    "message": "Επίπεδο"
+  },
+  "listOutdent": {
+    "message": "Προαγωγή"
+  },
+  "listIndent": {
+    "message": "Υποβιβασμός"
+  },
+  "listStart": {
+    "message": "Έναρξη από"
+  },
+  "listRestart": {
+    "message": "Νέα αρίθμηση από το 1"
+  },
+  "listContinue": {
+    "message": "Συνέχιση αρίθμησης"
+  },
+  "listScheme": {
+    "message": "Σχήμα πολλών επιπέδων"
+  },
+  "listSchemeNumbers": {
+    "message": "1. a. i."
+  },
+  "listSchemeBullets": {
+    "message": "• ○ ▪"
+  },
+  "groupLegal": {
+    "message": "Νομική αρίθμηση"
+  },
+  "legalScheme": {
+    "message": "Μορφή"
+  },
+  "legalArticle": {
+    "message": "Άρθρο 1"
+  },
+  "legalApply": {
+    "message": "Αρίθμηση παραγράφων"
+  },
+  "legalRenumber": {
+    "message": "Επαναρίθμηση"
+  },
+  "legalRemove": {
+    "message": "Αφαίρεση αρίθμησης"
+  },
+  "errorNotInList": {
+    "message": "Ο δρομέας δεν βρίσκεται σε λίστα."
+  },
+  "errorNotLegal": {
+    "message": "Δεν υπάρχει αριθμημένη παράγραφος στην επιλογή."
+  },
+  "errorFirstItem": {
+    "message": "Το πρώτο στοιχείο μιας λίστας δεν μπορεί να υποβιβαστεί."
+  },
+  "errorListDepth": {
+    "message": "Μια λίστα έχει το πολύ εννέα επίπεδα."
+  },
+  "errorNoPrevious": {
+    "message": "Δεν υπάρχει προηγούμενη λίστα για συνέχιση."
+  },
+  "errorNotNumbered": {
+    "message": "Μόνο αριθμημένη λίστα μπορεί να συνεχίσει την αρίθμηση."
+  },
+  "errorLevel": {
+    "message": "Η αρίθμηση δεν έχει τέτοιο επίπεδο."
   }
 }

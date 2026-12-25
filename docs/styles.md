@@ -54,7 +54,7 @@ and by every style that sets no font or size of its own.
 
 | Style | Font, size | Look | Space before / after | Source |
 |---|---|---|---|---|
-| Normal | Aptos 12 | | 0 / 0 | Outlook's `MsoNormal` of new mail, from memory |
+| Normal | Aptos 12 (see "Normal in the compose window") | | 0 / 0 | Outlook's `MsoNormal` of new mail, from memory |
 | No Spacing | as Normal | line spacing 1 | 0 / 0 | Word's "No Spacing", from memory |
 | Title | Aptos Display 28 | | 0 / 4 | Word's default styles, Office theme of 2023, from memory |
 | Subtitle | Normal's font, 14 | `#595959` | 0 / 8 | same |
@@ -68,6 +68,22 @@ and by every style that sets no font or size of its own.
 | Strong | | bold | | Word, from memory |
 
 None of these numbers was compared with an installed Office.
+
+## Normal in the compose window
+
+Until the writer changes Normal, it is the paragraph as the mail program writes it: no mark, no look of
+its own, the font of the mail program's options. Every command and repair that gives Normal then makes
+such a paragraph, with `bare(blocks, set)`, and the gallery shows Normal for it.
+
+From the first change on, Normal is a style like the others, also when its values are the built-in ones:
+it is stored, commands and repairs write it with its mark, and a paragraph without a look and a mark has
+no style. "Apply again to all" of that first change also takes the paragraphs that were Normal without
+a mark, except in cells and list items. The first key in a new message puts its paragraph into Normal.
+To let Normal match a paragraph that has no look changes nothing.
+
+Definitions are settings, not a part of the message. Undo takes back what a command did to the message;
+a style that was made, changed, renamed or deleted stays so. A mark in the message whose style is gone
+has no effect: the paragraph keeps its look and is shown without a style.
 
 ## Applying
 
@@ -102,6 +118,9 @@ List items:
 - An item that was styled before it got a sub-list shows its style there until the style is written
   again.
 
+A paragraph with a typed legal number (`docs/legal-numbering.md`) keeps its left margin, right margin and
+`text-indent` in the same way: they hold the number in its place.
+
 A character style goes on spans round the range `{from, to}` (units of `CS.char`; without them,
 all of the blocks). An end inside a character of two units moves so that the character stays whole.
 On a list item the sub-lists are left out: their items are blocks of their own. A part of one
@@ -114,6 +133,9 @@ a span inside and shows as before.
 
 `clear(blocks)` gives Normal and removes character styles; direct formatting stays, also what was on
 the span of a character style. On a list item it works on the item's own content.
+
+`bare(blocks, set)` takes away what a paragraph style owns, and the mark. What the style does not own,
+such as the letter spacing, stays. It returns the blocks.
 
 The declarations of a marked paragraph belong to the style: applying a style, also "apply again",
 replaces them, including an alignment or indent set by hand on the paragraph.

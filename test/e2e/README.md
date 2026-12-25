@@ -36,6 +36,10 @@ The runner needs only the Python standard library. It prints one line per check 
 Stored messages that a suite returns are checked with `node tools/lint-output.mjs`; each file counts
 as one check.
 
+A suite that works in a loop has to pause (`await sleep(10)`) at least every second. The program stops a
+script of an add-on that runs for five seconds without a pause (`dom.max_ext_content_script_run_time`)
+and asks in a dialog; on a hidden desktop nobody answers it, and the program hangs.
+
 | Suite | What it checks |
 |---|---|
 | `smoke.js` | the add-on loads and typed text arrives |
@@ -57,6 +61,8 @@ as one check.
 | `reading.js` | `winmail.dat` in a shown message: body, pictures, files, Save and Open, cards, limits, hostile content, reply and forward, the settings. It builds its messages, stores them in Local Folders/TestReading and needs `CS_E2E_OUT` |
 | `replyheader.js` | the reply header in compose windows: reply, reply all and forward, the header's HTML, original and signature byte-equal, caret, undo and redo, the options, windows left alone, the stored message. It stores its messages in Local Folders/TestHeader and needs `CS_E2E_OUT` |
 | `mentions.js` | the list behind `@`: keys and click, the link, undo and redo, the recipient, Backspace, Greek names, places with no list, plain text, drafts and sent messages taken while it is open, hostile and long names, a low window, the option, 5,000 contacts. Makes the address books MentionsTest, MentionsOdd and MentionsBig in the test profile; needs `CS_E2E_OUT` |
+| `styles.js` | styles and paragraph boxes: every built-in style, own styles, boxes, the keyboard repairs, the quote, the stored messages, their shortcuts, menu entries and the panel page; needs `CS_E2E_OUT` |
+| `listcmds.js` | the `list.*` and `legal.*` commands, the keys in lists, the mail program's own list buttons, a list pasted from Word, the stored messages, the menu entries and the panel page; needs `CS_E2E_OUT` |
 
 The door selects its island in one fixed way. Other ways (from before to after the island, its
 contents, from the first to the last text) were tried and break tables or lists; that evidence is not

@@ -77,7 +77,8 @@ export function createCopy(window, html, ctx = {}) {
     for (; oldest <= from; oldest += 1) steps[oldest].html = null;
   }
 
-  // sel: the selection of the window. Answers { ok, reason, selection }, the selection to show.
+  // sel: the selection of the window. Answers { ok, reason, selection }, the selection to show;
+  // a sort adds the report of the engine, or the key of its refusal.
   function run(name, args, sel) {
     const kept = select.keep(model(), sel);
     if (steps[index].deleted) return { ok: false, reason: "deleted", selection: kept };
@@ -90,7 +91,11 @@ export function createCopy(window, html, ctx = {}) {
       console.error(error);
       result = { ok: false, reason: "failed" };
     }
-    if (!result.ok) return { ok: false, reason: result.reason, selection: kept };
+    if (!result.ok) {
+      return { ok: false, reason: result.reason, selection: kept,
+        ...(result.key ? { key: result.key } : {}) };
+    }
+    const report = result.report ? { report: result.report } : {};
     const nextModel = globalThis.CS.tableModel.read(next);
     const after = result.selection ? select.ofBox(result.selection) : select.keep(nextModel, kept);
     const text = next.outerHTML;
@@ -100,7 +105,7 @@ export function createCopy(window, html, ctx = {}) {
     }
     // An action that changes nothing is no step.
     if (!result.deleted && text === table.outerHTML) {
-      return { ok: true, reason: null, selection: after };
+      return { ok: true, reason: null, selection: after, ...report };
     }
     steps = [...steps.slice(0, index + 1),
       { html: text, deleted: result.deleted, action: { name, args, box }, before: kept, after,
@@ -108,7 +113,7 @@ export function createCopy(window, html, ctx = {}) {
     index += 1;
     table = next;
     forget();
-    return { ok: true, reason: null, selection: after };
+    return { ok: true, reason: null, selection: after, ...report };
   }
 
   function undo() {
@@ -130,11 +135,15 @@ export function createCopy(window, html, ctx = {}) {
     return from < 0 || from > index ? null : steps.slice(from + 1, index + 1).map((s) => s.action);
   }
 
+  const holdsSort = () => Boolean(pending()?.some((action) => action.name === "sort"));
+
   // The same actions on the table as it is in the message now: a new copy, or null when the
-  // shape changed or an action is refused there. Text edited in the message stays.
+  // shape changed or an action is refused there. Text edited in the message stays. A sort goes by
+  // the texts: with others the rows would stand elsewhere, and what was done after it would meet
+  // rows the writer did not choose. So changes with a sort are not applied again.
   function replayOn(newHtml, newContext) {
     const actions = pending();
-    if (!actions || refusal(window, newHtml)) return null;
+    if (!actions || holdsSort() || refusal(window, newHtml)) return null;
     if (shapeOf(parse(window, appliedHtml)) !== shapeOf(parse(window, newHtml))) return null;
     const other = createCopy(window, newHtml, newContext);
     for (const { name, args, box } of actions) {
@@ -151,6 +160,8 @@ export function createCopy(window, html, ctx = {}) {
     undo,
     redo,
     replayOn,
+    // Whether a sort is among the changes the message does not have.
+    holdsSort,
     measured: () => steps[index].measured,
     canUndo: () => index > oldest,
     canRedo: () => index < steps.length - 1,
