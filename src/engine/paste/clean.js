@@ -43,6 +43,128 @@
     element.replaceWith(...element.childNodes);
   }
 
+  // ---- the closed list of elements ----
+  // What a pasted part may hold: the elements that the output rules and the engines know. Others may
+  // leave the editor unable to undo when they stand loose between blocks (docs/paste.md).
+  const KNOWN = new Set(("a abbr address b big blockquote br caption center cite code col colgroup del div em font "
+    + "h1 h2 h3 h4 h5 h6 hr i img ins kbd li mark ol p pre q s samp small span strike strong sub sup table tbody td "
+    + "tfoot th thead tr tt u ul var").split(" "));
+  // Controls, players, drawings and other documents go with what is in them.
+  const GONE = "audio, canvas, dialog, embed, frame, frameset, iframe, input, math, meter, noembed, "
+    + "noframes, noscript, object, option, progress, select, svg, template, textarea, video";
+  // Elements that never show anything by themselves.
+  const SILENT = "area, bgsound, keygen, param, source, track";
+  const RENAMED = new Map([["dir", "ul"], ["menu", "ul"], ["listing", "pre"], ["plaintext", "pre"], ["xmp", "pre"]]);
+  // Parts of a page: their loose text becomes paragraphs. The second set is one paragraph each.
+  const PARTS = new Set(("article aside details dl fieldset figure footer form header hgroup main nav search section").split(" "));
+  const LINES = new Set(["dt", "dd", "figcaption", "legend", "summary"]);
+  const BLOCK_ELEMENTS = `${PARAGRAPHS}, div, table, ul, ol, li, pre, blockquote, hr, center, address`;
+  const KEPT_ATTRIBUTES = ["lang", "dir", "align"];
+
+  const isSpace = (text) => !/[^ \t\r\n]/.test(text);
+  const isBlock = (node) => node.nodeType === 1
+    && (node.matches(BLOCK_ELEMENTS) || node.querySelector(BLOCK_ELEMENTS) !== null);
+
+  // Another element in the place of this one, with its content and its look.
+  function rename(element, name, styles) {
+    const made = element.ownerDocument.createElement(name);
+    for (const attribute of KEPT_ATTRIBUTES) {
+      if (element.hasAttribute(attribute)) made.setAttribute(attribute, element.getAttribute(attribute));
+    }
+    styles.set(made, styles.of(element));
+    styles.set(element, new Map());
+    while (element.firstChild) made.appendChild(element.firstChild);
+    element.replaceWith(made);
+    return made;
+  }
+
+  // The space around a part of a page is not that of a paragraph: none, unless the clip says it.
+  function space(map, indented) {
+    if (indented && !map.has("margin-left")) map.set("margin-left", "30pt");
+    for (const name of ["margin-top", "margin-bottom"]) if (!map.has(name)) map.set(name, "0pt");
+    return map;
+  }
+
+  function toParagraphs(element, styles) {
+    const line = LINES.has(element.localName), indented = element.localName === "dd";
+    const map = styles.of(element);
+    if (line && ![...element.childNodes].some(isBlock)) {
+      if (isSpace(element.textContent) && !element.querySelector("img")) element.remove();
+      else space(styles.of(rename(element, "p", styles)), indented);
+      return;
+    }
+    let run = null;
+    for (const node of [...element.childNodes]) {
+      if (isBlock(node)) {
+        run = null;
+      } else if (run) {
+        run.appendChild(node);
+      } else if (node.nodeType === 1 || (node.nodeType === 3 && !isSpace(node.data))) {
+        run = element.ownerDocument.createElement("p");
+        styles.set(run, space(new Map(), false));
+        node.replaceWith(run);
+        run.appendChild(node);
+      }
+    }
+    if (map.size || indented) space(styles.of(rename(element, "div", styles)), indented);
+    else unwrap(element);
+  }
+
+  // An item outside a list is as harmful as an element off the list, and with the caret in an item the
+  // editor never comes back from a list that holds text without an item.
+  function completeLists(body) {
+    for (const item of body.querySelectorAll("li")) {
+      if (item.parentElement.matches("ul, ol")) continue;
+      const list = body.ownerDocument.createElement("ul");
+      item.replaceWith(list);
+      list.appendChild(item);
+      for (;;) {
+        let next = list.nextSibling;
+        while (next && next.nodeType === 3 && isSpace(next.data)) next = next.nextSibling;
+        if (!next || next.localName !== "li") break;
+        list.appendChild(next);
+      }
+    }
+    for (const list of body.querySelectorAll("ul, ol")) {
+      if ([...list.children].some((child) => child.matches("li, ul, ol"))) continue;
+      if (isSpace(list.textContent) && !list.querySelector("img, table, hr")) {
+        list.remove();
+        continue;
+      }
+      const item = body.ownerDocument.createElement("li");
+      item.append(...list.childNodes);
+      list.appendChild(item);
+    }
+  }
+
+  // Leaves only elements of the closed list. A quote of the clip becomes an ordinary indented block:
+  // its marks would make it a part of the message that the writer did not write. Returns how many
+  // elements went with their content.
+  function known(body, styles) {
+    let gone = 0;
+    for (const element of body.querySelectorAll(SILENT)) element.remove();
+    for (const element of body.querySelectorAll(GONE)) {
+      if (!body.contains(element)) continue;
+      element.remove();
+      gone += 1;
+    }
+    for (const quote of body.querySelectorAll("blockquote")) {
+      quote.removeAttribute("type");
+      quote.removeAttribute("cite");
+    }
+    // Inner elements first, so that a part finds the blocks in it ready.
+    for (const element of elements(body).reverse()) {
+      const tag = element.localName;
+      if (KNOWN.has(tag) || tag.includes(":") || element.matches(DROPPED)) continue;
+      if (RENAMED.has(tag)) rename(element, RENAMED.get(tag), styles);
+      else if ((PARTS.has(tag) || LINES.has(tag)) && !element.closest(PARAGRAPHS)) toParagraphs(element, styles);
+      else if (styles.of(element).size) rename(element, isBlock(element) ? "div" : "span", styles);
+      else unwrap(element);
+    }
+    completeLists(body);
+    return gone;
+  }
+
   // Whether elements stand in each other more than limit times. Without recursion.
   function isDeep(body, limit) {
     let node = body;
@@ -382,7 +504,9 @@
       if (name === "class" || name === "id" || name === "contenteditable" || name.includes(":")
           || /^on/i.test(name) || name.startsWith("xmlns")
           || (name.startsWith("data-") && !isOwnMark(element, name, value))
-          || (ADDRESSES.includes(name) && LOCAL.test(value))) {
+          || (ADDRESSES.includes(name) && LOCAL.test(value))
+          // a part of another message
+          || (name === "background" && /^\s*cid:/i.test(value))) {
         element.removeAttribute(name);
       } else if ((name === "alt" || name === "title") && LOCAL_TEXT.test(value)) {
         element.setAttribute(name, value.split(/[\\/]/).pop());
@@ -560,8 +684,7 @@
     for (const comment of gone) comment.remove();
     for (const element of body.querySelectorAll(DROPPED)) element.remove();
     for (const element of elements(body)) {
-      // The sanitiser takes <select> away and leaves its <option> behind.
-      if (element.localName.includes(":") || /^(option|optgroup)$/.test(element.localName)) unwrap(element);
+      if (element.localName.includes(":")) unwrap(element);
     }
 
     for (const element of elements(body)) {
@@ -666,5 +789,5 @@
     return parts.join("");
   }
 
-  CS.paste.clean = { isDeep, removeHidden, boxes, fill, merge, clean, textHtml, textOf };
+  CS.paste.clean = { isDeep, known, removeHidden, boxes, fill, merge, clean, textHtml, textOf };
 })((globalThis.CS = globalThis.CS || {}));

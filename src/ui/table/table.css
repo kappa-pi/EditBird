@@ -1,0 +1,114 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The table window. Sizes in rem; usable from 480 x 360 px. The colours are those of the panel;
+   the table itself is shown on white, as the message is. */
+
+:root {
+  color-scheme: light dark;
+  --back: #f9f9fb;
+  --field: #ffffff;
+  --text: #15141a;
+  --quiet: #5b5b66;
+  --line: #c8c8d0;
+  --hover: #e8e8ee;
+  --on: #cfe0fb;
+  --accent: #1f5fbf;
+  --note: #fff3c4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back: #23222b;
+    --field: #2f2e39;
+    --text: #fbfbfe;
+    --quiet: #bfbfc9;
+    --line: #55545f;
+    --hover: #3d3c48;
+    --on: #2d4a7c;
+    --accent: #8ab4f8;
+    --note: #4d431c;
+  }
+}
+
+html, body { height: 100%; }
+body { margin: 0; background: var(--back); color: var(--text); font: message-box; }
+[hidden] { display: none !important; }
+p { margin: 0.25rem 0; }
+
+.shell { display: flex; flex-direction: column; height: 100%; padding: 0 0.5rem; box-sizing: border-box; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+h1 { font-size: 1.2em; margin: 0; }
+#notice:not(:empty) { background: var(--note); border-radius: 0.2rem; padding: 0.2rem 0.5rem; margin-top: 0.25rem; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); gap: 0.5rem; padding: 0.5rem 0; }
+.look { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.controls { overflow: auto; min-height: 0; padding: 0.15rem; }
+.hint { color: var(--quiet); }
+
+@media (max-width: 44rem) {
+  main { display: block; overflow: auto; }
+  .look { max-height: 55vh; }
+  .controls { overflow: visible; margin-top: 0.5rem; }
+}
+
+fieldset { border: 1px solid var(--line); border-radius: 0.25rem; margin: 0 0 0.4rem; padding: 0.1rem 0.4rem 0.4rem; min-width: 0; }
+legend { color: var(--quiet); padding: 0 0.25rem; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; margin-top: 0.3rem; }
+.inline { display: inline-flex; }
+.foot { justify-content: flex-end; border-top: 1px solid var(--line); margin: 0; padding: 0.4rem 0; }
+
+button, input, select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 0.2rem; min-height: 1.6rem; box-sizing: border-box; }
+button { min-width: 1.75rem; padding: 0 0.5rem; }
+button:hover:not(:disabled) { background: var(--hover); }
+button[aria-pressed="true"] { background: var(--on); border-color: var(--accent); }
+button[aria-pressed="mixed"] { border-style: dashed; border-color: var(--accent); }
+button.main { border-color: var(--accent); font-weight: 600; }
+button:disabled, input:disabled, select:disabled { opacity: 0.5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input { padding: 0 0.3rem; }
+input.number { width: 5em; }
+input.hex { width: 7em; }
+input.name { width: 12em; max-width: 100%; }
+input[type="checkbox"] { min-height: 0; }
+select[size] { width: 100%; }
+
+[role="tablist"] { display: flex; flex-wrap: wrap; margin-bottom: 0.4rem; border-bottom: 1px solid var(--line); }
+[role="tab"] { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
+[role="tab"][aria-selected="true"] { border-bottom-color: var(--accent); font-weight: 600; }
+
+.swatches { gap: 0.15rem; }
+.swatch { width: 1.35rem; min-width: 1.35rem; padding: 0; background: var(--swatch); }
+.swatch:hover:not(:disabled) { background: var(--swatch); outline: 1px solid var(--text); }
+.swatch[aria-pressed="true"] { background: var(--swatch); border: 3px double var(--text); }
+
+.sample { display: grid; grid-template-columns: 1.5rem 1.5rem; grid-template-rows: 1rem 1rem; background: #ffffff; }
+
+.picker { display: inline-block; }
+.picker [role="row"] { display: flex; }
+.picker button { width: 1.4rem; min-width: 1.4rem; height: 1.4rem; min-height: 1.4rem; padding: 0; margin: 1px; }
+.picker button[aria-selected="true"] { background: var(--on); border-color: var(--accent); }
+
+/* The table, on white paper as in the message, with its heads around it. */
+.preview { flex: 1; min-height: 6rem; overflow: auto; background: var(--field); border: 1px solid var(--line); }
+.sheet { position: relative; display: inline-block; padding: 1.9rem 0.6rem 0.6rem 2.6rem; }
+.sheet.plain { padding: 0.6rem; }
+.paper { position: relative; background: #ffffff; color: #000000; font-family: Aptos, Calibri, sans-serif; font-size: 11pt; text-align: left; cursor: cell; user-select: none; }
+.sheet.plain .paper { cursor: default; }
+.paper table td, .paper table th { outline: 1px dashed #b4b4be; outline-offset: -1px; }
+/* What the message does not show: hatched. */
+.paper .tw-hidden { background-image: repeating-linear-gradient(45deg, #8a8a94 0 1px, transparent 1px 7px) !important; }
+/* Over the cell's own shading, so with a light and a dark tone: one of the two is seen on every
+   colour. !important because the shading is written inline. */
+.paper .tw-selected { background-image: repeating-linear-gradient(135deg, rgba(31, 95, 191, 0.45) 0 3px, rgba(255, 255, 255, 0.45) 3px 6px) !important; outline: 2px solid #1f5fbf; outline-offset: -2px; box-shadow: inset 0 0 0 3px #ffffff; }
+.paper td:focus-visible, .paper th:focus-visible { outline: 3px solid #101018; outline-offset: -3px; box-shadow: inset 0 0 0 6px #ffffff; }
+.tw-picture { display: inline-block; max-width: 100%; box-sizing: border-box; border: 1px solid #8a8a94; background: #f0f0f4; color: #3a3a44; font-size: 8pt; overflow: hidden; overflow-wrap: anywhere; }
+.heads { position: absolute; margin: 0; }
+.heads button { position: absolute; min-width: 0; min-height: 0; padding: 0; overflow: hidden; font-size: 0.75rem; }
+.heads.columns { left: 2.6rem; top: 0.3rem; height: 1.4rem; }
+.heads.columns button { top: 0; height: 1.4rem; }
+.heads.rows { top: 1.9rem; left: 0.3rem; width: 2.1rem; }
+.heads.rows button { left: 0; width: 2.1rem; }
+.corner { position: absolute; left: 0.3rem; top: 0.3rem; width: 2.1rem; height: 1.4rem; min-height: 0; padding: 0; font-size: 0.6rem; }
+
+.veil { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); }
+.dialog { background: var(--back); border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.8rem 1rem; max-width: 30rem; margin: 0.5rem; }

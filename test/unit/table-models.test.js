@@ -248,3 +248,47 @@ test("values come in the form of the output rules, others are refused", () => {
   assert.notEqual(Models.validate(holes).length, 0);
   assert.throws(() => Models.insert(doc, holes), /not a short list/);
 });
+
+test("a model with a font stack without a generic family is refused with a reason", () => {
+  const model = stored(Models.save(make()));
+  const attr = model.sections[0].rows[0].cells[0].attrs.find(([name]) => name === "style");
+  const good = attr[1];
+  for (const bad of ["font-family: Arial", "font: 11pt Arial"]) {
+    attr[1] = `${good}; ${bad}`;
+    const errors = Models.validate(model);
+    assert.equal(Models.reason(errors), "font", bad);
+    assert.throws(() => Models.insert(doc, model), TypeError);
+  }
+  attr[1] = good;
+  model.sections[0].rows[0].cells[0].content = [["font", [["face", "Arial"]], ["x"]]];
+  assert.equal(Models.reason(Models.validate(model)), "font");
+});
+
+test("save() quotes font names with spaces and adds the generic family", () => {
+  const table = tableOf("<table width=\"200\" style=\"width: 200px\"><tbody><tr>"
+    + "<td style=\"font-family: 'Times New Roman'\"><font face=\"Courier New\">a</font>"
+    + "<span style=\"font-family: Foo\">b</span></td></tr></tbody></table>");
+  const model = Models.save(table, { text: true });
+  assert.deepEqual(Models.validate(model), []);
+  const html = insert(model).outerHTML;
+  assert.match(html, /font-family: 'Times New Roman', serif/);
+  assert.match(html, /face="'Courier New', monospace"/);
+  assert.match(html, /font-family: Foo, sans-serif/);
+  assert.deepEqual(globalThis.CS.out.lintHtml(html, { window }).filter((f) => f.rule === "font-stack"), []);
+  const bare = stored(model);
+  const { attrs } = bare.sections[0].rows[0].cells[0];
+  attrs.find(([name]) => name === "style")[1] = "width: 200px; font-family: Times New Roman, serif";
+  assert.equal(Models.reason(Models.validate(bare)), "font");
+});
+
+test("a model of a table without widths is refused with a reason", () => {
+  const bare = tableOf("<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>");
+  assert.throws(() => Models.save(bare), /a cell has no width/);
+  assert.equal(Models.validate(Models.save(bare, { measured: [80, 90] })).length, 0);
+  const model = stored(Models.save(make()));
+  const { attrs } = model.sections[0].rows[0].cells[0];
+  attrs.splice(0, attrs.length, ...attrs.filter(([name]) => name !== "width").map(([name, value]) =>
+    [name, name === "style" ? value.replace(/width: [^;]+;?\s*/, "").trim() : value]));
+  assert.equal(Models.reason(Models.validate(model)), "width");
+  assert.equal(Models.reason(["something else"]), "other");
+});

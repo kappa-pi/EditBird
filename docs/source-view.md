@@ -16,10 +16,13 @@ loaded first.
 | `same(a, b)` | whether two lists of siblings are the same (see below) |
 | `parts(root)` | `[{kind, first, last, readOnly, holds}]`, every top-level node in exactly one |
 | `ownRun(root, block)` | the own part around `block`; without a block, the first one that shows something; null for a block in a fenced part |
+| `startRun(root, caret)` | the run to open with: the own part around the node `caret`; with the caret in a fenced part the own part nearest above it, else the first one; null when there is none |
 | `change(root, run, editedNodes)` | a list of entries (see "The change"), or null when nothing differs |
 | `snapshot(root, run)` | plain data that stands for the run as it is now; `run` is made of top-level nodes |
 | `target(rootNow, snapshot)` | the run again, or null when it has changed; `{first: null, last: null}` for an empty message |
 | `stale(rootNow, snapshot)` | `!target(...)` |
+| `hold(root, run)` | what stands for the *part* the run is, whatever its text: its nodes and the fenced parts before and after it. It holds nodes, so it stays in the window of the message |
+| `heldRun(rootNow, held)` | the run that part is now, or null when that is not certain (see "The same part") |
 | `known(root)` | the set of all addresses in the message |
 | `prepare(text, folds, ctx)` | `{nodes, removed, lint, problems, change}`; `change` as above, with cleaned nodes |
 | `limits()` | a copy of the limits (see below) |
@@ -78,6 +81,21 @@ All other white space is compared exactly.
 A DOM that HTML cannot express (a `div` inside a `p`, a link inside a link, anything after `<plaintext>`)
 comes back as the parser reads it. `change` allows for this: an unedited text never counts as a change.
 
+## The same part
+
+`target` says whether the text at a place is still the one that was read. It does not say that it is the
+same part: two paragraphs that read the same are one to it. `heldRun` goes by the nodes and by what stands
+around them, never by text:
+
+- the whole message is always itself;
+- a fenced part that stood before or after the part is gone: null, since two own parts may have become one;
+- nodes of the part that are still there: the own part they are in, when it is one and stands between the
+  same two;
+- none is there any more: what now stands between the same two parts, if it is one own part or white space;
+- else null.
+
+An edit is applied only when `target` and `heldRun` give the same run.
+
 ## The change
 
 `change` returns null when nothing differs, else a list of entries in the order they are applied. Each is
@@ -109,18 +127,31 @@ for one place that differs; blocks that are the same are in no entry.
 | `known` | addresses that may stay as they are; default `known(root)` |
 | `limits` | replaces single limits |
 
+Only what was edited is cleaned, at the deepest level that can be told: in an entry of `change` the edited
+blocks are laid beside the ones of the message, level by level. An element, a text or a piece of a text that
+is as it was goes back as it is in the message, byte for byte, and is not cleaned or listed: a word edited in
+a quote leaves the style sheet of the quote, its `<o:p>` and the cells of its tables alone. An element of
+which only the attributes were edited is cleaned without its content. What cannot be told apart is
+cleaned whole: an element that was edited in most of its parts, a style sheet, a `style` value as one
+attribute, and stretches that are too large to compare (3,000,000 steps). Whatever comes out has to say
+what the edited text says, less what is in `removed`; if it did not, the whole entry would be cleaned.
+
 Cleaning is `CS.sanitize.clean`, once for all edited stretches. Where nothing is removed, the nodes hold
-the same text as the edited text, with a line break at the start of a `pre`. Each entry of `removed` is `{kind, name, where, value, why, count}`:
+the same text as the edited text, with a line break at the start of a `pre` and with a line break inside an
+edited piece of text as a space. Each entry of `removed` is `{kind, name, where, value, why, count}`:
 `where` is a path such as `block 2: p > b “text”` (blocks of the text, comments not counted), `value`
 is set for addresses, `why` is a sentence for the writer. `where` is empty when no single element
 accounts for a removal. After 200 entries the rest is one entry of kind `more`. Something new of which the
-cleaning leaves nothing is in no entry of `change`.
+cleaning leaves nothing is in no entry of `change`. An edited block stays in `change` even when cleaning takes
+back all that was new in it.
 
 `where`, `value` and every `message` can hold text of the message. The window shows them with
 `textContent`, never as HTML.
 
-`lint` is `CS.out.lintHtml` of the first 1,000 elements of the cleaned stretches, with an entry
-`not-checked` when there are more. It is shown and never blocks.
+`lint` holds the findings of `CS.out.lintHtml` for the first 1,000 elements of the edited stretches, with an
+entry `not-checked` when there are more: `{rule, severity, where, message, added}`. `where` is a path as in
+`removed`, or `message`. `added` is true for a finding that the edit brought in, and false for one that the
+element had before. It is shown and never blocks.
 
 When the text has not changed, `prepare` returns `nodes: []` and `change: null`.
 
@@ -148,21 +179,23 @@ same limits hold for `fromText` (without `space`), for the message in `change` a
 
 ## Order of calls in the source window
 
-The values behind the stand-ins stay with the compose script; the window only gets the text.
+`docs/source-window.md` has the messages. The values behind the stand-ins go to the window with the text
+and come back with it, so a text always brings the values it was read with.
 
 **Open** (the window asks, with "own text" or "whole message"):
 
-1. Own text: `run = ownRun(root, blockAtCaret)`. Null means the caret is in a fenced part: offer
-   `ownRun(root)` or the whole message. Whole message: `{first: root.firstChild, last: root.lastChild}`.
+1. Own text: `run = startRun(root, caret)`. Null: there is no own part, only the whole message can be
+   shown. Whole message: `{first: root.firstChild, last: root.lastChild}`.
 2. `made = toText(CS.island.run(run.first, run.last))`, `snap = snapshot(root, run)`,
-   `addresses = known(root)`. Keep `made.folds`, `snap` and `addresses`. `made.text === null`: show
+   `held = hold(root, run)`, `addresses = known(root)`. Keep `snap` and `held`. `made.text === null`: show
    `made.problems`; there is nothing to edit.
-3. Send `made.text` to the window, with `parts(root)` for the folded read-only lines.
+3. Send `made.text` and `made.folds` to the window, with `parts(root)` for the read-only lines.
 
 **Apply** (the window sends the text):
 
-4. `run = target(root, snap)`. Null: the message has changed meanwhile; do not apply.
-5. `r = prepare(text, folds, {window, root, run, known: addresses})`.
+4. `run = target(root, snap)`, `part = heldRun(root, held)`. One of them is null or they are not the same
+   run: the message has changed meanwhile; do not apply.
+5. `r = prepare(text, folds, {window, root, run, known: known(root)})`.
 6. `r.problems`: show them with line and column (`line` 0: about the whole text); nothing is applied. `r.change === null`: nothing to
    do, no undo step.
 7. `r.removed` not empty, or an entry of kind `fence`: show them and ask. After the answer, do steps 4
@@ -179,8 +212,8 @@ CS.door.replace(CS.island.run(entry.first, entry.last), (view) => {
 **Open points**, to be settled with the mail program when the window is built. None of these calls has
 been run against the door.
 
-- **Undo.** Each call is one undo step, so a text with several entries takes several steps to undo. One
-  step for all of them needs an option of the door. Without it the window says how many steps there are.
+- **Undo.** Each entry is one undo step, so a text with several entries takes several steps to undo. The
+  window says how many there are.
 - **`insert`.** The door replaces a run and has no call for a place beside a fenced part.
 - **`fence`.** `CS.door.replace` refuses a run that holds a fenced part or lies in one. An edited quote
   needs an option of the door that the window sets only after the writer has agreed.

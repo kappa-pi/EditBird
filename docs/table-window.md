@@ -1,0 +1,229 @@
+# The table window
+
+`src/ui/table/table.html` is an extension page that changes the layout and the format of one table
+of a message, or makes a new one. It is opened as `table.html?tab=<id of the compose tab>`, with
+`&new=1` for a new table. It works on its own copy of the table. It never touches the message: it
+asks the compose tab by the messages below. The text of the cells is not edited in it.
+
+The compose side of these messages is not part of the add-on yet, and the window is not listed in
+the manifest. This file is all that is needed to build that side.
+
+## The page
+
+With a table: the table on white, as wide as a line of the message, with a head for every column and
+row outside it, and the controls in five tabs (Layout, Cells, Borders, Size, Styles). `Undo` and
+`Redo` step through the changes of the copy: 100 steps back, on very large tables at least 50. `OK`
+sends the table and closes, `Apply` sends it and stays, `Cancel` closes and asks first when there is
+something the message does not have; during a send it waits for the answer. A table inside a cell has
+the button `Outer table`.
+
+Without a table: a grid picker of 10 columns and 8 rows, typed numbers (up to 1000 rows, 63
+columns and 5000 cells), the width (whole line, fit the columns, or a given length) and what the
+table starts from (a preset, a table style or a saved table). `Insert` puts it into the message.
+
+| Keys | |
+|---|---|
+| arrows, Home, End; with Ctrl: first and last cell | move; with Shift: extend the selection |
+| Tab, Shift+Tab on the table | next and previous cell; past the last or first one the keyboard leaves the table |
+| Ctrl+A on the table | select all cells |
+| Ctrl+Z; Ctrl+Y or Ctrl+Shift+Z | undo and redo in the window (not while typing in a field); with a Greek layout the same keys |
+| Enter | the default action (`OK` or `Insert`), also on the grid picker; in a field it takes what was typed, on another button it presses it |
+| Escape | puts back a field or list that is being changed, else `Cancel` |
+
+A row of buttons is one Tab stop with arrow keys inside. The window's own close button asks through
+`beforeunload` while there are changes; whether the mail program shows that question has to be
+looked at when the window is wired in. Where it does not, that button closes without asking.
+
+Row heights are given in cm or pt. Rows are not sorted here.
+
+## What an action changes
+
+The window works on the table as it is in the message and changes only what the writer acts on.
+
+- A table that was not changed is not sent. A copy that was undone to the start is byte for byte
+  what came in.
+- The engine brings the whole table into one form before every operation (`docs/tables.md`).
+  `keep.js` takes that back wherever the action itself changed nothing: attributes, styles, classes,
+  Office properties, `<col>` elements, short rows and empty cells stay as they were. A table that is
+  already in that form gets the engine's result as it is.
+- A line belongs to the cells on both its sides, and the widths of the columns to all their cells:
+  an action on one of them can change the neighbour in that one thing. An Office property that
+  says the same as a changed value goes with it, or Outlook would show the old one.
+- New rows, columns and cells have the look of their neighbour in a form that travels (`safe.js`):
+  inline, no classes, no Office properties, sizes in pt, colours as `#rrggbb`, font names with
+  spaces in quotes and a generic family last.
+- Hidden rows, columns and cells stay in the table and stay hidden. The page shows them hatched,
+  they can be selected, and a sentence says that the message does not show them. Hidden and visible
+  cells are not merged with each other.
+- Shading acts on the selected cells only. "No colour" also takes away a fill that a row or the
+  table gives to them; the other cells of that row or table keep it.
+
+For tables of Word, Excel, LibreOffice and Gmail no rule of `CS.out` finds more after an action than
+before it.
+
+The page shows a cleaned copy (`CS.sanitize.clean`): a picture that is not written into the message
+is a box with its size and address, links go nowhere, nothing folds or moves, and nothing is loaded
+from the network. This cleaning is for the display only.
+
+An action that leaves more than 500 cells, or works on more than 300,000 characters, says
+"Working" before it starts.
+
+## Files
+
+| File | Job | Needs the page |
+|---|---|---|
+| `copy.js` | the copy of the table with undo, redo and replay | no |
+| `ops.js` | the actions, made of calls of the table engine | no |
+| `keep.js` | an action changes only what it is about | no |
+| `safe.js` | the form of new cells | no |
+| `selection.js` | the cell selection | no |
+| `state.js` | what the controls show for a selection; which cells are hidden | no |
+| `session.js` | the messages, and what happens when the message changed | no |
+| `newtable.js` | a new table from rows, columns, width and style | no |
+| `models.js` | the list of saved tables | no |
+| `values.js` | units, limits, colours | no |
+| `display.js` | the cleaned copy that is shown | no |
+| `page.js`, `preview.js`, `controls.js`, `newpanel.js`, `modelpanel.js`, `dom.js` | the page | yes |
+
+## Messages
+
+The window sends `{cs: <name>, ...}` with `browser.tabs.sendMessage(tabId, message)`, the form of all
+messages of the add-on (`docs/ui.md`). Every answer is an object with the boolean `ok`. A refusal is
+`{ok: false, error}`, `error` one of the texts below. An error the window does not know, an answer of
+another form, or an exception count as `not-ready`.
+
+The window waits 10 seconds for an answer. Then it says in a sentence that none came and that the
+message should be looked at before trying again. An answer to `tableWin.apply` or `tableWin.insert`
+that comes later is still taken: the window then knows that the message has the change.
+
+Numbers are finite JavaScript numbers. Lengths on screen are CSS px of the message, without its zoom.
+
+### `tableWin.read`
+
+| Argument | |
+|---|---|
+| none | the table that was clicked (context menu) or that holds the caret; none there: a new table |
+| `token` | the table of an earlier read, as it is now (asked after `changed`) |
+| `token`, `outer: true` | the table that holds the table of this token in one of its cells |
+| `fresh: true` | no table is wanted, only the surroundings of a new one |
+
+Of nested tables the innermost one that holds the clicked element or the caret is meant.
+
+Answer:
+
+| Field | Type | |
+|---|---|---|
+| `ok` | `true` | |
+| `token` | text, or `null` without a table | opaque; given back with the next message. Every answer gives a new one; the last one given for a table is valid |
+| `table` | text or `null` | `outerHTML` of the `<table>` as it stands in the message; `null`: there is none, or `fresh` |
+| `outer` | boolean | `true` when this table stands in a cell of another one |
+| `font` | `{family: text, sizePt: number, color?: text}` | the computed font of the text where the table is or would go; `color` only when it is not that of the message |
+| `lineWidthPx` | number above 0 | the width of a line of text there; inside a cell the inner width of the cell |
+| `measured` | array of numbers above 0, or `null` | the width of every column of the grid on screen in px, from the left. Always given with a table: without it a table that says no widths cannot get new columns |
+| `cell` | `{row, col}` or left out | the place in the grid, from 0, clicked or holding the caret; of a merged cell any of its places |
+
+`font` and `lineWidthPx` are given in all four cases.
+
+Errors: `not-ready`, `plain-text`, `fence` (the table is quoted text or part of a signature),
+`gone` (with `token`: there is no such table any more; with `outer`: none around it), `too-large`
+(more than 3,000,000 characters, 1000 rows, 63 columns or 5000 places), `too-deep` (nested deeper than
+the command layer takes).
+
+### `tableWin.apply`
+
+| Argument | |
+|---|---|
+| `token` | of the read, or of the last apply |
+| `html` | the whole table; `""` deletes it |
+
+Answer: `{ok: true, token}`, the token for the table as it is now. A deleted table leaves one empty
+paragraph, `<p><br></p>`, in its place with the caret in it; the answer is then `{ok: true, token: null}`
+and the window goes on with a new table.
+
+| `error` | Meaning; the message is unchanged unless said |
+|---|---|
+| `changed` | the table is not what it was when the token was given. Nothing is written |
+| `gone` | there is no such table any more |
+| `fence`, `plain-text`, `not-ready` | as above |
+| `too-large`, `too-deep` | the compose side cannot take the HTML |
+| `not-applied` | the editor did something else; it was undone |
+| `not-restored` | as above, and undo did not bring the message back |
+
+**How `changed` is decided.** With every token the compose side keeps the table element and its
+`outerHTML` at that moment; after an apply, that of the element that is in the message then. The
+answer is `gone` when the element is no longer in the document, `changed` when its `outerHTML` is
+another text, also when only a cell's text changed. A change elsewhere in the message is none.
+
+On `changed` the window reads the table again with the token and asks: apply its changes to the new
+table (offered only when the grid has the same shape and every action succeeds there), read again,
+or cancel. On `gone` it offers reading again or cancelling. It never sends without a new answer of
+the writer. When reading again fails the window keeps its changes.
+
+### `tableWin.insert`
+
+| Argument | |
+|---|---|
+| `html` | a `<table>` followed by `<p><br></p>` |
+| `token` | `null` for a new table; the token of the open table when a saved table is inserted beside it |
+
+The place: with `token: null` after the block that holds the caret; an empty paragraph with the caret
+is replaced. Inside a cell the table goes into the cell, after the block there that holds the caret, as
+long as the nesting is not `too-deep`. With a token: after that table; a paragraph is put between the two
+when none follows it, or they would become one table in some programs.
+
+Answer: `{ok: true}`. With `token: null` it should also hold `token`, `table` and the fields of a read, so
+that the window can go on with the new table. With a token, that token stays valid.
+
+Errors: `not-ready`, `plain-text`, `fence`, `gone` (with a token), `not-applied`, `not-restored`,
+`too-large`, `too-deep`.
+
+### `tableWin.gone`
+
+Sent by the add-on to the window with `browser.runtime.sendMessage`, without an answer:
+`{cs: "tableWin.gone", tab: <id of the compose tab>, what: "table" | "window"}`.
+
+| `what` | When | The window |
+|---|---|---|
+| `"table"` | the table of the last token is no longer in the message | says so, keeps its copy, `OK` and `Apply` cannot be used; `Try again` reads anew |
+| `"window"` | the compose window was closed or the message was sent | closes when there is nothing that was not applied; else says so and keeps its copy to look at |
+
+A message for another tab is ignored.
+
+## Storage
+
+In `storage.local`:
+
+| Key | Content |
+|---|---|
+| `tableModels` | `[{id, name, model}]`, at most 50, unique names; `id` is a random text; `model` is what `CS.table.model.save` returns |
+| `recentColors` | the recent colours, shared with the panel |
+
+Every change of `tableModels` reads the stored list, changes one entry and stores it, under a lock
+(`navigator.locks`), so that two windows never lose each other's tables; the windows follow
+`storage.onChanged`. A name that is taken, also one taken by another window meanwhile, is asked about. A
+replaced table gets a new `id`.
+
+A saved table that `CS.table.model.validate` refuses stays in the list, marked, so that it can be
+deleted; it cannot be inserted. An entry that cannot be read at all is not shown, is counted in a
+sentence, and stays in the storage. The window opens also when the storage does not work.
+
+## What wiring the window in needs
+
+1. A way to open it (menu, context menu on a table, the panel): `browser.windows.create` with
+   `type: "popup"`, about 900 x 640, one window for each compose window; a second call brings it to
+   the front. It is usable from 480 x 360.
+2. A compose script that answers the three messages. It replaces a table through `CS.door`, so that
+   one apply is one undo step, refuses tables in quoted text and signatures, and keeps for each
+   token what `changed` needs.
+3. A safety pass for the HTML of `tableWin.apply` and `tableWin.insert`. It must not be
+   `CS.sanitize.clean`: that drops hidden rows and cells, classes and Office properties, and so
+   content of cells the writer did not touch. No function of the engine does this yet:
+   `CS.sanitize.safe(html, { window, keepUrls })` has to be added to `src/engine/sanitize.js`. It takes
+   out scripts and other active elements, event attributes and unsafe addresses, and nothing else:
+   hidden content, classes, styles and `data-cs-` marks stay. `keepUrls` are the addresses of the table
+   that was read.
+4. The background page sends `tableWin.gone` (`tabs.onRemoved`, and the compose script when the table
+   leaves the document).
+5. The texts with the prefix `tableWin` in `_locales`.
+6. A look at the window in the mail program: the marks of selection, focus and hidden cells on dark
+   and coloured cells, and whether the close button asks.

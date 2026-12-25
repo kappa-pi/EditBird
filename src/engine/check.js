@@ -25,12 +25,26 @@
     "upper-alpha": "A", "lower-roman": "i", "upper-roman": "I",
   };
 
-  function pathOf(element, root) {
-    const path = [];
-    for (let n = element; n && n !== root; n = n.parentNode) {
-      path.unshift(Array.prototype.indexOf.call(n.parentNode.childNodes, n));
-    }
-    return path;
+  // A function that answers the path of an element from root. It counts the children of a parent
+  // once, so that thousands of findings side by side cost no more than the tree is large. Good as
+  // long as the tree is not changed.
+  function pathsFrom(root) {
+    const places = new Map();
+    const placeOf = (node) => {
+      if (!places.has(node)) {
+        let i = 0;
+        for (let n = node.parentNode.firstChild; n; n = n.nextSibling) {
+          places.set(n, i);
+          i += 1;
+        }
+      }
+      return places.get(node);
+    };
+    return (element) => {
+      const path = [];
+      for (let n = element; n && n !== root; n = n.parentNode) path.push(placeOf(n));
+      return path.reverse();
+    };
   }
 
   const styleOf = (el) => {
@@ -111,11 +125,12 @@
   function run(root, opts) {
     const { skipFenced = true } = opts || {};
     const findings = [];
+    const pathOf = pathsFrom(root);
     const push = (element, id, severity, value) => {
       findings.push({
         id,
         severity,
-        path: pathOf(element, root),
+        path: pathOf(element),
         text: `check_${id.replace(/-/g, "_")}`,
         ...(value === undefined ? {} : { value }),
       });
@@ -158,5 +173,5 @@
     return findings;
   }
 
-  CS.check = { run };
+  CS.check = { run, pathsFrom };
 })((globalThis.CS = globalThis.CS || {}));

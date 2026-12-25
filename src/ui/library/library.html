@@ -1,0 +1,145 @@
+<!doctype html>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<html>
+  <head>
+    <meta charset="utf-8">
+    <!-- Nothing is loaded from the network: a remote picture of a block is never asked for. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'none'">
+    <title>Compose Studio</title>
+    <link rel="stylesheet" href="library.css">
+  </head>
+  <body>
+    <header id="bar">
+      <label class="pair search"><span data-i18n="libraryWinSearch"></span>
+        <input type="search" id="search" autocomplete="off" spellcheck="false" aria-controls="list"></label>
+      <label class="pair"><span data-i18n="libraryWinSort"></span>
+        <select id="sort">
+          <option value="name" data-i18n="libraryWinSortName"></option>
+          <option value="used" data-i18n="libraryWinSortUsed"></option>
+        </select></label>
+      <div role="toolbar" class="row" data-i18n-label="libraryWinLibraryActions">
+        <button type="button" id="save-selection" data-i18n="libraryWinSaveSelection"></button>
+        <button type="button" id="import" data-i18n="libraryWinImport"></button>
+        <button type="button" id="export" data-i18n="libraryWinExport"></button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden tabindex="-1" data-i18n-label="libraryWinImportFile">
+    </header>
+    <div id="serves"></div>
+    <div id="status">
+      <span id="notice" role="status"></span>
+      <button type="button" id="undo" data-i18n="libraryWinUndoDelete" hidden></button>
+      <span id="working" role="status" data-i18n="libraryWinWorking" hidden></span>
+    </div>
+
+    <main id="view-main">
+      <div class="column side">
+        <h2 id="categories-title" data-i18n="libraryWinCategories"></h2>
+        <ul id="categories" role="listbox" tabindex="0" aria-labelledby="categories-title"></ul>
+      </div>
+      <div class="column middle">
+        <h2 id="list-title" data-i18n="libraryWinBlocks"></h2>
+        <ul id="list" role="listbox" tabindex="0" aria-labelledby="list-title"></ul>
+        <p id="empty" hidden></p>
+      </div>
+      <div class="column wide">
+        <div role="toolbar" class="row" data-i18n-label="libraryWinBlockActions">
+          <button type="button" id="insert" data-i18n="libraryWinInsert"></button>
+          <button type="button" id="insert-close" data-i18n="libraryWinInsertClose"></button>
+          <button type="button" id="edit" data-i18n="libraryWinEdit"></button>
+          <button type="button" id="replace" data-i18n="libraryWinReplaceContent"></button>
+          <button type="button" id="duplicate" data-i18n="libraryWinDuplicate"></button>
+          <button type="button" id="delete" data-i18n="libraryWinDelete"></button>
+        </div>
+        <div id="preview-about" class="quiet"></div>
+        <div class="paper" id="preview" tabindex="0" role="region" data-i18n-label="libraryWinPreview"></div>
+        <div class="loads" id="preview-loads" hidden></div>
+      </div>
+    </main>
+
+    <form id="view-props" class="view" hidden novalidate aria-labelledby="props-title">
+      <h2 id="props-title"></h2>
+      <label class="line"><span data-i18n="libraryWinName"></span><input type="text" id="name" autocomplete="off"></label>
+      <label class="line"><span data-i18n="libraryWinShortName"></span><input type="text" id="short-name" autocomplete="off" spellcheck="false" aria-describedby="short-hint"></label>
+      <p class="quiet" id="short-hint" data-i18n="libraryWinShortHint"></p>
+      <label class="line"><span data-i18n="libraryWinCategory"></span><input type="text" id="category" list="category-list" autocomplete="off"></label>
+      <datalist id="category-list"></datalist>
+      <!-- Shown again when the shortcut of a block is bound to a command. Until then a block keeps the one it has. -->
+      <label class="line" hidden><span data-i18n="libraryWinKey"></span><input type="text" id="key" autocomplete="off" spellcheck="false" aria-describedby="key-hint"></label>
+      <p class="quiet" id="key-hint" hidden data-i18n="libraryWinKeyHint"></p>
+      <p class="error" id="props-error" role="alert"></p>
+      <div role="toolbar" class="row" data-i18n-label="libraryWinDialogActions">
+        <button type="submit" id="props-save" class="default" data-i18n="libraryWinSave"></button>
+        <button type="button" id="props-cancel" data-i18n="libraryWinCancel"></button>
+      </div>
+      <div class="paper" id="props-preview" tabindex="0" role="region" data-i18n-label="libraryWinPreview"></div>
+      <div class="loads" id="props-preview-loads" hidden></div>
+    </form>
+
+    <form id="view-fields" class="view" hidden novalidate aria-labelledby="fields-title">
+      <h2 id="fields-title"></h2>
+      <div id="field-rows"></div>
+      <p class="error" id="fields-error" role="alert"></p>
+      <div role="toolbar" class="row" data-i18n-label="libraryWinDialogActions">
+        <button type="submit" id="fields-insert" class="default" data-i18n="libraryWinInsert"></button>
+        <button type="button" id="fields-insert-close" data-i18n="libraryWinInsertClose"></button>
+        <button type="button" id="fields-cancel" data-i18n="libraryWinCancel"></button>
+      </div>
+      <div class="paper" id="fields-preview" tabindex="0" role="region" data-i18n-label="libraryWinPreview"></div>
+      <div class="loads" id="fields-preview-loads" hidden></div>
+    </form>
+
+    <form id="view-import" class="view" hidden novalidate aria-labelledby="import-title">
+      <h2 id="import-title" data-i18n="libraryWinImportTitle"></h2>
+      <p id="import-summary"></p>
+      <label class="pair" id="import-all-row"><span data-i18n="libraryWinForAll"></span>
+        <select id="import-all">
+          <option value="" data-i18n="libraryWinChooseEach"></option>
+          <option value="replace" data-i18n="libraryWinReplace"></option>
+          <option value="copy" data-i18n="libraryWinKeepBoth"></option>
+          <option value="skip" data-i18n="libraryWinSkip"></option>
+        </select></label>
+      <ul id="import-items"></ul>
+      <div role="toolbar" class="row" data-i18n-label="libraryWinDialogActions">
+        <button type="submit" id="import-apply" class="default" data-i18n="libraryWinImportApply"></button>
+        <button type="button" id="import-cancel" data-i18n="libraryWinCancel"></button>
+      </div>
+    </form>
+
+    <form id="view-export" class="view" hidden novalidate aria-labelledby="export-title">
+      <h2 id="export-title" data-i18n="libraryWinExportTitle"></h2>
+      <label class="pair"><input type="checkbox" id="export-all"><span data-i18n="libraryWinExportAll"></span></label>
+      <ul id="export-items"></ul>
+      <div role="toolbar" class="row" data-i18n-label="libraryWinDialogActions">
+        <button type="submit" id="export-save" class="default" data-i18n="libraryWinExportSave"></button>
+        <button type="button" id="export-cancel" data-i18n="libraryWinCancel"></button>
+      </div>
+    </form>
+
+    <div id="ask" class="view" hidden role="alertdialog" aria-labelledby="ask-text">
+      <p id="ask-text"></p>
+      <div id="ask-buttons" role="toolbar" class="row" data-i18n-label="libraryWinDialogActions"></div>
+    </div>
+
+    <script src="../../vendor/purify.min.js"></script>
+    <script src="../../engine/css-text.js"></script>
+    <script src="../../engine/sanitize.js"></script>
+    <script src="../../engine/output-rules.js"></script>
+    <script src="../../engine/list.js"></script>
+    <script src="../../engine/table-model.js"></script>
+    <script src="../../engine/table.js"></script>
+    <script src="../../engine/table-style.js"></script>
+    <script src="../../engine/paste/detect.js"></script>
+    <script src="../../engine/paste/office-css.js"></script>
+    <script src="../../engine/paste/word-lists.js"></script>
+    <script src="../../engine/paste/word.js"></script>
+    <script src="../../engine/paste/excel.js"></script>
+    <script src="../../engine/paste/pictures.js"></script>
+    <script src="../../engine/paste/clean.js"></script>
+    <script src="../../engine/paste/index.js"></script>
+    <script src="../../engine/fields.js"></script>
+    <script src="../../engine/blocks.js"></script>
+    <script type="module" src="library.js"></script>
+  </body>
+</html>

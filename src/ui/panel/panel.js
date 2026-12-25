@@ -366,11 +366,13 @@ const PASTE_MODES = [
   ["keep", "pasteKeep", "pasteNextKeep", "pasteAgainKeep"], ["merge", "pasteMerge", "pasteNextMerge", "pasteAgainMerge"],
   ["text", "pasteText", "pasteNextText", "pasteAgainText"],
 ];
-// The mode of the next paste, and the last paste again in another mode.
+// The mode of the next paste, and the last paste again in another mode. The mode chosen for the next
+// paste is pressed until a paste has used it; a second click takes it back.
+const isPressed = (id) => document.getElementById(id).getAttribute("aria-pressed") === "true";
 const pasteRow = (id, command, caption, titleOf) => h("div", { class: "row" },
   h("span", { "class": "caption", "data-i18n": caption }),
   row(caption, ...PASTE_MODES.map(([mode, label, next, again]) => button(`${id}-${mode}`, titleOf(next, again), word(label),
-    () => run(command, { mode })))));
+    () => run(command, { mode: isPressed(`${id}-${mode}`) ? "default" : mode })))));
 
 // Paste, and what the mail program does itself, and where.
 const insertTab = () => [
@@ -445,6 +447,7 @@ function show(state) {
   condition.textContent = now;
   const s = state ?? {};
   for (const name of ["bold", "italic", "underline", "strike", "sub", "sup"]) press(document.getElementById(name), pressed(s[name]));
+  for (const [mode] of PASTE_MODES) press(document.getElementById(`paste-next-${mode}`), String(s.pasteNext === mode));
   for (const value of ["left", "center", "right", "justify"]) press(document.getElementById(`align-${value}`), String(s.align === value));
   for (const [prefix, current] of [["color", s.color], ["recent", s.color], ["highlight", s.highlight]]) {
     for (const element of document.querySelectorAll(`[id^="${prefix}-"][data-color]`)) press(element, String(element.dataset.color === current));

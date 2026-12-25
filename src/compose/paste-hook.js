@@ -2,25 +2,29 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// Paste and drop in the compose window. A clip with a style block or Office marks, one with a
-// picture from a local file, and every clip while a mode other than "keep source" applies is
-// converted by CS.paste.run and inserted with one insertHTML, so that one undo step takes it back.
-// Everything else stays with the mail program. The clip stays in the memory of this script, until
-// the next edit of the message, for "paste again". Needs engine/{css-text,output-rules,sanitize,
-// island}.js, engine/paste/*, compose/{selection,replace,commands,state}.js.
+// Paste and drop in the compose window. A clip with a style block or Office marks, one that names a
+// place on this computer, and every clip while a mode other than "keep source" applies is converted
+// by CS.paste.run and inserted with one insertHTML, so that one undo step takes it back. Everything
+// else stays with the mail program, also what was copied in this very message. The clip stays in the
+// memory of this script, until the next edit of the message, for "paste again". Nothing is waited
+// for: the paste is in the message when its event has been handled. Only the bytes of an offered
+// picture file cannot be had that fast; a placeholder keeps the place until they are read.
+// Needs engine/{css-text,output-rules,sanitize,island}.js, engine/paste/*,
+// compose/{selection,replace,commands,state}.js.
 (function (CS) {
   "use strict";
   if (CS.pasteHook) return;
 
   const MODES = ["keep", "merge", "text"];
   const SETTING = { word: "pasteWord", excel: "pasteExcel", other: "pasteOther" };
+  const SETTING_OF_ITS_OWN = new Set(["word", "excel"]);
   const FALLBACK = { word: "keep", excel: "keep", other: "merge" };
-  // A picture of a web address that does not answer is not waited for longer.
-  const MEASURE_MS = 3000;
-  const LOCAL_PICTURE = /<img\b[^>]*?\bsrc\s*=\s*["']?\s*file:/i;
+  // A picture file that is not read by then leaves its placeholder in the message.
+  const READ_MS = 1000;
 
   let stored = {};
-  let nextMode = null;
+  let nextMode = null; // from paste.next, until a paste is taken or another mode is chosen
+  let ownCopy = ""; // the text of the last copy made in this message, without its spaces
   // The last paste: {clip, before, after, saved}. Gone with the next edit.
   let last = null;
   let waiting = null; // a paste left to the mail program, until its input event
@@ -28,7 +32,7 @@
   let dragging = false; // a drag that started in this message
 
   const modeFor = (source) => {
-    const kind = source === "word" || source === "excel" ? source : "other";
+    const kind = SETTING_OF_ITS_OWN.has(source) ? source : "other";
     return MODES.includes(stored[SETTING[kind]]) ? stored[SETTING[kind]] : FALLBACK[kind];
   };
 
@@ -45,12 +49,26 @@
     files: [...(data.files || [])],
   });
 
+  // ---- a copy made in this message ----
+  // Its formatting is the message's own already. Spaces and line breaks differ between what the
+  // selection gives and what the event of the paste holds.
+  const squeezed = (text) => String(text ?? "").replace(/\s+/g, "");
+  function onCopy() {
+    const s = getSelection();
+    if (s.isCollapsed) return; // nothing is copied
+    const ranges = Array.from({ length: s.rangeCount }, (_, i) => CS.island.own(document, s.getRangeAt(i)));
+    ownCopy = ranges.every((own) => own.ranges.length && !own.crossed) ? squeezed(s.toString()) : "";
+  }
+
   // The mode this clip gets, or null when the mail program is to paste it.
   function takenAs(clip, chosen) {
     if (!clip.html && !clip.plain) return null; // a file or a picture alone
     const { source, hasStyle } = clip.html ? CS.paste.detect(clip.html) : { source: "other", hasStyle: false };
+    const must = hasStyle || (!!clip.html && CS.paste.hasLocalAddress(clip.html, window));
+    // Word and Excel say who they are; "office" can be a style that this add-on wrote
+    if (!chosen && !must && !SETTING_OF_ITS_OWN.has(source) && ownCopy && squeezed(clip.plain) === ownCopy) return null;
     const mode = chosen ?? (clip.html ? modeFor(source) : "keep");
-    return hasStyle || source !== "other" || LOCAL_PICTURE.test(clip.html) || mode !== "keep" ? mode : null;
+    return must || source !== "other" || mode !== "keep" ? mode : null;
   }
 
   // ---- the look of the text at the caret, for "merge" ----
@@ -73,119 +91,160 @@
   // Addresses that are in the message already may stay in it; the sanitiser never keeps file:.
   const addresses = () => [...document.body.querySelectorAll("img[src]")].map((img) => img.getAttribute("src"));
 
-  // ---- what has to be waited for ----
+  // ---- converting and inserting ----
+  // What the engine makes of the clip; when a step fails, its last resort.
+  function convert(clip, mode, range) {
+    try {
+      return CS.paste.run({ html: clip.html, plain: clip.plain, rtf: clip.rtf, files: clip.pictures }, {
+        window, mode, lists: "real", keepUrls: addresses(),
+        target: mode === "merge" ? lookAt(range) : undefined,
+      });
+    } catch (e) {
+      console.error(e);
+    }
+    let result = { html: "", asText: false };
+    try {
+      result = CS.paste.fallback(clip, { window });
+    } catch (e) {
+      console.error(e);
+    }
+    return { ...result, failed: true, pictures: [], warnings: result.html ? [{ id: result.asText ? "text-only" : "fallback" }] : [] };
+  }
+
+  // Puts the result where the selection is, with one command, and answers {ok, steps, notice, error,
+  // warnings}. The clip stays for "paste again".
+  function insert(clip, result) {
+    const before = snapshot(), saved = CS.sel.save();
+    let warnings = result.warnings.map((w) => w.id), done = false;
+    inserting = true;
+    try {
+      if (result.html) done = document.execCommand("insertHTML", false, result.html);
+      // the text of the clip when the editor takes no HTML; never for a clip the engine left empty on purpose
+      if (!done && clip.plain && (result.html || result.failed)) {
+        done = document.execCommand("insertText", false, clip.plain);
+        if (done) warnings = ["text-only"];
+      }
+    } finally {
+      inserting = false;
+    }
+    last = done ? { clip, before, after: snapshot(), saved } : null;
+    if (done) return { ok: true, steps: 1, notice: null, error: null, warnings };
+    // a clip that holds nothing at all is no failure
+    const failed = !!(result.html || result.failed);
+    return { ok: !failed, steps: 0, notice: null, error: failed ? "not-pasted" : null, warnings: failed ? [] : warnings };
+  }
+
+  // Undoes the last paste. False, with the paste back in its place, when that is not what undo took back.
+  function takeBack(kept) {
+    inserting = true;
+    try {
+      document.execCommand("undo");
+      if (snapshot() === kept.before) return true;
+      document.execCommand("redo");
+      return false;
+    } finally {
+      inserting = false;
+    }
+  }
+
+  // Pastes at the range. The answer, or a promise of it while a picture file is being read.
+  function paste(clip, mode, range, result = convert(clip, mode, range)) {
+    const s = getSelection();
+    s.removeAllRanges();
+    s.addRange(range);
+    const there = new Set(document.body.querySelectorAll("img"));
+    const answer = insert(clip, result);
+    const missing = result.pictures.some((p) => p.status === "placeholder");
+    if (!last || !missing || clip.pictures || !clip.files.length) return answer;
+    const placed = [...document.body.querySelectorAll("img")].filter((img) => !there.has(img));
+    const work = fetchPictures({ clip, mode, kept: last, placed, answer })
+      .catch((e) => { console.error(e); return answer; });
+    reading = Promise.all([reading, work]);
+    return work;
+  }
+
+  // ---- picture files of the clip ----
+  let reading = Promise.resolve(); // done when no picture file is being read
+  let owed = []; // [placeholder, address]: pictures that came while the window was locked for sending
   const dataUrlOf = (file) => new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve({ name: file.name, type: file.type, dataUrl: reader.result });
     reader.onerror = () => resolve(null);
     reader.readAsDataURL(file);
   });
-  const sizeOf = (address) => new Promise((resolve) => {
-    const image = new Image();
-    const end = (size) => { clearTimeout(timer); resolve(size); };
-    const timer = setTimeout(() => end(null), MEASURE_MS);
-    image.onload = () => end(image.naturalWidth ? { width: image.naturalWidth, height: image.naturalHeight } : null);
-    image.onerror = () => end(null);
-    image.src = address;
-  });
 
-  async function sizesOf(html) {
-    const body = new DOMParser().parseFromString(html, "text/html").body;
-    const unsized = [...body.querySelectorAll("img:not([width]), img:not([height])")].map((img) => img.getAttribute("src"));
-    const sizes = new Map();
-    await Promise.all([...new Set(unsized)].map(async (address) => {
-      const size = await sizeOf(address);
-      if (size) sizes.set(address, size);
-    }));
-    return sizes;
-  }
-
-  // ---- converting and inserting ----
-  // What the engine makes of the clip. A promise only when a file or a picture size is needed.
-  function convert(clip, mode, range) {
-    const options = {
-      window, mode, lists: "real", keepUrls: addresses(),
-      target: mode === "merge" ? lookAt(range) : undefined,
-    };
-    const run = (files, pictureSizes) => CS.paste.run(
-      { html: clip.html, plain: clip.plain, rtf: clip.rtf, files }, { ...options, pictureSizes });
-    const unsized = (result) => result.warnings.some((w) => w.id === "picture-unsized");
-    const measured = async (files, result) => (unsized(result) ? run(files, await sizesOf(result.html)) : result);
-    if (mode !== "text" && clip.files.length && LOCAL_PICTURE.test(clip.html)) {
-      return Promise.all(clip.files.map(dataUrlOf)).then((read) => {
-        const files = read.filter(Boolean);
-        return measured(files, run(files));
-      });
+  // Reads the files, then puts the pictures in the places that their placeholders keep: with the
+  // whole paste made anew, so that it stays one undo step, or, when the message has changed since,
+  // one by one. The caret stays where the writer has put it.
+  async function fetchPictures({ clip, mode, kept, placed, answer }) {
+    const read = await Promise.race([Promise.all(clip.files.map(dataUrlOf)),
+      new Promise((resolve) => { setTimeout(resolve, READ_MS, null); })]);
+    if (!read?.some(Boolean)) return answer;
+    clip.pictures = read.filter(Boolean);
+    const locked = !document.queryCommandEnabled("insertHTML");
+    if (!locked && last === kept && snapshot() === kept.after) {
+      const caret = CS.sel.save();
+      if (!takeBack(kept)) return answer;
+      CS.sel.restore(kept.saved);
+      const again = insert(clip, convert(clip, mode, getSelection().getRangeAt(0)));
+      CS.sel.restore(caret);
+      return again;
     }
-    const result = run([]);
-    return unsized(result) ? measured([], result) : result;
-  }
-
-  // The last resort when the steps here fail: the fragment through the sanitiser, else the text.
-  function cleaned(clip) {
-    let html = "";
-    try {
-      if (clip.html) html = CS.sanitize.clean(CS.paste.split(clip.html).wrapped, { window }).html;
-    } catch (e) {
-      console.error(e);
-    }
-    return { html, fallback: true, warnings: [{ id: "fallback", count: 1 }] };
-  }
-
-  // Puts the result where the selection is, with one command. Answers the warning ids.
-  function insert(clip, result) {
-    const before = snapshot(), saved = CS.sel.save();
-    let done = false;
-    inserting = true;
-    try {
-      if (result.html) done = document.execCommand("insertHTML", false, result.html);
-      // the text of the clip when the editor takes no HTML; never for a clip the engine left empty on purpose
-      if (!done && clip.plain && (result.html || result.fallback)) done = document.execCommand("insertText", false, clip.plain);
-    } finally {
-      inserting = false;
-    }
-    last = done ? { clip, before, after: snapshot(), saved } : null;
-    return { ok: done, warnings: result.warnings.map((w) => w.id) };
-  }
-
-  // The answer {ok, steps, notice, error, warnings} of a paste, or a promise of it.
-  // range: the place, which stays right while files are being read.
-  function paste(clip, mode, range) {
-    const at = () => {
-      const s = getSelection();
-      if (range.startContainer.isConnected && range.endContainer.isConnected) {
-        s.removeAllRanges();
-        s.addRange(range);
+    const result = convert(clip, mode, document.createRange());
+    const images = new DOMParser().parseFromString(result.html, "text/html").images;
+    if (images.length !== placed.length) return answer;
+    const caret = CS.sel.save();
+    let steps = answer.steps, left = 0;
+    result.pictures.forEach(({ status }, i) => {
+      if (status === "placeholder") left += 1;
+      if (status !== "file" || !placed[i].isConnected) return;
+      if (locked) {
+        owed.push([placed[i], images[i].getAttribute("src")]);
+        return;
       }
-    };
-    const finish = (result) => {
-      at();
-      const { ok, warnings } = insert(clip, result);
-      // a clip that holds nothing at all is no failure
-      const failed = !ok && !!result.html;
-      return { ok: !failed, steps: ok ? 1 : 0, notice: null, error: failed ? "command-failed" : null, warnings };
-    };
-    const recover = (e) => {
-      console.error(e);
-      return finish(cleaned(clip));
-    };
-    try {
-      const result = convert(clip, mode, range);
-      return result instanceof Promise ? result.then(finish, recover) : finish(result);
-    } catch (e) {
-      return recover(e);
-    }
+      const range = document.createRange();
+      range.selectNode(placed[i]);
+      CS.sel.set([[range.startContainer, range.startOffset, range.endContainer, range.endOffset]]);
+      inserting = true;
+      try {
+        if (document.execCommand("insertHTML", false, images[i].outerHTML)) steps += 1;
+        else left += 1;
+      } finally {
+        inserting = false;
+      }
+    });
+    CS.sel.restore(caret);
+    return { ...answer, steps, warnings: answer.warnings.filter((id) => left || id !== "picture-missing") };
+  }
+
+  // For a message about to be sent: waits for the pictures. The window is locked then and the editor
+  // takes nothing, so the answer is the whole message with them, or null when it holds them already.
+  async function settled() {
+    await reading;
+    const due = owed.filter(([img]) => img.isConnected);
+    owed = [];
+    if (!due.length) return null;
+    const copy = document.documentElement.cloneNode(true);
+    const all = [...document.querySelectorAll("img")], copies = copy.querySelectorAll("img");
+    for (const [img, address] of due) copies[all.indexOf(img)].setAttribute("src", address);
+    return copy.outerHTML;
   }
 
   const tell = (result) => browser.runtime?.sendMessage({ cs: "report", result }).catch((e) => console.error(e));
 
   // A paste or drop that the add-on does itself: the answer goes to the panel.
   function take(event, clip, mode, range) {
+    nextMode = null;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const result = paste(clip, mode, range);
-    if (result instanceof Promise) result.then(tell);
-    else tell(result);
+    let result;
+    try {
+      result = paste(clip, mode, range);
+    } catch (e) {
+      console.error(e);
+      result = answer("not-pasted");
+    }
+    Promise.resolve(result).then(tell);
   }
 
   // The quoted and the signature parts are left to the mail program.
@@ -197,15 +256,13 @@
   }
 
   function onPaste(event) {
-    const chosen = nextMode;
-    nextMode = null;
     if (!event.clipboardData || isPlain()) return;
     const s = getSelection();
     if (!s.rangeCount) return;
     let range = s.getRangeAt(0).cloneRange();
     if (fenced(range)) return;
     const clip = readClip(event.clipboardData);
-    const mode = takenAs(clip, chosen);
+    const mode = takenAs(clip, nextMode);
     if (!mode) {
       if (clip.html || clip.plain) leave(clip);
       return;
@@ -223,12 +280,10 @@
     const internal = dragging;
     dragging = false;
     if (internal || !event.dataTransfer || isPlain()) return;
-    const chosen = nextMode;
-    nextMode = null;
     const point = document.caretPositionFromPoint(event.clientX, event.clientY);
     if (!point || !document.body.contains(point.offsetNode) || CS.island.fenceOf(point.offsetNode)) return;
     const clip = readClip(event.dataTransfer);
-    const mode = takenAs(clip, chosen);
+    const mode = takenAs(clip, nextMode);
     if (!mode) return;
     const range = document.createRange();
     range.setStart(point.offsetNode, point.offset);
@@ -247,32 +302,31 @@
   const answer = (error) => ({ ok: !error, steps: 0, notice: null, error });
 
   // The last paste again in another mode: the paste is taken back and made anew, so that one undo
-  // step still removes it.
+  // step still removes it. A mode that gives nothing changes nothing.
   function again(mode) {
     const kept = last;
     if (!kept || kept.after !== snapshot()) return answer("no-clip");
+    if (!takeBack(kept)) return answer("not-applied");
+    CS.sel.restore(kept.saved);
+    const s = getSelection(), range = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+    const result = range && convert(kept.clip, mode, range);
+    if (result?.html || (result?.failed && kept.clip.plain)) return paste(kept.clip, mode, range, result);
     inserting = true;
     try {
-      document.execCommand("undo");
+      document.execCommand("redo");
     } finally {
       inserting = false;
     }
-    if (snapshot() !== kept.before) {
-      inserting = true;
-      document.execCommand("redo");
-      inserting = false;
-      return answer("not-applied");
-    }
-    CS.sel.restore(kept.saved);
-    const s = getSelection();
-    return s.rangeCount ? paste(kept.clip, mode, s.getRangeAt(0).cloneRange()) : answer("no-selection");
+    last = kept;
+    return range ? { ...answer(null), notice: "empty" } : answer("no-selection");
   }
 
+  // "default" takes a chosen mode back.
   CS.commands.register("paste.next", {
     whole: true,
     run({ mode }) {
-      if (!MODES.includes(mode)) return answer("bad-argument");
-      nextMode = mode;
+      if (mode !== "default" && !MODES.includes(mode)) return answer("bad-argument");
+      nextMode = mode === "default" ? null : mode;
       return answer(null);
     },
   });
@@ -285,6 +339,7 @@
     document.addEventListener("paste", onPaste, true);
     document.addEventListener("drop", onDrop, true);
     document.addEventListener("input", onInput, true);
+    for (const type of ["copy", "cut"]) document.addEventListener(type, onCopy, true);
     document.addEventListener("dragstart", () => { dragging = true; }, true);
     for (const type of ["dragend", "mousedown"]) document.addEventListener(type, () => { dragging = false; }, true);
 
@@ -299,5 +354,6 @@
     }
   }
 
-  CS.pasteHook = { modeFor };
+  // next(): the mode chosen for the next paste, or null. settled(): see above.
+  CS.pasteHook = { next: () => nextMode, settled };
 })((globalThis.CS = globalThis.CS || {}));

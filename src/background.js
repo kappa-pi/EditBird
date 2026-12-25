@@ -8,7 +8,7 @@
 import { ACTIONS, MENU, PIN, TITLES } from "./ui/shared/actions.js";
 import { msg, useLanguage } from "./ui/shared/i18n.js";
 import { validBounds, validSettings } from "./ui/shared/settings.js";
-import { sentences } from "./ui/shared/view.js";
+import { needsMark, sentences } from "./ui/shared/view.js";
 
 const settings = async () => validSettings((await browser.storage.local.get("settings")).settings);
 
@@ -86,14 +86,15 @@ function openPinned(windowId) {
 // ---- menu entries and shortcuts ----
 const key = (tabId) => `last:${tabId}`;
 
-// What could not be said at the moment waits for the panel; the button shows that there is something.
+// What could not be said at the moment waits for the panel; the button has it as its title, and a mark
+// when something failed or is missing.
 async function report(tabId, result) {
   await ready;
   const texts = sentences(result).map(([name, ...subs]) => msg(name, ...subs));
   if (texts.length) await browser.storage.session.set({ [key(tabId)]: result });
   else await browser.storage.session.remove(key(tabId));
-  await browser.composeAction.setBadgeText({ tabId, text: texts.length ? "!" : "" });
   await browser.composeAction.setTitle({ tabId, title: texts.length ? texts.join(" ") : null });
+  await browser.composeAction.setBadgeText({ tabId, text: needsMark(result) ? "!" : "" });
 }
 
 async function lastResult(tabId) {
@@ -133,6 +134,11 @@ browser.runtime.onMessage.addListener((message, sender) => {
   if (message?.cs === "pin") return openPinned(message.windowId);
   if (message?.cs === "last-result") return lastResult(message.tabId);
   return undefined;
+});
+// A message sent right after a paste waits, 1 s at most, for the picture files that came with the clip.
+browser.compose.onBeforeSend.addListener(async (tab) => {
+  const body = await browser.tabs.sendMessage(tab.id, { cs: "settled" }).catch(() => null);
+  return body ? { details: { body } } : {};
 });
 browser.menus.onClicked.addListener((info, tab) => act(info.menuItemId, tab));
 browser.menus.onShown.addListener(fitMenu);

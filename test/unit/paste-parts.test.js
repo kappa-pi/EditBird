@@ -452,3 +452,107 @@ test("the base font of an Excel clip goes to header cells as to data cells", () 
     assert.equal(styleOf(cell, "font-size"), cell.textContent === "large" ? "14pt" : "11.0pt");
   }
 });
+
+const CLOSED = new Set(("a abbr address b big blockquote br caption center cite code col colgroup del div em font h1 h2 h3 h4 h5 h6 "
+  + "hr i img ins kbd li mark ol p pre q s samp small span strike strong sub sup table tbody td tfoot th thead tr tt u ul var").split(" "));
+const OTHERS = ("acronym article aside bdi bdo blink button canvas data datalist dd details dfn dialog dir dl dt fieldset "
+  + "figcaption figure footer form header hgroup label legend listing main map marquee menu meter nav nobr noembed noframes "
+  + "noscript object optgroup option output picture plaintext progress rp rt ruby search section select spacer summary svg "
+  + "template textarea time wbr xmp x-card").split(" ");
+
+test("a pasted part holds only elements of the closed list, wherever they stood", () => {
+  const places = [(x) => `<p>one</p>${x}<p>two</p>`, (x) => x, (x) => `<div>a ${x} b</div>`, (x) => `<div><p>a</p>${x}</div>`,
+    (x) => `<table><tr><td>${x}</td><td>b</td></tr></table>`, (x) => `<ul><li>${x}</li></ul>`, (x) => `<p>a ${x} b</p>`,
+    (x) => `<span style="color: red">${x}</span>`, (x) => `<blockquote>${x}</blockquote>`];
+  for (const tag of OTHERS) {
+    for (const place of places) {
+      for (const mode of ["keep", "merge"]) {
+        for (const inner of [`<${tag}>x</${tag}>`, `<${tag} style="color: #ff0000; border: 1px solid">x<p>y</p></${tag}>`]) {
+          const { html } = paste(place(inner), { mode });
+          const found = [...bodyOf(html).querySelectorAll("*")].map((e) => e.localName).filter((name) => !CLOSED.has(name));
+          assert.deepEqual(found, [], `${mode} ${place(inner)} -> ${html}`);
+        }
+      }
+    }
+  }
+});
+
+test("parts of a page become paragraphs, their words stay in order", () => {
+  const shape = (html) => [...bodyOf(paste(html).html).querySelectorAll("p, div, ul, li, pre, img")].map((e) => `${e.localName}:${e.textContent}`);
+  assert.deepEqual(shape("<dl><dt>term</dt><dd>what it is</dd><dt></dt></dl>"), ["p:term", "p:what it is"]);
+  assert.deepEqual(shape("<dl><dd>a <b>b</b><p>c</p>d</dd></dl>"), ["div:a bcd", "p:a b", "p:c", "p:d"]);
+  assert.deepEqual(shape("<fieldset><legend>name</legend>inside</fieldset>"), ["p:name", "p:inside"]);
+  assert.deepEqual(shape("<section>one</section><section>two<p>three</p></section>"), ["p:one", "p:two", "p:three"]);
+  assert.deepEqual(shape("<menu><li>a</li></menu><xmp>b <i></xmp>"), ["ul:a", "li:a", "pre:b <i>"]);
+  assert.deepEqual(shape('<figure><img src="https://example.org/a.png" width="4" height="3"><figcaption>below</figcaption></figure>'),
+    ["p:", "img:", "p:below"]);
+  assert.match(paste('<dl><dt style="font-weight: bold">term</dt><dd>text</dd></dl>').html,
+    /<p style="font-weight: bold; margin-top: 0pt; margin-bottom: 0pt">term<\/p><p style="margin-left: 30pt; margin-top: 0pt; margin-bottom: 0pt">text<\/p>/);
+  assert.equal(paste("<p>long<wbr>word <nobr>no break</nobr></p>").html, "<p>longword no break</p>");
+});
+
+test("controls, players and drawings go with what is in them; a label and a button leave their words", () => {
+  const result = paste("<p>a<select><option>one</option></select><textarea>two</textarea><canvas>three</canvas><video>four</video>"
+    + "<progress>five</progress><button>six</button><label>seven</label></p><dialog open>eight</dialog>");
+  assert.equal(bodyOf(result.html).textContent, "asixseven");
+  assert.deepEqual(result.warnings, [{ id: "content-removed", count: 6 }]);
+});
+
+test("a quote of the clip gets no mark of a fence", () => {
+  const html = '<div class="moz-cite-prefix">On a day, someone wrote:</div><blockquote type="cite" cite="mid:a@example.org"><p>words</p></blockquote>'
+    + '<div class="moz-signature">name</div>';
+  for (const mode of ["keep", "merge"]) {
+    const body = bodyOf(paste(html, { mode }).html);
+    assert.equal(body.querySelectorAll("[type], [cite], [class]").length, 0);
+    assert.equal(body.querySelector("blockquote p").textContent, "words");
+  }
+});
+
+test("a cid: picture of another message becomes the placeholder, one of this message stays", () => {
+  const html = '<p><img src="cid:one@x" width="4" height="3"> <img src="cid:two@x" width="4" height="3"></p>';
+  const result = paste(html, { keepUrls: ["cid:two@x"] });
+  assert.deepEqual(result.pictures.map((p) => p.status), ["placeholder", "kept"]);
+  assert.deepEqual(result.warnings, [{ id: "picture-missing", count: 1 }]);
+  assert.doesNotMatch(result.html, /one@x/);
+});
+
+test("an item outside a list gets one, a list without items gets an item", () => {
+  const shape = (html) => [...bodyOf(paste(html).html).querySelectorAll("*")].map((e) => `${e.localName}:${e.textContent}`);
+  assert.deepEqual(shape("<p>one</p><li>a</li> <li>b</li><p>two</p><li>c</li>"),
+    ["p:one", "ul:ab", "li:a", "li:b", "p:two", "ul:c", "li:c"]);
+  assert.deepEqual(shape("<p>one</p><ol>x</ol><ul> </ul>"), ["p:one", "ol:x", "li:x"]);
+});
+
+test("the last resort for a caller: the cleaned fragment, else the text", () => {
+  const ask = (clip) => CS.paste.fallback(clip, { window });
+  const html = '<p class="MsoNormal"><img alt="~:\\Users\\someone\\a.png" src="https://example.org/a.png">still <b>here</b></p>'.replace("~", "C");
+  const { html: cleaned, asText } = ask({ html, plain: "still here" });
+  assert.equal(asText, false);
+  assert.match(cleaned, /still <b>here<\/b>/);
+  assert.doesNotMatch(cleaned, /class=|someone/);
+  assert.deepEqual(ask({ html: "", plain: "a < b" }), { html: "a &lt; b", asText: true });
+  assert.deepEqual(ask({ html: "<script>x()</script>", plain: "" }), { html: "", asText: false });
+});
+
+test("a local address is found in every form, and web addresses are none", () => {
+  // ~ stands for the letter of a drive
+  const has = (html) => CS.paste.hasLocalAddress(html.replaceAll("~", "c"), window);
+  const local = [
+    '<img src="file:///~:/a/p.png">', '<a href="FILE:///tmp/x">x</a>', '<img alt="a>b" src="file:///~:/a/p.png">',
+    '<table background="file:///~:/a/bg.png"><tr><td>x</td></tr></table>', '<img src="&#102;ile:///~:/a/p.png">',
+    '<img srcset="https://example.org/a.png 1x, file:///~:/a/p.png 2x">', '<p style="background-image: url(file:///~:/a/p.png)">x</p>',
+    '<p style="background: url(\\66 ile:///~:/a/p.png)">x</p>', '<img src="\\\\server\\share\\p.png">', '<img src="~:\\a\\p.png">',
+    '<img src="~:/a/p.png">', '<img src="~|/a/p.png">', '<img\nsrc\n=\n"file:///~:/a/p.png">', '<img src=" \tfi\nle:///~:/a/p.png">',
+    '<input type="image" src="file:///~:/a/p.png">', '<video poster="file:///~:/a/p.png"></video>', '<img src="https://example.org/a.png" title="~:\\a\\p.png">',
+    '<template><img src="file:///~:/a/p.png"></template>', "<!-- file:///~:/a/p.png --><p>x</p>", '<object data="file:///~:/a/p.swf"></object>',
+    "<p style=\"background: url('\\\\\\\\server\\\\share\\\\p.png')\">x</p>",
+  ];
+  for (const html of local) assert.equal(has(html), true, html);
+  const others = [
+    "<p>see file:///~:/a/p.png and ~:\\a</p>", '<img src="https://example.org/file:/a.png">', '<a href="mailto:a@example.org">x</a>',
+    '<img src="data:image/png;base64,AAAA">', '<img src="mailbox:///~:/a/Inbox?number=1&amp;part=1.2">', '<img src="cid:a@example.org">',
+    '<p style="color: red; margin: 0">x</p>', '<a href="//example.org/a">x</a>', '<a title="ratio a: b, or 1:2" href="http://example.org">x</a>',
+    "Version:0.9\r\nSourceURL:file:///~:/a/b.htm\r\n<html><body><p>x</p></body></html>",
+  ];
+  for (const html of others) assert.equal(has(html), false, html);
+});

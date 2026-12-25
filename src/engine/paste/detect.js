@@ -2,8 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// CS.paste.detect and CS.paste.split: which program a clip comes from, and its parts.
-// Works on text only. Needs engine/css-text.js loaded first.
+// CS.paste.detect and CS.paste.split: which program a clip comes from, and its parts. They work on
+// text only. CS.paste.hasLocalAddress: whether a clip names a place on this computer or its network.
+// Needs engine/css-text.js loaded first.
 (function (CS) {
   "use strict";
 
@@ -153,7 +154,37 @@
     return (String(html ?? "").match(/<t[dh](?=[\s>/])/gi) || []).length;
   }
 
+  // A file: address, a drive or a network path: as a whole value, or inside one (a style, a srcset, a
+  // title). The address of a stored message (mailbox:///...) is none.
+  const LOCAL_START = /^(?:file:|[a-z][:|][\\/]|\\\\)/i;
+  const LOCAL_INSIDE = /(?:^|[\s"'(,;=<>])(?:file:|[a-z][:|][\\/]|\\\\[^\\\s"')]+\\)/i;
+  // Spaces and control characters in front of an address and line breaks in it count for nothing.
+  // eslint-disable-next-line no-control-regex
+  const compact = (value) => value.replace(/^[\u0000-\u0020]+|[\t\r\n]+/g, "");
+  const unescapeCss = (value) => value.replace(/\\(?:([0-9a-f]{1,6})\s?|([^\r\n]))/gi,
+    (all, code, char) => (code ? String.fromCodePoint(Math.min(parseInt(code, 16), 0x10FFFF)) : char));
+  const isLocal = (value) => LOCAL_START.test(compact(value)) || LOCAL_INSIDE.test(value)
+    || (value.includes("\\") && LOCAL_INSIDE.test(unescapeCss(value)));
+
+  // Looks at every attribute and comment of a parsed copy, so that no way of writing the HTML hides one.
+  // The visible text is the writer's matter.
+  function hasLocalAddress(html, window) {
+    const doc = new window.DOMParser().parseFromString(withoutHeader(html), "text/html");
+    const holds = (root) => {
+      const walker = doc.createTreeWalker(root, 1 | 128);
+      for (let node = walker.currentNode; node; node = walker.nextNode()) {
+        if (node.nodeType === 8 && isLocal(node.data)) return true;
+        if (node.nodeType !== 1) continue;
+        for (const { value } of node.attributes) if (isLocal(value)) return true;
+        if (node.localName === "template" && holds(node.content)) return true;
+      }
+      return false;
+    };
+    return holds(doc);
+  }
+
   CS.paste.detect = detect;
+  CS.paste.hasLocalAddress = hasLocalAddress;
   CS.paste.split = split;
   CS.paste.countCells = countCells;
 })((globalThis.CS = globalThis.CS || {}));

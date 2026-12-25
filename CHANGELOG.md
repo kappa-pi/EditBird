@@ -73,3 +73,10 @@
 - Mentions: `@` and letters list address book matches at the caret; the chosen name is written as a mail link and the
   person is added to To or Cc, and taken off again with the mention. Backspace cuts a name to the first name. The
   options page switches them off. New permission: `addressBooks`.
+- A paste is in the message at once. A picture file that comes with it follows within a second; sending waits for it.
+- Pasted content holds only elements that the editor can undo and mail programs show.
+- A clip with an address on the computer, in any form, is cleaned in every paste mode.
+- Text copied and pasted inside one message keeps its formatting.
+- The panel shows the mode chosen for the next paste; a second click takes it back.
+- Bold, italic, underline, strikethrough, subscript and superscript inside quotes and signatures are left to the mail program.
+- The mark on the button appears only when something failed or is missing.

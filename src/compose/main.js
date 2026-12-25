@@ -5,9 +5,12 @@
 // Compose script entry point: answers the messages of the other parts of the add-on.
 //   {cs: "run", id, args}  runs a command and answers {ok, steps, notice, error}; with typed: true
 //                          only while the message has the keyboard, else the answer is null
-//   {cs: "state"}          answers the formatting at the selection
+//   {cs: "state"}          answers the formatting at the selection, and pasteNext, the mode chosen for
+//                          the next paste or null
 //   {cs: "plain"}          answers whether the window writes plain text
 //   {cs: "focus"}          gives the keyboard back to the message
+//   {cs: "settled"}        answers when no picture of a paste is on its way any more: null, or the HTML
+//                          to send instead when the window was locked before a picture was there
 // takes over the mail program's own bold, italic, ... on a selection, and tells the background page
 // what came of it, {cs: "report", result}; and asks the background page once, {cs: "hello"}, whether
 // this window writes plain text.
@@ -23,7 +26,11 @@
       return Promise.resolve(message.typed && !document.hasFocus() ? null : CS.commands.run(message.id, message.args));
     }
     if (message?.cs === "plain") return Promise.resolve(CS.commands.isPlainText() === true);
-    if (message?.cs === "state") return Promise.resolve(CS.state.read());
+    if (message?.cs === "state") {
+      const state = CS.state.read();
+      return Promise.resolve(state && { ...state, pasteNext: CS.pasteHook.next() });
+    }
+    if (message?.cs === "settled") return CS.pasteHook.settled();
     if (message?.cs === "focus") {
       window.focus();
       return Promise.resolve(true);
@@ -38,16 +45,15 @@
     formatBold: "font.bold", formatItalic: "font.italic", formatUnderline: "font.underline",
     formatStrikeThrough: "font.strike", formatSubscript: "font.sub", formatSuperscript: "font.sup",
   };
-  // In a quote or a signature writers format their inline answers: there the mail program's own bold,
-  // italic and underline run as they are.
-  const LEFT_IN_FENCE = new Set(["formatBold", "formatItalic", "formatUnderline"]);
+  // In a quote, a reply line, a forwarded message or a signature writers format their inline answers:
+  // a selection that holds nothing else is left to the mail program's own commands.
   const inFence = (s) => Array.from({ length: s.rangeCount }, (_, i) => s.getRangeAt(i))
-    .every((range) => !!CS.island.fenceOf(range.commonAncestorContainer));
+    .every((range) => !CS.island.own(document, range).ranges.length);
   if (first) document.addEventListener("beforeinput", (event) => {
     if (!Object.hasOwn(OWN, event.inputType) || !event.cancelable) return;
     const selection = window.getSelection();
     if (CS.commands.isPlainText() || selection.isCollapsed) return;
-    if (LEFT_IN_FENCE.has(event.inputType) && inFence(selection)) return;
+    if (inFence(selection)) return;
     event.preventDefault();
     // the editor takes no command while it asks
     setTimeout(() => {

@@ -1,0 +1,106 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The window of the HTML source. Colours as in the panel. */
+
+:root {
+  color-scheme: light dark;
+  --back: #f9f9fb;
+  --field: #ffffff;
+  --text: #15141a;
+  --quiet: #5b5b66;
+  --line: #c8c8d0;
+  --edge: #82828f;
+  --hover: #e8e8ee;
+  --on: #cfe0fb;
+  --accent: #1f5fbf;
+  --note: #fff3c4;
+  --mark: #ffe58a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --back: #23222b;
+    --field: #2f2e39;
+    --text: #fbfbfe;
+    --quiet: #bfbfc9;
+    --line: #55545f;
+    --edge: #8d8d9b;
+    --hover: #3d3c48;
+    --on: #2d4a7c;
+    --accent: #8ab4f8;
+    --note: #4d431c;
+    --mark: #5c4d12;
+  }
+}
+
+html, body { height: 100%; }
+body { margin: 0; background: var(--back); color: var(--text); font: message-box; overflow: auto; }
+main { display: flex; flex-direction: column; gap: 0.25rem; box-sizing: border-box; height: 100%; min-height: 20rem; padding: 0.25rem 0.5rem; }
+[hidden] { display: none !important; }
+
+.bar, .row, .pair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+.bar { gap: 0.25rem 0.75rem; }
+.pair { flex-wrap: nowrap; }
+.bar.end { justify-content: flex-end; }
+.replacing[hidden] { display: none !important; }
+
+button, input, select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--edge); border-radius: 0.2rem; min-height: 1.5rem; box-sizing: border-box; }
+input[type="checkbox"] { min-height: 0; accent-color: var(--accent); }
+button { min-width: 1.75rem; padding: 0 0.5rem; }
+button:hover:not(:disabled) { background: var(--hover); }
+button.default { border: 2px solid var(--accent); font-weight: 600; }
+button:disabled, input:disabled, select:disabled { opacity: 0.5; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type="text"] { padding: 0 0.25rem; width: 14rem; max-width: 40vw; }
+input[type="text"].number { width: 6rem; }
+
+#notice:not(:empty), #warning { background: var(--note); border-radius: 0.2rem; padding: 0.15rem 0.4rem; margin: 0; }
+
+ul.parts, #reports, #ask-list { list-style: none; margin: 0; padding: 0; }
+ul.parts { max-height: 4.5rem; overflow: auto; flex: 0 0 auto; }
+ul.parts li { color: var(--quiet); border: 1px dashed var(--line); border-radius: 0.2rem; padding: 0 0.4rem; margin-bottom: 0.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+#editor { display: flex; flex: 1 1 8rem; min-height: 5rem; border: 1px solid var(--edge); background: var(--field); }
+#gutter, #source, #mirror, #kept-text { font-family: ui-monospace, Consolas, "Cascadia Mono", monospace; font-size: 0.875rem; line-height: 1.45; }
+#gutter { position: relative; overflow: hidden; flex: 0 0 auto; color: var(--quiet); background: var(--back); border-right: 1px solid var(--line); text-align: right; }
+#gutter > div { position: absolute; top: 0.25rem; right: 0.5ch; left: 0; }
+#gutter > div > div { position: absolute; right: 0; }
+#gutter .marked { color: var(--text); background: var(--mark); font-weight: 700; }
+#field { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+#source { position: relative; z-index: 1; display: block; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0.25rem; border: 0; border-radius: 0; resize: none; background: transparent; color: var(--text); white-space: pre-wrap; overflow-wrap: break-word; tab-size: 2; }
+#source.nowrap { white-space: pre; overflow-wrap: normal; }
+#source:focus-visible { outline-offset: -2px; }
+#band { position: absolute; left: 0; right: 0; margin-top: 0.25rem; box-sizing: border-box; background: var(--mark); border: 1px solid var(--edge); border-width: 1px 0; pointer-events: none; }
+#mirror { position: absolute; top: 0; left: 0; visibility: hidden; height: 0; overflow: hidden; box-sizing: border-box; padding: 0 0.25rem; white-space: pre-wrap; overflow-wrap: break-word; tab-size: 2; }
+#mirror > span { white-space: pre; }
+
+#kept { flex: 0 0 auto; background: var(--note); border-radius: 0.2rem; padding: 0.15rem 0.4rem; }
+#kept-text { display: block; box-sizing: border-box; width: 100%; max-height: 30vh; padding: 0.25rem; color: var(--text); background: var(--field); border: 1px solid var(--edge); border-radius: 0.2rem; resize: vertical; }
+
+#pane { flex: 0 1 auto; max-height: 25%; min-height: 0; overflow: auto; }
+#reports button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 0 0.25rem; min-height: 0; }
+#reports button:hover { background: var(--hover); }
+#reports li { overflow-wrap: anywhere; }
+#reports span { display: block; padding: 0 0.25rem; }
+
+#status { display: flex; flex-wrap: wrap; gap: 0 1rem; color: var(--quiet); }
+#working { color: var(--text); background: var(--note); border-radius: 0.2rem; padding: 0 0.4rem; }
+
+#ask { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / 45%); padding: 0.5rem; }
+#ask > div { display: flex; flex-direction: column; gap: 0.5rem; box-sizing: border-box; width: 36rem; max-width: 100%; max-height: 100%; padding: 0.75rem; background: var(--back); border: 1px solid var(--line); border-radius: 0.4rem; }
+#ask h2 { margin: 0; font-size: 1.1rem; }
+#ask p { margin: 0; }
+#ask-list { overflow: auto; min-height: 0; }
+#ask-list:empty { display: none; }
+#ask-list li { display: flex; gap: 0.5rem; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding: 0.15rem 0; overflow-wrap: anywhere; }
+#ask-buttons { justify-content: flex-end; }
+
+/* The colours of the system take the place of ours: what a colour says is said by a line as well. */
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+  button.default { border-color: Highlight; }
+  #notice:not(:empty), #warning, #working, #kept, #ask > div { border: 1px solid CanvasText; }
+  #band { background: none; border-color: Highlight; border-width: 2px 0; }
+  #gutter .marked { color: Highlight; background: none; }
+}

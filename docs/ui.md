@@ -81,8 +81,8 @@ Bold, italic, underline, indent and font size already have keys of the mail prog
 buttons and Format menu entries for bold, italic, underline, strikethrough, superscript and subscript
 run the command of the add-on when text is selected: the compose script stops the editor's own at
 `beforeinput`. The editor's leaves text that has the format in part half done, and its undo fails. At a
-caret the editor keeps them, and it keeps bold, italic and underline when the whole selection lies in a
-quote, a forwarded message or a signature, where writers format their inline answers. Its other text styles (Emphasis, Strong, Code and so on) cannot be
+caret the editor keeps them, and it keeps all six when the whole selection lies in quotes, forwarded
+messages, signatures or reply lines, where writers format their inline answers. Its other text styles (Emphasis, Strong, Code and so on) cannot be
 stopped and stay as they are.
 
 The shortcuts of an add-on reach every window of the mail program. One that changes the message acts

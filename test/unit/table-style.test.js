@@ -492,7 +492,8 @@ test("the first row follows the style; a style without one makes it data again",
   T.align(table, sel(0, 1), "left");
   T.align(table, sel(1, 1), "right");
   S.apply(table, "Accent 1");
-  assert.equal(css(table, 0, 1, "text-align"), "center");
+  assert.equal(css(table, 0, 1, "text-align"), "left");
+  assert.equal(css(table, 0, 0, "text-align"), "center");
   assert.equal(css(table, 1, 1, "text-align"), "right");
   S.apply(table, "Grid");
   assert.deepEqual(tags(table), ["td td td", "td td td", "td td td", "td td td"]);
@@ -558,4 +559,22 @@ test("the mark holds no name of the writer's and at most 1,500 characters", () =
   assert.equal(table.hasAttribute("data-cs-table-style"), false);
   assert.equal(S.applyAgain(table).reason, "no-style");
   assertClean(table);
+});
+
+test("the header row keeps the alignment the writer gave its cells", () => {
+  const table = make();
+  T.align(table, sel(0, 0), "left");
+  T.align(table, sel(0, 1), "right");
+  for (const name of ["Header", "Accent 1"]) {
+    assert.equal(S.apply(table, name).ok, true);
+    assert.deepEqual([0, 1, 2].map((c) => css(table, 0, c, "text-align")),
+      ["left", "right", "center"], name);
+    assert.equal(cell(table, 0, 0).getAttribute("align"), "left");
+    assert.equal(cell(table, 0, 1).getAttribute("align"), "right");
+    assert.deepEqual(tags(table)[0], "th th th");
+    assertClean(table);
+  }
+  const html = table.outerHTML;
+  S.apply(table, "Accent 1");
+  assert.equal(table.outerHTML, html);
 });

@@ -11,7 +11,7 @@ import vm from "node:vm";
 
 import { ACTIONS, MENU, PIN, TITLES } from "../../src/ui/shared/actions.js";
 import { BOUNDS, DEFAULTS, addRecent, validBounds, validRecent, validSettings } from "../../src/ui/shared/settings.js";
-import { FONTS, SIZES, follower, lineChoice, parseColor, parseNumber, pressed, sentences, showNumber } from "../../src/ui/shared/view.js";
+import { FONTS, SIZES, follower, lineChoice, needsMark, parseColor, parseNumber, pressed, sentences, showNumber } from "../../src/ui/shared/view.js";
 
 const read = (path) => readFileSync(new URL(`../../src/${path}`, import.meta.url), "utf8");
 const manifest = JSON.parse(read("manifest.json"));
@@ -72,7 +72,20 @@ test("the state on screen", () => {
 });
 
 const ERROR_CODES = ["fence", "not-applied", "plain-text", "not-ready", "bad-argument", "command-failed", "not-restored",
-  "no-selection", "no-block", "no-clip"];
+  "no-selection", "no-block", "no-clip", "not-pasted"];
+
+test("the mark on the button is for a failure and for what is visibly missing", () => {
+  const ok = (...warnings) => needsMark({ ok: true, steps: 1, notice: null, warnings });
+  assert.equal(needsMark(null), false);
+  assert.equal(ok(), false);
+  assert.equal(needsMark({ ok: true, steps: 1, notice: null }), false);
+  assert.equal(needsMark({ ok: false, steps: 0, error: "no-clip" }), true);
+  assert.equal(needsMark({ ok: true, steps: 1, notice: "fence" }), true);
+  for (const id of ["content-removed", "hidden-removed", "picture-replaced", "picture-unsized", "border-removed", "html-size", "lists-typed"]) {
+    assert.equal(ok(id), false, id);
+  }
+  for (const id of ["empty", "fallback", "text-only", "too-deep", "clip-cut", "picture-missing"]) assert.equal(ok("content-removed", id), true, id);
+});
 
 test("an answer becomes sentences that exist in both languages", () => {
   assert.deepEqual(sentences(null), []);
@@ -83,7 +96,7 @@ test("an answer becomes sentences that exist in both languages", () => {
   const codes = ["fence", "block-format", "not-applied", "plain-text", "not-ready", "bad-argument", "command-failed",
     "not-restored", "lists-typed", "clip-cut", "no-selection", "no-block", "no-clip", "empty", "fallback", "hidden-removed",
     "picture-replaced", "picture-missing", "picture-unsized", "border-removed", "content-removed", "html-size",
-    "too-deep", "exception"];
+    "too-deep", "text-only", "not-pasted", "exception"];
   for (const code of codes) {
     const found = [...sentences({ ok: false, steps: 0, error: code }), ...sentences({ ok: true, steps: 0, notice: code })];
     assert.ok(found.length, code);
