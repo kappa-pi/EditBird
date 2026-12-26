@@ -1,0 +1,87 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+/* The one set of colours of the panel and every window, and the states that look the same everywhere.
+   Light and dark follow the mail program's theme. Under a theme that is not one of its own,
+   theme.js sets data-theme="system" and the colours of the system are used.
+   ":root:root" wins over a ":root" of the style sheet of a page, wherever the two stand. */
+
+/* the ring's colour is settled at the root: a preview is light also in a dark window, and its ring
+   is drawn on the window */
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #1a53a8; }
+
+:root:root {
+  color-scheme: light dark;
+  accent-color: var(--accent);
+  --back: #f9f9fb;
+  --field: #ffffff;
+  --text: #15141a;
+  --quiet: #52525c;
+  --faded: #62626c;       /* text of a disabled control */
+  --line: #8a8a96;        /* borders of controls and groups */
+  --edge: #8a8a96;
+  --soft: #c8c8d0;        /* border of a disabled control */
+  --hover: #e8e8ee;
+  --on: #cfe0fb;          /* selected or pressed */
+  --accent: #1a53a8;
+  --note: #fff3c4;
+  --error: #9b0000;       /* text of an error */
+  --error-back: #ffdede;
+  --mark: #ffe58a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:root {
+    --back: #23222b;
+    --field: #2f2e39;
+    --text: #fbfbfe;
+    --quiet: #c6c6d0;
+    --faded: #a6a6b1;
+    --line: #83828f;
+    --edge: #83828f;
+    --soft: #55545f;
+    --hover: #3d3c48;
+    --on: #2d4a7c;
+    --accent: #8ab4f8;
+    --note: #4d431c;
+    --error: #ffb3b3;
+    --error-back: #5c2525;
+    --mark: #5c4d12;
+  }
+}
+:root:root[data-theme="system"] {
+  --back: Canvas;
+  --field: Field;
+  --text: CanvasText;
+  --quiet: color-mix(in srgb, CanvasText 80%, Canvas);
+  --faded: color-mix(in srgb, CanvasText 64%, Canvas);
+  --line: color-mix(in srgb, CanvasText 50%, Canvas);
+  --edge: var(--line);
+  --soft: color-mix(in srgb, CanvasText 30%, Canvas);
+  --hover: color-mix(in srgb, CanvasText 12%, Canvas);
+  --on: color-mix(in srgb, AccentColor 35%, Canvas);
+  --accent: LinkText;
+  --note: color-mix(in srgb, AccentColor 22%, Canvas);
+  --error: light-dark(#9b0000, #ffb3b3);
+  --error-back: light-dark(#ffdede, #5c2525);
+  --mark: light-dark(#ffe58a, #5c4d12);
+}
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Disabled: grey text that can still be read, not a see-through control. */
+:root:root button:disabled, :root:root input:disabled, :root:root select:disabled,
+:root:root button[aria-disabled="true"] {
+  opacity: 1;
+  color: var(--faded);
+  background: var(--back);
+  border-color: var(--soft);
+  cursor: default;
+}
+:root:root button[aria-pressed="true"]:disabled { background: var(--hover); }
+/* a colour field and a sample of the message keep their colour */
+:root:root .swatch:disabled { opacity: 0.5; background: var(--swatch); }
+:root:root .style-entry:disabled { background: #ffffff; color: #62626c; }
+/* the mark of the style at the selection stands on white, in both themes */
+:root:root .style-entry[aria-pressed="true"] { border-color: #1a53a8; }
+::placeholder { color: var(--quiet); opacity: 1; }

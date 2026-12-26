@@ -77,6 +77,8 @@ byId("check").addEventListener("click", () => {
   browser.runtime.sendMessage({ cs: "checkWin.open", tab: tabId }).catch((e) => console.error(e));
 });
 byId("cancel").addEventListener("click", () => window.close());
+// Escape is Cancel
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") window.close(); });
 browser.tabs.onRemoved.addListener((id) => { if (id === tabId) window.close(); });
 
 // the background page asks whether the window of a message is there already

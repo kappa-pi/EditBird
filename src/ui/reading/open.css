@@ -5,3 +5,6 @@
 :root { color-scheme: light dark; font: menu; }
 body { margin: 16px; overflow-wrap: anywhere; }
 button { font: inherit; padding: 4px 18px; }
+body { background: var(--back); color: var(--text); }
+button { color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 3px; }
+button:hover { background: var(--hover); }

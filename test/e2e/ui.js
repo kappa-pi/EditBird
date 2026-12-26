@@ -279,7 +279,7 @@ async function suite() {
       + "|| x.textContent.trim() || x.closest('label'))).map((x) => x.id); return {stops, right, end, round, tab, unnamed};");
     t.ok("keyboard: one tab stop in each row", got.stops.length > 5 && got.stops.every((n) => n <= 1), got);
     t.ok("keyboard: arrow keys in a row", got.right === "italic" && got.end === "clear-all" && got.round === "bold", got);
-    t.ok("keyboard: arrow keys in the tabs", got.tab === "tab-insert", got);
+    t.ok("keyboard: arrow keys in the tabs", got.tab === "tab-styles", got);
     t.ok("keyboard: every control has a name", got.unnamed.length === 0, got.unnamed);
     const h0 = html(win);
     const line = "const e = d.getElementById('line'); const key = (k) => e.dispatchEvent(new content.KeyboardEvent('keydown', {key: k, bubbles: true})); ";

@@ -208,7 +208,7 @@ export async function start() {
   const retry = button("tableWinRetry", () => again(), { "id": "retry" });
   const foot = row("tableWinFoot", [ok, apply, insert, retry, cancel], { cls: "row foot" });
 
-  const main = h("main", {}, h("section", { "class": "look" }, gone, preview.element, hiddenNote, hint),
+  const main = h("main", { "data-i18n-label": "tableWinTitle" }, h("section", { "class": "look" }, gone, preview.element, hiddenNote, hint),
     controls.element, newPanel.element);
   shell.append(h("header", {}, h("h1", { "data-i18n": "tableWinTitle" }), top), notice, main, foot);
   document.body.append(shell);

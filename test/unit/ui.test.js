@@ -25,7 +25,7 @@ const en = JSON.parse(read("_locales/en/messages.json"));
 const el = JSON.parse(read("_locales/el/messages.json"));
 const UI = ["background.js", "ui/panel/panel.js", "ui/panel/styles-tab.js", "ui/panel/lists-tab.js", "ui/options/options.js", "ui/send/send.js",
   "ui/panel/table-group.js", "ui/table-window-host.js", "ui/options/io.js", "ui/check/check.js", "ui/check/model.js",
-  "ui/panel/check-group.js", "ui/check-window-host.js",
+  "ui/panel/check-group.js", "ui/check-window-host.js", "ui/panel/layout.js",
   ...readdirSync(new URL("../../src/ui/shared/", import.meta.url)).map((f) => `ui/shared/${f}`)];
 // The picture window. form.js reads the outerHTML of an element it hands to the sanitiser, so it is not
 // among the files that must not name it; its texts are checked with the others.

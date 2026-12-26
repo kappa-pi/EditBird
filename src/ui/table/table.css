@@ -5,31 +5,7 @@
 /* The table window. Sizes in rem; usable from 480 x 360 px. The colours are those of the panel;
    the table itself is shown on white, as the message is. */
 
-:root {
-  color-scheme: light dark;
-  --back: #f9f9fb;
-  --field: #ffffff;
-  --text: #15141a;
-  --quiet: #5b5b66;
-  --line: #c8c8d0;
-  --hover: #e8e8ee;
-  --on: #cfe0fb;
-  --accent: #1f5fbf;
-  --note: #fff3c4;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --back: #23222b;
-    --field: #2f2e39;
-    --text: #fbfbfe;
-    --quiet: #bfbfc9;
-    --line: #55545f;
-    --hover: #3d3c48;
-    --on: #2d4a7c;
-    --accent: #8ab4f8;
-    --note: #4d431c;
-  }
-}
+/* The colours: ../shared/theme.css. */
 
 html, body { height: 100%; }
 body { margin: 0; background: var(--back); color: var(--text); font: message-box; }
@@ -127,3 +103,8 @@ select[size] { width: 100%; }
 .dialog .note { background: var(--note); border-radius: 0.2rem; padding: 0.2rem 0.5rem; }
 .dialog h2 { font-size: 1.1em; margin: 0 0 0.4rem; }
 .dialog select { max-width: 12rem; }
+
+/* Large text in a small window: the table keeps a height, so it does not lie over the controls. */
+@media (max-width: 44rem) and (max-height: 30rem) {
+  .look { max-height: max(40vh, 9rem); }
+}

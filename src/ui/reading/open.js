@@ -18,6 +18,8 @@ at("text").textContent = msg("readingOpenReady", name);
 at("open").textContent = msg("readingOpenNow");
 at("cancel").textContent = msg("readingCancel");
 at("cancel").addEventListener("click", () => window.close());
+// Escape is Cancel
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") window.close(); });
 at("open").addEventListener("click", () => {
   // called straight from the click: the mail program asks for that
   browser.downloads.open(id).then(() => window.close(), (e) => {

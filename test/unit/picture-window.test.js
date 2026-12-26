@@ -519,15 +519,15 @@ test("no unsafe way to build the page, nothing from the network", () => {
 });
 
 test("the colours have a contrast of 4.5 : 1, light and dark", () => {
-  const css = read("ui/picture/picture.css");
-  const blocks = [...css.matchAll(/:root \{([^}]*)\}/g)].map((m) => Object.fromEntries([...m[1].matchAll(/--(\w+): (#[0-9a-f]{6})/g)].map((v) => [v[1], v[2]])));
+  const css = read("ui/shared/theme.css");
+  const blocks = [...css.matchAll(/:root \{([^}]*)\}/g)].map((m) => Object.fromEntries([...m[1].matchAll(/--([\w-]+): (#[0-9a-f]{6})/g)].map((v) => [v[1], v[2]])));
   assert.equal(blocks.length, 2);
   const light = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
     .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contrast = (a, b) => (Math.max(light(a), light(b)) + 0.05) / (Math.min(light(a), light(b)) + 0.05);
   for (const colors of blocks) {
-    for (const [front, back] of [["text", "back"], ["text", "field"], ["text", "hover"], ["text", "on"], ["text", "note"], ["text", "error"], ["quiet", "back"]]) {
+    for (const [front, back] of [["text", "back"], ["text", "field"], ["text", "hover"], ["text", "on"], ["text", "note"], ["text", "error-back"], ["quiet", "back"]]) {
       assert.ok(contrast(colors[front], colors[back]) >= 4.5, `${front} on ${back}: ${contrast(colors[front], colors[back]).toFixed(2)}`);
     }
   }

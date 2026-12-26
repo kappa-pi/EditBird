@@ -4,35 +4,7 @@
 
 /* The window of the HTML source. Colours as in the panel. */
 
-:root {
-  color-scheme: light dark;
-  --back: #f9f9fb;
-  --field: #ffffff;
-  --text: #15141a;
-  --quiet: #5b5b66;
-  --line: #c8c8d0;
-  --edge: #82828f;
-  --hover: #e8e8ee;
-  --on: #cfe0fb;
-  --accent: #1f5fbf;
-  --note: #fff3c4;
-  --mark: #ffe58a;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --back: #23222b;
-    --field: #2f2e39;
-    --text: #fbfbfe;
-    --quiet: #bfbfc9;
-    --line: #55545f;
-    --edge: #8d8d9b;
-    --hover: #3d3c48;
-    --on: #2d4a7c;
-    --accent: #8ab4f8;
-    --note: #4d431c;
-    --mark: #5c4d12;
-  }
-}
+/* The colours: ../shared/theme.css. */
 
 html, body { height: 100%; }
 body { margin: 0; background: var(--back); color: var(--text); font: message-box; overflow: auto; }
@@ -113,3 +85,5 @@ ul.parts li { color: var(--quiet); border: 1px dashed var(--line); border-radius
   #band { background: none; border-color: Highlight; border-width: 2px 0; }
   #gutter .marked { color: Highlight; background: none; }
 }
+/* a long sentence about a part wraps, so that nothing of it is cut off */
+ul.parts li { white-space: normal; overflow-wrap: anywhere; }

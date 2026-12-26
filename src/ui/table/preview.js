@@ -55,7 +55,7 @@ export function createPreview({ onChange }) {
   const corner = h("button", { "type": "button", "class": "corner",
     "data-i18n-title": "tableWinSelectAll", "onclick": () => take(select.whole(model)) }, "\u25e2");
   const sheet = h("div", { "class": "sheet" }, corner, colHeads, rowHeads, paper);
-  const root = h("div", { "class": "preview" }, sheet);
+  const root = h("div", { "class": "preview", "role": "region", "data-i18n-label": "tableWinGrid" }, sheet);
   document.addEventListener("mouseup", () => { dragging = null; });
 
   function take(next, { focus = false } = {}) {

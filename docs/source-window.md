@@ -217,7 +217,7 @@ itself out in this window can be undone.
 ## The compose side and the background page
 
 - `engine/source.js` is a compose script; the two messages are answered by `src/compose/source-window.js`.
-  The command `source.window` (panel, Insert tab; Alt+Shift+U) asks the background page to open the window.
+  The command `source.window` (panel, foot of the Format text tab; Alt+Shift+U) asks the background page to open the window.
   In a plain-text message it answers `plain-text` and opens nothing.
 - `src/ui/source/background.js` opens the window: `ui/source/source.html?tab=<compose tab id>`, type
   `popup`, at the stored `sourceBounds` (`validBounds` of `model.js`, usual size 760 x 560), one per

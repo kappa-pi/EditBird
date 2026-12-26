@@ -275,3 +275,54 @@ file with a preview before anything is written. See `docs/settings-io.md`.
 
 Described in [source-window.md](source-window.md). It is reached by the button **Edit HTML source** of the
 panel's **Insert** tab and by Alt+Shift+U, in a message written as HTML.
+
+## Layout: tabs and groups
+
+This section says where everything is. Where a section above names another tab or group for a command, this
+one holds. `ui/panel/layout.js` puts the groups that the pages build into these places; a control keeps its
+id and what it does.
+
+Tabs, in this order: the Home tabs, then Insert, then the tab of the picture at the caret.
+
+| Tab | Groups, from top to bottom |
+|---|---|
+| **Format text** | **Clipboard** (the format painter; next paste; last paste again), **Font**, **Paragraph**, and one row without a heading: **Check for Outlook**, **Edit HTML source** |
+| **Styles** | the gallery, the style menu, a new style, **Borders and shading**, **Whole message** |
+| **Lists** | bullets and numbering, **Multi-level scheme**, **Legal numbering** |
+| **Insert** | **Table**, **Quick Parts**, what the mail program does itself (link, symbols, plain underline, page colour) |
+| **Picture** | **Border**, **Effects**, **Size**, "Edit picture" |
+
+Mentions have no control: `@` in the text of the message lists names (`docs/mentions.md`).
+
+The popup is at most 600 px high. With a notice shown the Format text tab, the highest, is 564 px in English and
+578 px in Greek; the Styles tab with its whole gallery is 546 px and 574 px. A new row on either tab has to be
+measured in Greek.
+
+The context menu, under the add-on's name, in the same order (`ui/shared/menu-order.js`): Paste, Copy formatting,
+Paste formatting; Font, Text highlight colour, Clear formatting, Clear all formatting; Alignment,
+Line spacing, Decrease indent, Increase indent, Lists; Styles; the table window (two entries), Horizontal line,
+Quick Parts (three entries); Picture; "Open the panel in its own window".
+
+Moved from where an earlier build had them:
+
+| What | From | To |
+|---|---|---|
+| the two rows of paste | Insert, group "Paste" | Format text, group "Clipboard" |
+| format painter | Format text, group "Font" | Format text, group "Clipboard" |
+| Check for Outlook | Format text, a row at the foot | the same place, in one row with Edit HTML source |
+| Edit HTML source | Insert, group "HTML source" | Format text, the row at the foot |
+| group "Whole message" | Format text | Styles, at the foot |
+| group "Table" | Insert, at the foot | Insert, at the top |
+| tabs "Styles" and "Lists" | after Insert and Picture | after Format text |
+
+## Colours
+
+The panel and every window take their colours from one set, `ui/shared/theme.css`; a new page links it and
+`ui/shared/theme.js`. Light and dark follow the theme of the mail program. The themes it comes with give no
+colours to add-ons; under a theme with colours of its own (`ui/shared/theme.js` asks `browser.theme`) the
+system colours are used (`Canvas`, `CanvasText`, `Field`, `AccentColor`, `LinkText`), not those of the theme.
+
+Text has a contrast of at least 4.5 : 1 in every state, also when disabled. What shows message content (the
+table, the picture, a Quick Part) stays white, with an edge that is seen in dark.
+
+Every key the add-on listens to is in `docs/keys.md`.
