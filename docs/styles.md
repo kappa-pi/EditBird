@@ -82,7 +82,8 @@ a mark, except in cells and list items. The first key in a new message puts its 
 To let Normal match a paragraph that has no look changes nothing.
 
 "Normal follows the mail program's font" (the options of Normal in the Styles tab, `style.followMail`)
-goes back to the state before the first change, in one undo step: the paragraphs that carry the style
+goes back to the state before the first change, in one undo step (where a quote splits the writer's text,
+one step for each part, as with every change of a style): the paragraphs that carry the style
 lose their look and their mark, what is based on Normal is written with the built-in one, and the
 stored Normal is deleted. Undo brings the look back; the stored style stays deleted.
 

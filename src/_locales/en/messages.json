@@ -2237,6 +2237,9 @@
   "tableWinOpenNew": {
     "message": "New table…"
   },
+  "tableWinApart": {
+    "message": "The chosen cells are apart: shading, borders, alignment, margins and header cells go on them only, other actions take the whole block."
+  },
   "tableSortValue": {
     "message": "The table cannot be sorted like this. Choose one to three columns, each with a direction."
   },
@@ -2689,6 +2692,9 @@
   },
   "errorBlockRefused": {
     "message": "This Quick Part cannot be inserted as it is stored."
+  },
+  "errorHiddenStyle": {
+    "message": "This line has a hidden style element from another mail, such as from a quoted text. The change could not be undone, so it was not made. Delete the line and type it again on a new line, or take the element out in the window “HTML source”."
   },
   "checkWinFound": {
     "message": "Findings: $1."
@@ -3157,6 +3163,9 @@
   },
   "libraryWinServes": {
     "message": "Message: $1"
+  },
+  "libraryWinWithoutAddress": {
+    "message": "The address of a background picture was left out of the block."
   },
   "sourceWinTitle": {
     "message": "HTML source"

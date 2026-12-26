@@ -10,6 +10,7 @@ import "../../src/engine/css-text.js";
 import "../../src/engine/output-rules.js";
 import "../../src/engine/sanitize.js";
 import "../../src/engine/mention.js";
+import { calibrate, limitOf } from "./calibrate.js";
 
 const { CS } = globalThis;
 const { window } = new JSDOM("");
@@ -113,7 +114,7 @@ test("rank: Latin letters find a Greek name and Greek letters a Latin one", () =
     person("Χαρά", "Ξένου", "e@example.com")];
   for (const [query, email] of [["giorg", "a"], ["Giorgos Pap", "a"], ["yiorgos", "a"], ["papadokimis", "a"],
     ["evangelia", "b"], ["babi", "b"], ["mpampi", "b"], ["αλέξ", "c"], ["Αλεξης", "c"], ["γιάννη", "d"], ["τέστου", "d"],
-    ["chara", "e"], ["xara", null], ["xenou", "e"], ["ksenou", "e"]]) {
+    ["chara", "e"], ["xara", "e"], ["xenou", "e"], ["ksenou", "e"]]) {
     assert.equal(rank(people, query)[0]?.email, email === null ? undefined : `${email}@example.com`, query);
   }
   // a match as typed stands before one in the other letters
@@ -362,4 +363,54 @@ test("rank: a word of the domain finds nobody, and no contact is listed that can
     assert.deepEqual(CS.mention.rank([{ name: "Sam Sample", email }], "sam"), [], email);
     assert.equal(CS.mention.html({ name: "Sam Sample", email }), null, email);
   }
+});
+
+test("rank: h is χ in one place and η in another, t is also θ", () => {
+  const people = [person("Δημήτρης", "Δοκιμάκης", "a@example.com"), person("Νίκη", "Αγάπη", "b@example.com"),
+    person("Αφροδίτη", "Πόπη", "c@example.com"), person("Καίτη", "Χατζής", "d@example.com"),
+    person("Θανάσης", "Τέστη", "e@example.com")];
+  const found = (query) => rank(people, query).map((c) => c.email[0]).join("");
+  for (const [query, who] of [["dhmhtrhs", "a"], ["dhmhtris", "a"], ["dimitris", "a"], ["dokimakhs", "a"], ["nikh", "b"], ["niki", "b"],
+    ["agaph", "b"], ["afrodith", "c"], ["poph", "c"], ["kaith", "d"], ["xatzhs", "d"], ["testh", "e"], ["t", "e"], ["th", "e"],
+    ["thanashs", "e"]]) {
+    assert.equal(found(query)[0], who, query);
+  }
+  for (const query of ["ch", "cha", "χ"]) assert.doesNotMatch(found(query), /e/, query);
+});
+
+test("rank: h, x and b as Greek writers type them, ou, and ch is not θ", () => {
+  const people = [person("Χρίστος", "Α", "a@example.com"), person("Βασίλης", "Β", "b@example.com"),
+    person("Ελένη", "Γ", "c@example.com"), person("Νίκος", "Οικονόμου", "d@example.com"),
+    person("Θανάσης", "Δ", "e@example.com"), person("Αθηνά", "Χατζή", "f@example.com"),
+    person("Ουρανία", "Γιώργου", "g@example.com")];
+  for (const [query, email] of [["xristos", "a"], ["hristos", "a"], ["christos", "a"], ["basilis", "b"], ["vasilis", "b"],
+    ["elenh", "c"], ["eleni", "c"], ["oikonomou", "d"], ["economou", "d"], ["thanasis", "e"], ["than", "e"],
+    ["xatzi", "f"], ["xatzh", "f"], ["ath", "f"], ["athina", "f"], ["at", "f"], ["ourania", "g"], ["ou", "g"],
+    ["giorgou", "g"], ["giorgo", "g"]]) {
+    assert.equal(rank(people, query)[0]?.email, `${email}@example.com`, query);
+  }
+  // "ch" is χ, never θ
+  for (const query of ["ch", "cha", "χ"]) assert.equal(emails(rank(people, query)).includes("e@example.com"), false, query);
+  // the other way: Greek letters find θ in a Latin name
+  assert.equal(rank([person("Smith", "Test", "s@example.com")], "σμιθ")[0]?.email, "s@example.com");
+  // a Greek name is still found by the letters of its Latin address
+  assert.equal(rank([person("Γιώργος", "Α", "alexis@example.com")], "αλεξ")[0]?.email, "alexis@example.com");
+});
+
+test("rank: a book of 5,000 is searched within a calibrated limit (100 ms on a free machine)", () => {
+  const book = Array.from({ length: 5000 }, (_, i) => {
+    const n = String(i).padStart(4, "0"), greek = i % 4 === 0;
+    return person(greek ? "Δοκιμή" : "Zelda", greek ? `Πλήθος${n}` : `Bulk${n}`, `bulk${n}@example.test`);
+  });
+  CS.mention.prepare(book);
+  const slowBefore = calibrate(window);
+  const times = ["zel", "zelda b", "bulk49", "δοκ", "πληθοσ0", "quen", "example", "zzz", "z", "xatzh", "dokimh"]
+    .map((query) => {
+      const start = performance.now();
+      rank(book, query);
+      return [query, performance.now() - start];
+    });
+  const limit = limitOf(100, 8, slowBefore, calibrate(window));
+  console.log(`5,000 contacts, ms: ${times.map(([q, ms]) => `${q} ${ms.toFixed(0)}`).join(", ")}; limit ${limit.toFixed(0)}`);
+  for (const [query, ms] of times) assert.ok(ms < limit, `${query}: ${ms.toFixed(0)} ms, limit ${limit.toFixed(0)} ms`);
 });

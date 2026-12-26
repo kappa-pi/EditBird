@@ -166,6 +166,7 @@ test("what cannot be written is named, with its place or its size", async () => 
   const answers = [
     [{ error: "not-applied", steps: 0, where: { kind: "quote", excerpt: "item" } }, "sourceWinErrorNotAppliedAt"],
     [{ error: "not-applied", steps: 0, where: { kind: "own", excerpt: "" } }, "sourceWinErrorNotApplied"],
+    [{ error: "hidden-style", steps: 0, where: { kind: "own", excerpt: "item" } }, "errorHiddenStyle"],
     [{ error: "part-too-large", steps: 0, size: 30000, limit: 20000 }, "sourceWinErrorPartTooLarge"],
     [{ error: "too-many-places", steps: 0, size: 101, limit: 100 }, "sourceWinErrorTooManyPlaces"],
   ];

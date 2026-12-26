@@ -164,7 +164,7 @@ test("a selection inside one paragraph stays inline", () => {
   assert.match(result.html, /<b>part<\/b>/);
 });
 
-test("a sheet of 2,011 cells is converted in under a second", async () => {
+test("a sheet of 2,011 cells is converted within a calibrated limit (a second on a free machine)", async () => {
   const clip = await readClip("excel");
   const row = /<tr height=19[\s\S]*?<\/tr>/.exec(clip.html)[0];
   clip.html = clip.html.replace(row, () => row.repeat(400));

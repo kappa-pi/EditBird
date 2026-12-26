@@ -35,6 +35,32 @@ test("a row, an item or an inline element cannot be replaced alone: the table, t
   assert.deepEqual(spots(`<p>a</p>${table(2, 1)}`, "</tr>", "</tr><tr><td>new</td></tr>"), [table(2, 1)]);
 });
 
+test("something taken out at the start or within an element is a change of the message", () => {
+  const cases = [
+    ["<ul><li>a</li><li>b</li><li>c</li></ul>", "<li>a</li>", "<ul><li>b</li><li>c</li></ul>"],
+    ["<ul><li>a</li><li>b</li><li>c</li></ul>", "<li>b</li>", "<ul><li>a</li><li>c</li></ul>"],
+    ["<div><p>a</p><p>b</p></div>", "<p>a</p>", "<div><p>b</p></div>"],
+    ["<p><b>a</b><i>c</i></p>", "<b>a</b>", "<p><i>c</i></p>"],
+    ["<p><style>p{color:red}</style>alpha</p>", "<style>p{color:red}</style>", "<p>alpha</p>"],
+    ["<table><tbody><tr><td><style>p{color:red}</style>alpha</td></tr></tbody></table>", "<style>p{color:red}</style>",
+      "<table><tbody><tr><td>alpha</td></tr></tbody></table>"],
+  ];
+  for (const [inner, gone, wanted] of cases) {
+    for (const [open, close] of [["", ""], ['<blockquote type="cite">', "</blockquote>"]]) {
+      const root = body(open + inner + close);
+      const { change: made } = change(root, (t) => t.replace(gone, ""), { survives: () => false });
+      const spots = made.flatMap((e) => e.spots);
+      assert.ok(spots.length, `no place for ${gone} of ${inner}`);
+      for (const spot of spots) {
+        const old = CS.island.run(spot.first, spot.last);
+        spot.first.before(...spot.nodes.map((n) => root.ownerDocument.importNode(n, true)));
+        for (const n of old) n.remove();
+      }
+      assert.equal(root.innerHTML.replace(/\n\s*/g, ""), open + wanted + close);
+    }
+  }
+});
+
 test("two places: one run in own text; in a part of others two when what stands between would change", () => {
   const inner = `<p>one</p>${table(1, 2)}<p>two</p>`;
   const edit = (t) => t.replace("one", "ONE").replace("two", "TWO");

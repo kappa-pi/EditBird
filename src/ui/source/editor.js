@@ -208,6 +208,13 @@ export function createEditor({ textarea, gutter, mirror, band }) {
       this.markLine(at.line);
       caret();
     },
+    // The caret at a place of the text as the field holds it, with that line in view; no mark.
+    reveal(offset) {
+      this.flush();
+      const at = positionAt(starts, Math.min(length, offset));
+      this.goTo(at.line, at.column);
+      this.markLine(null);
+    },
     markLine(line) {
       marked = line;
       render();

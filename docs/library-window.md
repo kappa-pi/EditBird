@@ -69,6 +69,9 @@ as `not-ready`. An answer has to come within 10 seconds; after that `block.selec
 message has to be looked at, because the insert may still have been done. An answer that comes later
 is not read. An error name the window does not know is shown as "That did not work".
 
+The three messages are answered only for the library window that serves this compose tab
+(`compose/own-window.js`); any other page of the add-on gets `{ ok: false, error: "gone" }`.
+
 A person is `{ name, email }`: two texts, `""` for what is not known, the name as it is read, without
 quotes or escapes. A mailing list is `{ name: <its name>, email: "" }`.
 
@@ -127,7 +130,8 @@ Answer: `{ ok: true, steps: 1 }`
 
 Errors, each with the message unchanged unless said otherwise: `changed` (the token is not the
 present one; the window then asks: insert with the new values, read again, or cancel), `fence` (the
-caret is in a quote, a forwarded message or a signature), `not-ready`, `not-applied`, `not-restored`
+caret is in a quote, a forwarded message or a signature), `not-ready`, `not-applied`, `hidden-style` (the
+line has a hidden element of another mail, so the change could not be undone), `not-restored`
 (it failed and the message could not be put back), `too-large` (the editor cannot take it),
 `bad-argument` (`html`, `text` or `token` is no text), `failed`.
 

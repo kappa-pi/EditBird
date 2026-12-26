@@ -227,6 +227,7 @@ Errors, `{ok: false, error}`:
 | `plain-text` | the message has no HTML | one sentence |
 | `not-ready` | the compose window is still loading | one sentence |
 | `not-applied` | the editor did not take the change | one sentence |
+| `hidden-style` | the line has a hidden element of another mail, so the change could not be undone | one sentence |
 | `not-restored` | a change failed and could not be undone | one sentence |
 | `bad-argument` | the message is not of this form | one sentence |
 
@@ -244,8 +245,9 @@ pictures be changed answers `canApply: true`, and then applies them like any oth
 
 1. `compose/picture-window.js` keeps the clicked picture (`contextmenu`, the selection) and answers
    the two messages. A token stands for one state: the elements that have been the picture, its
-   child-index path and the HTML of the picture and what is around it, so that `changed` and `gone`
-   can be told apart. The last 40 tokens are held, each with up to 40 earlier elements of its picture.
+   child-index path and a digest of its address and of the HTML of the picture and what is around it,
+   so that `changed` and `gone` can be told apart and no token holds a copy of the picture. Of the addresses
+   a picture has had, only one that is not in the form the window writes is kept as text. The last 40 tokens are held, each with up to 40 earlier elements of its picture.
 2. The background opens the window with the tab id (the context menu entry on pictures, the panel's
    button, the command), or hands the request to the window of that compose window. A double click on a
    picture stays the mail program's own: it opens its picture dialog, and no second window beside it.

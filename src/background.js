@@ -171,6 +171,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
   }
   // {cs: "own-tab"} from a compose script: which tab is it in?
   if (message?.cs === "own-tab" && sender.tab) return Promise.resolve(sender.tab.id);
+  if (message?.cs === "own-window" && sender.tab) return Promise.resolve(sender.tab.windowId);
   if (message?.cs === "painted-format" && sender.tab) return painted(message.format, sender.tab.id);
   // {cs: "report"} from a compose script: what came of a command that no panel sent
   if (message?.cs === "report" && sender.tab) return report(sender.tab.id, message.result);

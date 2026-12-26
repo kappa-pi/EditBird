@@ -9,10 +9,11 @@
 // Nothing here changes the message, and nothing changes the one that is sent. list() finds
 //   address   file:, blob:, mailbox:, imap: - only this computer has it (warning)
 //   unloaded  a picture of the writer's that did not load (warning)
-//   size      one that has no width or height (warning); size() writes them, on the writer's click.
-//             One with no size at all (neither attribute nor style) is no finding: the mail program
-//             puts pictures in like that, and compose/replace.js writes its size with the next command
-//             that rewrites it
+//   size      one that has no width or height (warning); size() writes them, on the writer's click, and
+//             answers how many it wrote and how many it left. An empty width="" is none.
+//   bare      one with no size at all (neither attribute nor style): a finding that stops no send, as
+//             the mail program puts pictures in like that. compose/replace.js writes its size with the
+//             next command that rewrites it, size() writes it too, and "Check for Outlook" offers it
 //   remote    one from the web that did not load here (note)
 // report(), show(n), remove(n), size() and pass() serve the window that names the pictures.
 // Needs engine/island.js, compose/{replace,commands,picture,paste-hook}.js.
@@ -33,21 +34,23 @@
 
   // A picture that did not load has no size that is known: the box in its place says nothing. A width
   // in percent is meant to follow the window.
+  const given = (img, side) => (img.getAttribute(side) ?? "").trim() !== "";
   function lacksSize(img) {
-    if (img.hasAttribute("width") && img.hasAttribute("height")) return false;
+    if (given(img, "width") && given(img, "height")) return false;
     const width = CS.cssText.getProp(img.getAttribute("style") || "", "width");
     return !PERCENT.test(img.getAttribute("width") ?? "") && !PERCENT.test(width ?? "");
   }
-  const sizeless = (img) => ["width", "height"].every((side) => !img.hasAttribute(side)
+  const sizeless = (img) => ["width", "height"].every((side) => !given(img, side)
     && !CS.cssText.getProp(img.getAttribute("style") || "", side));
   function kindOf(img) {
     const address = img.getAttribute("src") || "";
     if (LOCAL.test(address)) return "address";
     const loaded = img.naturalWidth > 0;
-    if (loaded && (sizeless(img) || !lacksSize(img))) return null;
+    if (loaded && !lacksSize(img)) return null;
     // what stands in a quote or a signature is not the writer's to change
     if (!where(img).ok) return null;
-    return loaded ? "size" : REMOTE.test(address) ? "remote" : "unloaded";
+    if (loaded) return sizeless(img) ? "bare" : "size";
+    return REMOTE.test(address) ? "remote" : "unloaded";
   }
   const found = () => [...document.body.querySelectorAll("img")].map((img) => ({ img, kind: kindOf(img) })).filter(({ kind }) => kind);
   const list = () => found().map(({ img, kind }, n) => {
@@ -80,33 +83,37 @@
   }
 
   // Writes the width and height the pictures are shown at: one undo step, or one for each picture
-  // where a quote stands between them.
+  // where a quote stands between them. {ok, error, wrote, left}: ok when none was left.
   function size() {
-    const images = found().filter(({ kind }) => kind === "size").map(({ img }) => img);
-    if (!images.length) return { ok: true, error: null };
+    const images = found().filter(({ kind }) => kind === "size" || kind === "bare").map(({ img }) => img);
+    let wrote = 0;
+    const answer = (error) => ({ ok: !error && wrote === images.length, error, wrote, left: images.length - wrote });
+    if (!images.length) return answer(null);
     const write = (place, group) => {
-      const sizes = group.map((img) => CS.pictureCommands.shownSize(img));
-      return CS.door.replace(place.target, (view, map) => {
+      const sizes = group.map((img) => CS.pictureCommands[sizeless(img) ? "fittedSize" : "shownSize"](img));
+      let done = 0;
+      const report = CS.door.replace(place.target, (view, map) => {
+        done = 0;
         group.forEach((img, i) => {
           const copy = map(img);
-          if (!copy || !(sizes[i].width > 0 && sizes[i].height > 0)) return;
-          for (const side of ["width", "height"]) if (!copy.hasAttribute(side)) copy.setAttribute(side, String(sizes[i][side]));
+          if (!copy || !(sizes[i]?.width > 0 && sizes[i].height > 0)) return; // hidden
+          for (const side of ["width", "height"]) if (!given(copy, side)) copy.setAttribute(side, String(sizes[i][side]));
+          done += 1;
         });
-        return undefined;
+        return done > 0 ? undefined : false;
       });
+      if (report.ok) wrote += done;
+      return report;
     };
     const all = CS.island.of(document, rangeOf(images[0], images[images.length - 1]));
-    if (all.ok) {
-      const report = write(all, images);
-      return { ok: report.ok, error: report.error ?? null };
-    }
+    if (all.ok) return answer(write(all, images).error ?? null);
     let error = null;
     for (let n = images.length - 1; n >= 0; n -= 1) {
       // the ones before it stand where they stood
       const report = write(where(images[n]), [images[n]]);
       if (!report.ok) error ??= report.error ?? "not-applied";
     }
-    return { ok: !error, error };
+    return answer(error);
   }
 
   // ---- "send anyway": good for one send, of the message that the window named the pictures of ----
@@ -141,7 +148,7 @@
     await loaded();
     const pictures = list(), passed = passing !== null && passing === snapshot();
     passing = null;
-    return { pictures, stop: pictures.some(({ kind }) => kind !== "remote"), passed, late, ms: Math.round(performance.now() - start) };
+    return { pictures, stop: pictures.some(({ kind }) => kind !== "remote" && kind !== "bare"), passed, late, ms: Math.round(performance.now() - start) };
   }
 
   CS.sendCheck = { presend, report, list, show, remove, size, pass };

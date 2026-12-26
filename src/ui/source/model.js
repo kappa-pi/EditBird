@@ -318,7 +318,7 @@ const ERRORS = {
   "not-restored": "sourceWinErrorNotRestored", "bad-argument": "sourceWinErrorBadArgument",
   "part-too-large": "sourceWinErrorPartTooLarge", "too-many-places": "sourceWinErrorTooManyPlaces",
   "refused": "sourceWinErrorRefused", "command-failed": "sourceWinErrorFailed", "bad-answer": "sourceWinErrorBadAnswer",
-  "late": "sourceWinErrorLate", "stopped": "sourceWinErrorStopped",
+  "late": "sourceWinErrorLate", "stopped": "sourceWinErrorStopped", "hidden-style": "errorHiddenStyle",
 };
 export const errorName = (code) => lookUp(ERRORS, code, "sourceWinErrorFailed");
 
@@ -496,7 +496,7 @@ const REFUSAL = {
   where: maybe(shaped(WHERE)), size: maybe(isCount), limit: maybe(isCount),
 };
 const STATE = {
-  text: isText, folds: listOf(shaped(FOLD)), parts: listOf(shaped(PART)), addresses: listOf(isText),
+  at: maybe(isCount), text: isText, folds: listOf(shaped(FOLD)), parts: listOf(shaped(PART)), addresses: listOf(isText),
   token: (v) => v !== undefined, part: (v) => v === undefined || v === "same-part" || v === "other",
 };
 

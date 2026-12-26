@@ -113,16 +113,24 @@ or selection, and not what is sent. `presend()` answers `{pictures, stop, passed
 | `address` | `file:`, `blob:`, `mailbox:`, `imap:`, also in a quote: only this computer has them | yes |
 | `unloaded` | the writer's, not from the web, that did not load | yes |
 | `size` | the writer's, loaded, with a width or a height but not both (attribute or style); not one with a width in percent | yes |
+| `bare` | the writer's, loaded, with no size at all (neither attribute nor style), as the mail program puts in a pasted screenshot | no |
 | `remote` | the writer's, from the web, that did not load here | no |
 
 The window (`ui/send/`) lists them with the reason: go to it, remove it, write the sizes, send anyway,
 cancel. "Write the sizes" writes `width` and `height` as shown, as one undo step. A picture that did not
-load never gets a size: the box in its place says nothing about it.
-A loaded picture with no size at all (neither attribute nor style), as the mail program puts in a pasted
-screenshot, is not listed and stops nothing. A compose script can change the message only as an undo
-step, so its size is written by the next command that rewrites the part it stands in, inside that
-command's step (`compose/replace.js`); until then, and where no command reaches it, the message is sent
-as it is. A paste that the add-on handles writes the size of a `data:` picture at once (`docs/paste.md`). "Send anyway" lets the next send of
+load never gets a size, whatever its address: the box in its place says nothing about it. The same holds for the
+"Fix" of "Check for Outlook" and for a command that rewrites the picture. The window says how many sizes were written
+and how many pictures were left. An empty `width=""` counts as none.
+
+Two differences from "Check for Outlook" remain: a width in percent is no finding here, while that window lists the
+missing height; and a picture sized by its style alone, `width` and `height` both, is listed by that window only.
+
+A `bare` picture stops nothing, and "Write the sizes" writes it too. "Check for Outlook" shows it as a
+finding with "Fix", which writes `width` and `height` in one undo step. A compose script can change the
+message only as an undo step, so without one of the two its size is written by the next command that
+rewrites the part it stands in, inside that command's step (`compose/replace.js`); until then, and where
+no command reaches it, the message is sent as it is. In all three the size written is the width the
+picture is shown at and the height its natural ratio gives, also where a `max-width` holds it narrow. A paste that the add-on handles writes the size of a `data:` picture at once (`docs/paste.md`). "Send anyway" lets the next send of
 that message pass when the message is still the one that the window looked at. The window closes with its
 message. The option `sendCheck` switches the stop off.
 

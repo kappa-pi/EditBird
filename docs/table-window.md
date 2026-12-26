@@ -55,6 +55,9 @@ The window works on the table as it is in the message and changes only what the 
 - Hidden rows, columns and cells stay in the table and stay hidden. The page shows them hatched,
   they can be selected, and a sentence says that the message does not show them. Hidden and visible
   cells are not merged with each other.
+- Cells chosen apart in the message (Ctrl and click) stay apart: shading, borders, alignment, cell
+  margins and header cells go on these cells only; every other action takes the whole rectangle around
+  them, and the window says so before the first action. A selection made in the window is a rectangle.
 - Shading acts on the selected cells only. "No colour" also takes away a fill that a row or the
   table gives to them; the other cells of that row or table keep it.
 
@@ -177,6 +180,7 @@ Answer:
 | `measured` | array of numbers above 0, or `null` | the width of every column of the grid on screen in px, from the left. Always given with a table: without it a table that says no widths cannot get new columns |
 | `cell` | `{row, col}` or left out | the place in the grid, from 0, clicked or holding the caret; of a merged cell any of its places |
 | `cellTo` | `{row, col}` or left out | with `cell`, when several cells are selected in the message: the far corner of the selection, so that the window opens with the same cells selected |
+| `apart` | list of `{row, col}` or left out | the cells chosen one by one that do not fill the rectangle from `cell` to `cellTo` |
 
 `font` and `lineWidthPx` are given in all four cases.
 
@@ -206,6 +210,7 @@ and the window goes on with a new table.
 | `content` | the table holds something that is seen and is not kept; `detail` is the name of the element |
 | `unsettled` | the HTML is broken: it reads differently each time it is parsed, or loses rows or cells on the way, so it cannot be checked |
 | `not-applied` | the editor did something else; it was undone |
+| `hidden-style` | the line has a hidden element of another mail, so the change could not be undone |
 | `not-restored` | as above, and undo did not bring the message back |
 
 The caret stays in its cell, or where it is when it stands outside the table.
@@ -247,7 +252,7 @@ Answer: `{ok: true}`. With `token: null` it should also hold `token`, `table` an
 that the window can go on with the new table. With a token, that token stays valid.
 
 Errors: `not-ready`, `plain-text`, `fence`, `gone` (with a token), `picture`, `content`, `unsettled`,
-`not-applied`, `not-restored`, `too-large`, `too-deep`.
+`not-applied`, `hidden-style`, `not-restored`, `too-large`, `too-deep`.
 
 ### `tableWin.gone`
 

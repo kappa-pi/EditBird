@@ -20,7 +20,14 @@ export const ofBox = (box) => ({
 // The selection inside the grid as it is now.
 export const keep = (model, sel) => ({
   anchor: slotIn(model, sel?.anchor), focus: slotIn(model, sel?.focus ?? sel?.anchor),
+  // cells chosen apart in the message; a selection made in the window has none
+  ...(sel?.cells?.length ? { cells: sel.cells.map((slot) => slotIn(model, slot)) } : {}),
 });
+
+// The cells of a selection: those chosen apart, else those of its rectangle.
+export const chosenIn = (model, sel) => (sel?.cells
+  ? [...new Set(keep(model, sel).cells.map(({ row, col }) => model.grid[row][col]).filter(Boolean))]
+  : cellsIn(model, rectOf(model, sel)));
 
 export function rectOf(model, sel) {
   const { anchor, focus } = keep(model, sel);

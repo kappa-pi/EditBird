@@ -83,10 +83,12 @@ export function createCopy(window, html, ctx = {}) {
     const kept = select.keep(model(), sel);
     if (steps[index].deleted) return { ok: false, reason: "deleted", selection: kept };
     const box = select.rectOf(model(), kept);
+    const cells = kept.cells && select.chosenIn(model(), kept).map((c) => ({
+      top: c.row, left: c.col, bottom: c.row + c.rowspan - 1, right: c.col + c.colspan - 1 }));
     const next = table.cloneNode(true);
     let result;
     try {
-      result = perform(next, name, args, box, context());
+      result = perform(next, name, args, box, context(), cells);
     } catch (error) {
       console.error(error);
       result = { ok: false, reason: "failed" };
@@ -108,7 +110,7 @@ export function createCopy(window, html, ctx = {}) {
       return { ok: true, reason: null, selection: after, ...report };
     }
     steps = [...steps.slice(0, index + 1),
-      { html: text, deleted: result.deleted, action: { name, args, box }, before: kept, after,
+      { html: text, deleted: result.deleted, action: { name, args, box, cells: kept.cells }, before: kept, after,
         measured: result.measured ?? null }];
     index += 1;
     table = next;
@@ -146,8 +148,8 @@ export function createCopy(window, html, ctx = {}) {
     if (!actions || holdsSort() || refusal(window, newHtml)) return null;
     if (shapeOf(parse(window, appliedHtml)) !== shapeOf(parse(window, newHtml))) return null;
     const other = createCopy(window, newHtml, newContext);
-    for (const { name, args, box } of actions) {
-      if (!other.run(name, args, select.ofBox(box)).ok) return null;
+    for (const { name, args, box, cells } of actions) {
+      if (!other.run(name, args, { ...select.ofBox(box), ...(cells ? { cells } : {}) }).ok) return null;
     }
     return other;
   }

@@ -19,13 +19,18 @@
 //                              counting characters, not by node
 //   report: ok, unchanged (nothing to do, nothing inserted), error ("fence", "changed", "not-applied",
 //           "not-restored", "exception"), diff, edge, island, normalised, filledCells, inputEvents,
-//           undone, messageRestored
+//           undone, messageRestored. "hidden-style": a <style>, <meta>, <link>, <title> or <base>
+//           would stand at the top of what is inserted, which the editor cannot undo; see partOf()
 //   CS.door.insert(parent, index, nodes) -> report: puts new nodes between two children, one undo
 //           step, for a place where no node can be replaced; the nodes beside it stay as they are
 //   CS.door.undo(isBack, least, most): takes steps back until isBack() holds
 (function (CS) {
   "use strict";
   const indexOf = (n) => Array.prototype.indexOf.call(n.parentNode.childNodes, n);
+  // The mail program leaves such elements in a quote, and so in the text of a writer who takes a part out
+  // of it. An insert that has one at its top cannot be undone; one level down, or in what is taken
+  // away, it does no harm.
+  const isHead = (n) => /^(?:BASE|LINK|META|STYLE|TITLE)$/.test(n.nodeName);
   const maxOffset = (n) => (n.nodeType === 1 ? n.childNodes.length : n.data.length);
   const describe = (n) => (!n ? "(nothing)" : n.nodeType === 3 ? `#text ${JSON.stringify(n.data.slice(0, 60))}`
     : n.nodeType === 1 ? n.cloneNode(false).outerHTML.slice(0, 200) : n.nodeName);
@@ -74,6 +79,24 @@
     return CS.island.isBlock(n.previousSibling) || !CS.char.units(n.previousSibling) ? { br: n, padding: false } : null;
   }
 
+  // What of a run with such an element at its top has to be inserted: {front, back}, the nodes that stay
+  // at its start and its end, up to the elements concerned. null: one of them stands within the change.
+  // old: the nodes of the message, fresh: those of the copy the engine changed.
+  function partOf(old, fresh) {
+    const was = document.createElement("div");
+    was.append(...old.map((n) => n.cloneNode(true)));
+    fillCells(was); // as in the copy
+    const nodes = [...was.childNodes], most = Math.min(nodes.length, fresh.length);
+    const same = (a, b) => !firstDiff([a], [b]);
+    let front = 0, back = 0;
+    while (front < most && same(nodes[front], fresh[front])) front++;
+    while (back < most - front && same(nodes.at(-1 - back), fresh.at(-1 - back))) back++;
+    front = fresh.slice(0, front).findLastIndex(isHead) + 1;
+    const behind = fresh.slice(fresh.length - back).findIndex(isHead);
+    back = behind < 0 ? 0 : back - behind;
+    return fresh.slice(front, fresh.length - back).some(isHead) ? null : { front, back };
+  }
+
   // The editor or its HTML parser would do these anyway: rows get a <tbody>, a <p> or heading that
   // holds a block becomes a <div>, white space directly inside a list goes. Done here first, so
   // that the intended structure is the one that comes out.
@@ -115,17 +138,17 @@
   // A picture that the mail program put in has no size at all. A command that rewrites it anyway
   // writes the size it is shown at into the copy, so it needs no undo step of its own.
   function writeSizes(root, copies) {
-    const shown = CS.pictureCommands?.shownSize;
-    if (!shown) return;
-    const sizeless = (img) => ["width", "height"].every((side) => !img.hasAttribute(side)
+    const fitted = CS.pictureCommands?.fittedSize;
+    if (!fitted) return;
+    const sizeless = (img) => ["width", "height"].every((side) => !img.getAttribute(side)?.trim()
       && !CS.cssText.getProp(img.getAttribute("style") || "", side));
     for (const [old, copy] of copies) {
-      if (old.nodeName !== "IMG" || !old.naturalWidth || !root.contains(copy) || !sizeless(old) || !sizeless(copy)
+      if (old.nodeName !== "IMG" || !old.getClientRects().length || !root.contains(copy) || !sizeless(old) || !sizeless(copy)
         || copy.getAttribute("src") !== old.getAttribute("src")) continue;
-      const { width, height } = shown(old);
-      if (!(width > 0 && height > 0)) continue;
-      copy.setAttribute("width", String(width));
-      copy.setAttribute("height", String(height));
+      const size = fitted(old);
+      if (!size) continue; // it did not load
+      copy.setAttribute("width", String(size.width));
+      copy.setAttribute("height", String(size.height));
     }
   }
 
@@ -265,17 +288,20 @@
     if (!CS.island.run(first, last) || !first.parentNode) throw new Error("the target is not a run of siblings");
     if (!opts.fence && CS.island.touchesFence(first, last)) return { ok: false, error: "fence" };
     const ways = first === document.body ? ["content"] : opts.content ? ["content", "island", "lines", "newline"] : ["island", "lines", "newline"];
-    let rep = null, failed = null;
+    let rep = null, failed = null, hidden = false;
     for (const way of ways) {
       rep = attempt([first, last], engine, opts, way);
       if (rep.error === "changed") rep = attempt([first, last], engine, opts, way); // the message changed under the engine
+      hidden ||= !!rep.hidden;
       if (rep.skip) continue;
       if (rep.error !== "not-applied") return rep;
       if (failed) rep.undone += failed.undone;
       failed = rep;
       if (rep.edge.addNl) break;
     }
-    return failed ?? rep;
+    rep = failed ?? rep;
+    if (hidden && rep.error === "not-applied") rep.error = "hidden-style";
+    return rep;
   }
 
   function attempt([t1, t2], engine, opts, way) {
@@ -295,10 +321,11 @@
 
     // `parent` holds the nodes that are replaced, from `start` on; in the copy `box` holds them
     const parent = content ? t1 : first.parentNode;
-    const originals = content ? [...t1.childNodes] : CS.island.run(first, last);
-    const start = content ? 0 : indexOf(first), countBefore = parent.childNodes.length;
-    const prev = content ? null : first.previousSibling, next = content ? null : last.nextSibling;
-    const around = [...beside(prev, "previousSibling"), ...beside(next, "nextSibling")];
+    let originals = content ? [...t1.childNodes] : CS.island.run(first, last);
+    let start = content ? 0 : indexOf(first);
+    const countBefore = parent.childNodes.length;
+    let prev = content ? null : first.previousSibling, next = content ? null : last.nextSibling;
+    let around = [...beside(prev, "previousSibling"), ...beside(next, "nextSibling")];
     const copied = content ? [t1] : originals;
     const shell = content ? [t1.cloneNode(false), t1.parentNode, t1.previousSibling, t1.nextSibling] : null;
 
@@ -307,7 +334,7 @@
     const holder = document.createElement("div");
     for (const n of copied) holder.appendChild(n.cloneNode(true));
     const box = content ? holder.firstChild : holder;
-    const beforeHtml = box.innerHTML;
+    let beforeHtml = box.innerHTML;
     rep.island = { path: pathOf(first, document.body), count: originals.length };
     const copies = new Map();
     const pair = (a, b) => {
@@ -360,6 +387,42 @@
     if (revision !== seen) return { ...rep, error: "changed" };
     const emptied = !view.hasChildNodes();
     view.replaceWith(...view.childNodes);
+    if ([...box.childNodes].some(isHead)) {
+      rep.hidden = true;
+      joinText(box, marks.flat());
+      const all = [...box.childNodes], part = partOf(originals, all);
+      if (!part) return { ...rep, error: "not-applied", diff: "head", undone: 0 };
+      const { front } = part, end = all.length - part.back;
+      // the ends of the selection: those in what stays are ends in the message
+      for (const e of marks.flat()) {
+        if (e.u === undefined && !e.m) continue;
+        const { atEnd } = e, [m, off] = e.u === undefined ? [e.m, e.off] : CS.char.pointAt(holder, e.u, atEnd);
+        const at = m === box ? off : all.findIndex((n) => n.contains(m));
+        if (at < 0) { // the engine took the node out
+          for (const name of Object.keys(e)) delete e[name];
+          Object.assign(e, { m, off, atEnd });
+          continue;
+        }
+        for (const name of Object.keys(e)) delete e[name];
+        if (m === box) {
+          if (at < front) Object.assign(e, { n: parent, off: start + at });
+          else if (at > end) Object.assign(e, { n: parent, fromEnd: countBefore - start - originals.length + all.length - at });
+          else Object.assign(e, { m, off: at - front, next: all[at] || null, prev: all[at - 1] || null, atEnd });
+        } else if (at < front || at >= end) {
+          const top = originals[at < front ? at : originals.length - all.length + at];
+          Object.assign(e, { n: resolve(pathOf(m, all[at]), top) ?? top, off });
+        } else Object.assign(e, { m, off, atEnd });
+      }
+      for (const n of [...all.slice(0, front), ...all.slice(end)]) n.remove();
+      originals = originals.slice(front, originals.length - part.back);
+      start += front;
+      prev = parent.childNodes[start - 1] || null;
+      next = parent.childNodes[start + originals.length] || null;
+      around = [...beside(prev, "previousSibling"), ...beside(next, "nextSibling")];
+      const old = document.createElement("div");
+      old.append(...originals.map((n) => n.cloneNode(true)));
+      beforeHtml = old.innerHTML;
+    }
     dropUnseen(holder);
     if (!opts.fence) writeSizes(holder, copies); // in a part of others only what the writer changed
     for (const el of leftovers) {
@@ -412,7 +475,7 @@
     r.setEnd(parent, start + originals.length);
     // Selected from outside to outside, a list is only emptied and the new items land in the old
     // list element; with the end inside the list it is replaced. A table is the other way round.
-    if (!content && CS.island.isList(last)) r.setEnd(last, last.childNodes.length);
+    if (!content && originals.at(-1) === last && CS.island.isList(last)) r.setEnd(last, last.childNodes.length);
     s.removeAllRanges();
     s.addRange(r);
     const inserting = revision;
@@ -514,6 +577,7 @@
     joinText(holder, []);
     normalise(holder);
     if (!holder.hasChildNodes()) return { ok: true, unchanged: true, error: null };
+    if ([...holder.childNodes].some(isHead)) return { ok: false, error: "hidden-style", diff: "head", undone: 0 };
     const end = lastBr(holder);
     if (end && !end.padding) holder.append("\n");
     const intended = [...holder.childNodes];

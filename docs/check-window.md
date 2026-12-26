@@ -129,12 +129,15 @@ is the same and the same fix is offered; for `fixAll`, the message has a finding
 ### Errors
 
 Every answer that is not `ok: true` is `{ ok: false, error, ... }`. A report may leave out `ok`.
+The messages are answered only for the Check for Outlook window of this compose tab
+(`compose/own-window.js`); any other page of the add-on gets `gone`.
 
 | `error` | from | the page says | and |
 |---|---|---|---|
 | `changed`, with `possible` (and `unseen`) | show, fix, fixAll | asks the writer | see below |
 | `refused`, with `key` | fix, fixAll | the text of `key`: `checkReportFixStale`, `checkReportFixMeasure` or `checkReportFixRefused` (also for any other `key`) | nothing fixed; the list stays |
 | `not-applied` | fix, fixAll | `checkWinNotApplied` | the editor did not take the change; the message is as before |
+| `hidden-style` | fix, fixAll | `errorHiddenStyle` | the line has a hidden element of another mail; the change could not be undone and was not made |
 | `not-restored` | fix, fixAll | `checkWinNotRestored` | the change failed and could not be undone; the page reads again |
 | `plain-text` | read, show, fix, fixAll | `checkWinPlainText` | the list is taken away |
 | `too-large` | read, fix, fixAll | `checkWinTooLarge` | after `read`, the list is taken away |

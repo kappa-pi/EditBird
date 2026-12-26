@@ -98,6 +98,13 @@ ul.parts li { color: var(--quiet); border: 1px dashed var(--line); border-radius
 #ask-list li { display: flex; gap: 0.5rem; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--line); padding: 0.15rem 0; overflow-wrap: anywhere; }
 #ask-buttons { justify-content: flex-end; }
 
+/* A low window: the field and the lists give room, so that the status line stays in sight. */
+@media (max-height: 26rem) {
+  main { min-height: 0; }
+  #editor { flex-basis: 3rem; min-height: 3rem; }
+  ul.parts { max-height: 1.6rem; }
+}
+
 /* The colours of the system take the place of ours: what a colour says is said by a line as well. */
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }

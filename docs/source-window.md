@@ -120,6 +120,7 @@ Answer:
 | `text`, `folds` | from `CS.source.toText` of the run. The folds come back with Apply, with those of a text that was kept added: the compose side keeps none |
 | `parts` | one per entry of `CS.source.parts`: `{kind, readOnly, holds?, blocks, excerpt, edited, empty?}`; `empty: true` for a part without text, picture, line and table; `excerpt` is up to 80 characters of its text without style sheets, scripts and comments, `edited` is true for the part in `text` (scope `own`) |
 | `token` | opaque to the page, never null here |
+| `at` | only when no token was sent: the place in `text` where the caret of the message stands; the window puts the field's caret there |
 | `part` | only when a token was sent: `same-part` or `other`. It is never found by comparing texts |
 | `addresses` | `CS.source.known` of the body, without those already in `folds` |
 
@@ -127,6 +128,9 @@ Errors, as `{ok: false, error}`: `too-large` (with `problems`; `toText` gave no 
 `own`, `startRun` gave null and the body is not empty), `plain-text`, `not-ready` (the message is not
 ready to be changed yet), `bad-argument` (a wrong type, also of the token, or a scope that is not the token's),
 `command-failed` (an exception).
+
+Both messages are answered only for the source window of this compose tab (`compose/own-window.js`);
+any other page of the add-on gets `{ok: false, error: "gone"}`.
 
 ### `source.apply`
 
@@ -172,6 +176,7 @@ read of the same part. When the part has no nodes left and the body is not empty
 | `too-large` | beyond the engine's limits | `problems` |
 | `part-too-large`, `too-many-places` | more than one call of the editor may do; nothing applied | `size`, `limit` |
 | `not-applied` | the editor did not take it; the message is as before | `where`: `{kind, excerpt}` of the place |
+| `hidden-style` | the place has a hidden element beside what was edited (see the end of the next part); the message is as before | `where` |
 | `not-restored` | the editor took part of it and it could not be taken back | `steps` |
 | `plain-text`, `not-ready`, `bad-argument`, `command-failed` | as for `source.read` | `steps` when an exception came after a step |
 
@@ -202,9 +207,12 @@ with `CS.door.undo`; if that is not possible the answer is `not-restored` with `
 
 The editor does not take every place: not a paragraph right behind a comment, nor one that is alone in its
 parent but for blanks. The same change is then tried with the element before it, with the one behind it, and
-with the parent, as long as the editor leaves what is taken in as it is. A run with `<meta>`, `<link>`,
-`<style>`, `<title>` or `<base>` at its top is never given to the door: the editor would do it but could not
-undo it.
+with the parent, as long as the editor leaves what is taken in as it is.
+
+The editor cannot undo an insert with a `<meta>`, `<link>`, `<style>`, `<title>` or `<base>` at its top. The door
+leaves such an element out when it stands at the start or the end of the run. One within the change, or a
+`<meta>`, `<link>` or `<base>` right behind it, which the editor would drop, gives `hidden-style`. Taking the element
+itself out in this window can be undone.
 
 ## The compose side and the background page
 

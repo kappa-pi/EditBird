@@ -54,8 +54,9 @@ async function suite() {
   const tabOf = (win) => background("return (await b.tabs.query({windowId: arg}))[0].id", winId(win));
   // the library window of a compose window
   const libOf = (win) => libViews().find((v) => new URL(specOf(v)).searchParams.get("window") === String(winId(win)));
-  const ask = async (win, message) => JSON.parse(await background(
-    "return JSON.stringify(await b.tabs.sendMessage(arg.tab, clone(arg.message)))", { tab: await tabOf(win), message }));
+  // The compose side as the Quick Parts window reaches it; its listener answers that window alone.
+  const ask = (win, message) => csEval(win, "const L = CS.libraryWindow; return arg.cs === 'block.selection' ? L.selection() "
+    + ": arg.cs === 'block.context' ? L.context() : L.insert(arg)", message);
 
   // ---- the window ----
   const el = (view, id, what = "textContent") => inView(view, "return d.getElementById(arg.id)[arg.what]", { id, what });
@@ -549,6 +550,16 @@ async function suite() {
     };
     const first = await open(one), second = await open(two);
     same("two windows: one library window each", libViews().length, 2);
+    // a page of the add-on is answered by its own compose window only
+    const answered = async (view, win, message) => inView(view, "const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(arg.tab, "
+      + "Components.utils.cloneInto(arg.message, page)); return answer.ok ? 'ok' : answer.error;", { tab: await tabOf(win), message });
+    const elsewhere = async (win, message) => background("const answer = await b.tabs.sendMessage(arg.tab, clone(arg.message)); "
+      + "return answer.ok ? 'ok' : answer.error;", { tab: await tabOf(win), message });
+    const context = { cs: "block.context" }, put = { cs: "block.insert", html: "<p>x</p>", text: "x", token: "x" };
+    const got = [await answered(first, one, context), await answered(first, two, context), await answered(first, two, put),
+      await elsewhere(one, context), await elsewhere(one, { cs: "block.selection" })];
+    same("two windows: its own compose tab answers the window; another compose tab, and another page, get gone", got,
+      ["ok", "gone", "gone", "gone", "gone"]);
     same("two windows: each names its message", [await el(first, "serves"), await el(second, "serves")],
       ["Message: first window", "Message: (no subject)"]);
     const windowOf = (view) => inView(view, "return (await content.wrappedJSObject.browser.windows.getCurrent()).id");
@@ -666,6 +677,8 @@ async function suite() {
     const saved = (await stored()).quickParts.blocks[0];
     t.ok("an address in a cell background is not stored with the block",
       saved.html.includes("tracked") && !/background=|b\.png/i.test(saved.html), saved.html);
+    const said = await until(async () => await notice(view), "the sentence after the save").catch(() => "");
+    t.ok("and the window says so in one sentence", /background picture was left out|δεν συμπεριλήφθηκε/.test(said), said);
   });
 
   // The address the mail program writes for a picture: its file name as a parameter, percent encoded.

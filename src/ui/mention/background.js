@@ -10,21 +10,38 @@ import { addedEntry, addressOfEntry, contactsOfVCard, recipientEntry, validMenti
 const FIELDS = ["to", "cc", "bcc"];
 
 // ---- the address books, read once and again after a change ----
-let cache = null;
-async function readBooks() {
+// A read in which a book failed, or that found nobody, is done again by a search that comes a second
+// later or more; the books that were read then are kept.
+const AGAIN_MS = 1000;
+let cache = null; // {found: promise of the contacts, until: when to read again, books: id -> contacts}
+async function readBooks(own) {
   const books = await browser.addressBooks.list();
-  const lists = await Promise.all(books.map((book) => browser.addressBooks.contacts.list(book.id).catch((e) => {
-    console.error(e);
-    return [];
-  })));
-  return lists.flat().flatMap((node) => contactsOfVCard(node.vCard));
+  let failed = false;
+  await Promise.all(books.map(async ({ id }) => {
+    if (own.books.has(id)) return;
+    try {
+      const found = (await browser.addressBooks.contacts.list(id)).flatMap((node) => contactsOfVCard(node.vCard));
+      globalThis.CS.mention.prepare(found);
+      if (found.length) own.books.set(id, found);
+    } catch (e) {
+      console.error(e);
+      failed = true;
+    }
+  }));
+  const found = books.flatMap(({ id }) => own.books.get(id) ?? []);
+  if (failed || !found.length) own.until = performance.now() + AGAIN_MS;
+  return found;
 }
 function contacts() {
-  cache ??= readBooks().catch((e) => {
-    cache = null;
-    throw e;
-  });
-  return cache;
+  if (!cache || performance.now() >= cache.until) {
+    const own = { until: Infinity, books: cache?.books ?? new Map() };
+    own.found = readBooks(own).catch((e) => {
+      own.until = performance.now() + AGAIN_MS;
+      throw e;
+    });
+    cache = own;
+  }
+  return cache.found;
 }
 const forget = () => {
   cache = null;

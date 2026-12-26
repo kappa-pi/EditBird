@@ -2270,12 +2270,14 @@
   // The elements in a list of nodes.
   const countOf = (nodes) => nodes.reduce((n, node) => n + (isElement(node) ? 1 + node.getElementsByTagName("*").length : 0), 0);
   const unchanged = (p) => p.shell && !p.changed.length && !p.gone.length;
-  // The pieces without the kept ones at both ends: [from, to).
-  function trimKept(list) {
-    let from = 0, to = list.length;
-    while (from < to && list[from].keep) from += 1;
-    while (to > from && list[to - 1].keep) to -= 1;
-    return [from, to];
+  // The pieces without the kept ones at both ends, [from, to), and the nodes of `old` they stand for,
+  // [low, high). A kept piece behind a node that was taken out belongs to the change.
+  function trimKept(list, old) {
+    const place = new Map(old.map((n, i) => [n, i]));
+    let from = 0, to = list.length, low = 0, high = old.length;
+    for (; from < to && list[from].keep && place.get(list[from].keep[0]) === low; from += 1) low += list[from].keep.length;
+    for (; to > from && list[to - 1].keep && place.get(list[to - 1].keep.at(-1)) === high - 1; to -= 1) high -= list[to - 1].keep.length;
+    return { from, to, low, high };
   }
 
   // The smallest runs of the message that hold all that an entry changes, in order, each as
@@ -2295,8 +2297,7 @@
       const start = (p) => place.get(p.keep ? p.keep[0] : p.shell);
       const end = (p) => (p.keep ? place.get(p.keep.at(-1)) : place.get(p.shell)) + 1;
       const down = (p) => (unchanged(p) ? runs(p.shell, [...p.shell.childNodes], p.inner, apart) : null);
-      const [from, to] = trimKept(list);
-      const low = from ? end(list[from - 1]) : 0, high = to < list.length ? start(list[to]) : old.length;
+      const { from, to, low, high } = trimKept(list, old);
       const middle = list.slice(from, to);
       if (!middle.length && low >= high) return [];
       const run = (a, b, some) => {
@@ -2334,9 +2335,9 @@
       return close(high) ? out : null;
     };
     // Whether what stands between the changed places would survive one run over them all.
-    const survives = (list) => {
-      const middle = list.slice(...trimKept(list));
-      if (middle.length === 1 && unchanged(middle[0])) return survives(middle[0].inner);
+    const survives = (list, old) => {
+      const { from, to } = trimKept(list, old), middle = list.slice(from, to);
+      if (middle.length === 1 && unchanged(middle[0])) return survives(middle[0].inner, [...middle[0].shell.childNodes]);
       const all = (some) => some.every((p) => (p.keep ? door.survives(p.keep) : !p.shell || all(p.inner)));
       return all(middle);
     };
@@ -2345,7 +2346,7 @@
     if (!nodes.length || !pieces.length) return whole;
     const together = runs(entry.first.parentNode, nodes, pieces, false) || whole;
     const size = together.reduce((n, s) => n + countOf(CS.island.run(s.first, s.last)) + countOf(s.nodes), 0);
-    if (size <= door.limit && (entry.kind !== "fence" || survives(pieces))) return together;
+    if (size <= door.limit && (entry.kind !== "fence" || survives(pieces, nodes))) return together;
     const apart = runs(entry.first.parentNode, nodes, pieces, true);
     return apart?.length ? apart : together;
   }

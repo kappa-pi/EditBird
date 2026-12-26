@@ -72,20 +72,35 @@
   // folded Greek letter by letter; "υ" after α, ε and ο is the second half of a sound
   const roman = (folded) => folded.replace(/([αεο])υ/g, "$1u").replace(/\p{Script=Greek}/gu, (c) => ROMAN[c] ?? c);
   // One spelling for the ways one sound is written in Latin letters. Both sides go through it.
-  const SOUNDS = [[/ph/g, "f"], [/ch|kh/g, "h"], [/[cq]/g, "k"], [/x/g, "ks"], [/y(?=i)/g, "g"], [/y(?=[aeou])/g, "gi"],
+  const SOUNDS = [[/th/g, "þ"], [/ph/g, "f"], [/ch|kh/g, "h"], [/[cq]/g, "k"], [/x/g, "ks"], [/y(?=i)/g, "g"], [/y(?=[aeou])/g, "gi"],
     [/[yj]/g, "i"], [/w/g, "o"], [/ou/g, "u"], [/ei|oi/g, "i"], [/ai/g, "e"], [/a[uf]/g, "av"], [/e[uf]/g, "ev"],
     [/mp/g, "b"], [/nt/g, "d"], [/ng|gk|gh/g, "g"], [/dh/g, "d"], [/(\p{L})\1+/gu, "$1"]];
   const sounds = (latin) => SOUNDS.reduce((out, [from, to]) => out.replace(from, to), latin);
+  // A Latin letter that Greek writers use for another sound too: h for η, x for χ, b for β.
+  const READINGS = [[/x/g, "h"], [/b/g, "v"]];
+  // Every h may be η, also in "th", "kh", "ph", "gh" and "dh", which are one sound or two ("dhmhtrhs",
+  // "nikh"); not in "ch". So many of them are read both ways, those behind them the likelier one.
+  const BOTH_WAYS = 3, ETA = /(?<!c)h/g;
+  function readings(latin) {
+    const count = 2 ** Math.min(BOTH_WAYS, latin.match(ETA)?.length ?? 0);
+    const all = Array.from({ length: count }, (_, ways) => {
+      let n = -1;
+      return latin.replace(ETA, (h, at) => {
+        n += 1;
+        return (n < BOTH_WAYS ? (ways >> n) % 2 === 1 : !/[gkptd]/.test(latin[at - 1] ?? "")) ? "i" : h;
+      });
+    });
+    return READINGS.reduce((forms, [from, to]) => [...new Set(forms.flatMap((one) => [one, one.replace(from, to)]))], all);
+  }
   // What is searched for in names of the other script: as typed, and, when the last letter may be the
-  // first of two that make one sound, also without it.
+  // first of two that make one sound, also without it (and a "t" also as θ).
   function otherScript(wanted) {
     const greek = GREEK.test(wanted);
     if (greek === LATIN.test(wanted)) return null; // both scripts, or neither
-    const typed = greek ? roman(wanted) : wanted;
-    const forms = [typed, ...(typed.length > 2 && /[oaepcknmtgd]$/.test(typed) ? [typed.slice(0, -1)] : [])].map(sounds);
-    const part = greek ? (name) => (GREEK.test(name) ? "" : sounds(name))
-      : (name) => (GREEK.test(name) ? sounds(roman(name)) : "");
-    return { forms, part };
+    const forms = (greek ? [roman(wanted)] : readings(wanted)).flatMap((typed) => [typed,
+      ...(typed.length > 2 && /[oaepcknmtgd]$/.test(typed) ? [typed.slice(0, -1)] : []),
+      ...(typed.endsWith("t") ? [`${typed}h`] : [])].map(sounds));
+    return { forms: [...new Set(forms)].map((form) => ({ form, words: wordsOf(form) })), greek };
   }
 
   // Every word typed starts a word of its own of the name.
@@ -102,17 +117,11 @@
   // 2: the address starts so; 3: it is inside the name; 4: inside the address before its "@" (the
   // domain says nothing about a person, and "@example" may be plain text); -1: no match.
   // All folded; query and typed without apostrophes.
-  function tierOf(query, typed, name, first, last, email) {
+  function tierOf(query, typed, { names, words, address }) {
     if (query === "") return 0;
-    const names = [name, first, last, `${first} ${last}`.trim(), `${last} ${first}`.trim()]
-      .map(withoutApostrophes);
     if (names[0].startsWith(query)) return 0;
     if (names.some((one) => one.startsWith(query))) return 1;
-    // "O'Brien" is the word "obrien", and also "o" and "brien"
-    const all = `${name} ${first} ${last}`;
-    const words = new Set([...wordsOf(withoutApostrophes(all)), ...wordsOf(all)]);
     if (typed.length && wordsStart(typed, words)) return 1;
-    const address = withoutApostrophes(email);
     if (address.startsWith(query)) return 2;
     if (names.some((one) => one.includes(query))) return 3;
     return address.split("@")[0].includes(query) ? 4 : -1;
@@ -120,6 +129,44 @@
 
   const displayName = (contact) => plain(contact?.name)
     || plain(`${plain(contact?.firstName)} ${plain(contact?.lastName)}`) || plain(contact?.email);
+
+  // What tierOf() reads of a name, its first and last part and the address, all folded.
+  function keyed([name, first, last, email]) {
+    const names = [name, first, last, `${first} ${last}`.trim(), `${last} ${first}`.trim()]
+      .map(withoutApostrophes);
+    // "O'Brien" is the word "obrien", and also "o" and "brien"
+    const all = `${name} ${first} ${last}`;
+    const words = [...new Set([...wordsOf(withoutApostrophes(all)), ...wordsOf(all)])];
+    return { names, words, address: withoutApostrophes(email) };
+  }
+
+  // What a contact is searched by, worked out once for each contact object: typed (the letters of its
+  // names), greek and latin (its Greek parts spelled in Latin letters, for a Latin query, and its
+  // other parts spelled by sound, for a Greek one; null or none where there is no such part).
+  const searched = new WeakMap();
+  function keysOf(contact) {
+    let keys = searched.get(contact);
+    if (keys) return keys;
+    const address = text(contact.email).trim().toLowerCase();
+    const parts = [fold(displayName(contact)), fold(contact.firstName), fold(contact.lastName), fold(address)];
+    const greek = [], some = parts.some((part) => GREEK.test(part));
+    if (some) {
+      const spell = (list) => keyed(list.map((part) => (GREEK.test(part) ? sounds(roman(part)) : "")));
+      greek.push(spell(parts));
+      // "Economou": a name that starts with οικ is written with an E too
+      const other = parts.map((part) => part.replace(/(^|[ '-])οικ/g, "$1εκ"));
+      if (other.some((part, i) => part !== parts[i])) greek.push(spell(other));
+    }
+    const latin = parts.some((part) => part && !GREEK.test(part))
+      ? keyed(parts.map((part) => (GREEK.test(part) ? "" : sounds(part)))) : null;
+    keys = { address, name: parts[0], typed: keyed(parts), greek, latin };
+    searched.set(contact, keys);
+    return keys;
+  }
+  // Works the keys out when the address books are read, so that no search has to.
+  function prepare(contacts) {
+    for (const contact of contacts) if (contact && typeof contact === "object") keysOf(contact);
+  }
 
   // contacts: [{name, firstName, lastName, email}]. opts: recent (addresses, the last used first),
   // limit (8). Returns the matching contacts themselves, each address once: by how they match,
@@ -140,17 +187,17 @@
     const limit = Number.isInteger(opts?.limit) && opts.limit > 0 ? opts.limit : 8;
     const found = [];
     for (const contact of Array.isArray(contacts) ? contacts : []) {
-      const address = text(contact?.email).trim().toLowerCase();
-      if (!ADDRESS.test(address)) continue; // html() would refuse it
-      const name = fold(displayName(contact));
-      const parts = [name, fold(contact.firstName), fold(contact.lastName), fold(address)];
-      let tier = tierOf(wanted, typed, ...parts);
+      if (!ADDRESS.test(text(contact?.email).trim())) continue; // html() would refuse it
+      const keys = keysOf(contact), { address, name } = keys;
+      let tier = tierOf(wanted, typed, keys.typed);
       // a match in the letters of the other script stands behind every match as typed
       if (tier < 0 && other) {
-        const spelled = parts.map(other.part);
-        for (const form of other.forms) {
-          const at = tierOf(form, wordsOf(form), ...spelled);
-          if (at >= 0 && (tier < 0 || at + 5 < tier)) tier = at + 5;
+        for (const spelled of other.greek ? [keys.latin] : keys.greek) {
+          if (!spelled) continue;
+          for (const { form, words } of other.forms) {
+            const at = tierOf(form, words, spelled);
+            if (at >= 0 && (tier < 0 || at + 5 < tier)) tier = at + 5;
+          }
         }
       }
       if (tier < 0) continue;
@@ -260,5 +307,5 @@
     });
   }
 
-  CS.mention = { match, rank, html, shorten, mentionsIn, recipientsAfterDelete };
+  CS.mention = { match, rank, prepare, html, shorten, mentionsIn, recipientsAfterDelete };
 })((globalThis.CS = globalThis.CS || {}));

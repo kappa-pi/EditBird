@@ -23,6 +23,7 @@ export const ERRORS = Object.freeze({
   "content": "tableWinErrContent",
   "unsettled": "tableWinErrUnsettled",
   "no-answer": "tableWinErrNoAnswer",
+  "hidden-style": "errorHiddenStyle",
 });
 // Longer than this the window waits for no answer.
 export const WAIT_MS = 10000;
@@ -41,6 +42,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
   let lineWidthPx = 600;
   let cell = null; // the one that was clicked or holds the caret
   let cellTo = null; // the last one, when several were selected
+  let apart = null; // the cells chosen one by one that fill no rectangle, or null
   let outer = false; // the table stands in a cell of another one
   let lost = null; // "table" | "window": there is nothing any more to send to
   let known = new Map(); // which step of the copy the message had at each token
@@ -84,6 +86,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     lost = null;
     cell = slotOf(answer.cell);
     cellTo = slotOf(answer.cellTo);
+    apart = Array.isArray(answer.apart) ? answer.apart.map(slotOf).filter(Boolean) : null;
   }
 
   // The answer of a read becomes the state of the window: a copy of its table, or a new table
@@ -216,7 +219,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     get token() { return token; },
     get outer() { return mode === "edit" && outer && !lost; },
     get lost() { return lost; },
-    get context() { return { font, lineWidthPx, cell, cellTo }; },
+    get context() { return { font, lineWidthPx, cell, cellTo, apart }; },
     load,
     loadOuter,
     // The compose side says that the table or its window went away. The copy stays.

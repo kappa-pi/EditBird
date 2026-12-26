@@ -122,6 +122,7 @@ const ERRORS = {
   "changed": "checkWinChanged", "gone": "checkWinGone", "refused": "checkReportFixRefused",
   "not-ready": "checkWinNotReady", "plain-text": "checkWinPlainText", "not-applied": "checkWinNotApplied",
   "not-restored": "checkWinNotRestored", "no-answer": "checkWinNoAnswer", "too-large": "checkWinTooLarge",
+  "hidden-style": "errorHiddenStyle",
 };
 const REFUSALS = new Set(["checkReportFixStale", "checkReportFixMeasure", "checkReportFixRefused"]);
 

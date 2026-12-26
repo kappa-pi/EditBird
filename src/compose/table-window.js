@@ -217,6 +217,30 @@
     return found;
   }
 
+  // Cells chosen one by one (Ctrl and click: one range for each, each one cell of a row) that do not
+  // fill a rectangle: {apart: their places, cell, cellTo: the corners around them}, else null.
+  function apartCells(table, model) {
+    const { ranges } = CS.sel.current();
+    const oneCell = ([start, from, end, to]) => start === end && start.nodeName === "TR" && to - from === 1;
+    if (ranges.length < 2 || !ranges.every(oneCell)) return null;
+    const chosen = new Set(ranges.map(([row, at]) => row.childNodes[at]).filter((node) => cellOf(table, node) === node)
+      .map((node) => model.byElement.get(node)).filter(Boolean));
+    if (chosen.size < 2) return null;
+    const cells = [...chosen];
+    const box = CS.tableModel.expand(model, {
+      top: Math.min(...cells.map((c) => c.row)), left: Math.min(...cells.map((c) => c.col)),
+      bottom: Math.max(...cells.map((c) => c.row + c.rowspan - 1)),
+      right: Math.max(...cells.map((c) => c.col + c.colspan - 1)),
+    });
+    const within = model.cells.filter((c) => c.el && c.row <= box.bottom && c.row + c.rowspan > box.top
+      && c.col <= box.right && c.col + c.colspan > box.left);
+    if (within.every((c) => chosen.has(c))) return null;
+    return {
+      apart: cells.map(({ row, col }) => ({ row, col })),
+      cell: { row: box.top, col: box.left }, cellTo: { row: box.bottom, col: box.right },
+    };
+  }
+
   function answerFor(table, cell, line = null, selected = []) {
     const model = CS.tableModel.read(table);
     // several selected cells, the one that was named among them: from the first to the last
@@ -231,6 +255,7 @@
       font: fontAt(text), lineWidthPx: lineWidth(table.parentNode), measured: columnsOf(table, model),
       ...(at ? { cell: { row: at.row, col: at.col } } : {}),
       ...(at && to ? { cellTo: { row: to.row, col: to.col } } : {}),
+      ...(several ? apartCells(table, model) : null),
     };
   }
 
@@ -295,7 +320,7 @@
   function errorOf(rep) {
     if (rep.ok) return null;
     console.warn("table window: the editor did something else", rep.error, rep.diff);
-    return ["fence", "not-restored"].includes(rep.error) ? rep.error : "not-applied";
+    return ["fence", "not-restored", "hidden-style"].includes(rep.error) ? rep.error : "not-applied";
   }
 
   const emptyLine = () => {

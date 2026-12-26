@@ -624,10 +624,10 @@ async function suite() {
   await step("selected cells, the foot and the sort form", async () => {
     const win = await fixture(MESSAGE);
     const d = editorDoc(win);
-    // two cells selected as the editor selects cells: one range for each
+    // a block of cells as the editor selects it by a drag: one range for each cell of it
     const selection = d.defaultView.getSelection();
     selection.removeAllRanges();
-    for (const td of [d.querySelectorAll("td")[1], d.querySelectorAll("td")[5]]) {
+    for (const td of [1, 2, 4, 5].map((i) => d.querySelectorAll("td")[i])) {
       const range = d.createRange();
       range.selectNode(td);
       selection.addRange(range);
@@ -691,6 +691,53 @@ async function suite() {
     t.note("480 x 360: " + JSON.stringify(small));
     t.ok("480 x 360: the foot is in sight and more than a third of the height is for the controls",
       small.foot <= small.view[1] && small.forControls > small.view[1] / 3, small);
+  });
+
+  await step("cells chosen apart", async () => {
+    const win = await fixture(MESSAGE);
+    const d = editorDoc(win);
+    const selection = d.defaultView.getSelection();
+    selection.removeAllRanges();
+    for (const td of [d.querySelectorAll("td")[0], d.querySelectorAll("td")[5]]) {
+      const range = d.createRange();
+      range.selectNode(td);
+      selection.addRange(range);
+    }
+    await sleep(100);
+    const before = body(win);
+    const view = await openWindow(win);
+    const marked = () => inView(view, "return cells().filter((c) => c.getAttribute('aria-selected') === 'true').map((c) => c.textContent);");
+    const got = await marked(), said = await page(view);
+    t.ok("cells apart: only the chosen cells are marked", got.join() === "a1,c2", got);
+    t.ok("cells apart: the window says before any action what takes the whole block",
+      /whole block|όλο το ορθογώνιο/.test(said.notice), said.notice);
+    await press(view, "tab('cells'); type('shading-hex', '#ffcc00');");
+    await okay(view);
+    await sleep(200);
+    const filled = [...d.querySelectorAll("td")].filter((c) => c.style.backgroundColor).map((c) => c.textContent);
+    t.ok("cells apart: shading goes on the chosen cells only", filled.join() === "a1,c2", filled);
+    oneStep("cells apart", win, before);
+  });
+
+  // A refusal of the sort: the form comes back with the reason and with what was chosen.
+  await step("a sort that is refused", async () => {
+    const rows = ["date", "12/31/2025", "01/02/2025"].map((text) => `<tr>${CELL(text)}${CELL("x")}</tr>`).join("");
+    const dates = TABLE.replace(/<tbody>.*<\/tbody>/, () => `<tbody>${rows}</tbody>`);
+    const win = await fixture(`<p>before</p>${dates}<p>after</p>`);
+    const before = body(win);
+    const view = await openWindow(win);
+    await press(view, "d.getElementById('sort').click();");
+    await press(view, "choose('sort-type-1', 'date'); d.getElementById('sort-ok').click();");
+    const form = () => inView(view, "const why = d.getElementById('sort-why'); return {form: !!d.querySelector('[role=dialog]'), "
+      + "why: why ? why.textContent : '', type: d.getElementById('sort-type-1') && d.getElementById('sort-type-1').value};");
+    const got = await waitFor(async () => { const f = await form(); return f.why ? f : null; }, "the reason", 8000, 100)
+      .catch(() => form());
+    t.ok("a refused sort: the form comes back with the reason", got.form && /month first|πρώτα τον μήνα|μήνα/.test(got.why), got);
+    t.ok("a refused sort: with what was chosen", got.type === "date", got);
+    await press(view, "d.getElementById('sort-cancel').click();");
+    await okay(view).catch(() => null);
+    await sleep(200);
+    t.ok("a refused sort: the message is not changed", body(win) === before && countUndo(win).n === 0, sdiff(body(win), before));
   });
 
   // ---- the ways in ----

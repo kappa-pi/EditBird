@@ -12,10 +12,11 @@
 // The state also has picture, what the picture meant by the picture commands shows, or null.
 //   {cs: "plain"}          answers whether the window writes plain text
 //   {cs: "focus"}          gives the keyboard back to the message
-//   {cs: "presend"}        the check before sending, see compose/send-check.js
+//   {cs: "presend"}        the check before sending, see compose/send-check.js; for the background page
 //   {cs: "pictures"}, {cs: "picture-go", n}, {cs: "picture-remove", n}, {cs: "picture-sizes"},
 //   {cs: "send-anyway"}    for the window of that check: what it found, go to one, remove one, write
-//                          the sizes that are missing, let the next send pass
+//                          the sizes that are missing, let the next send pass. Any other page of the
+//                          add-on that sends one of these is answered {ok: false, error: "gone"}
 // takes over the mail program's own bold, italic, ... on a selection, and tells the background page
 // what came of it, {cs: "report", result}; and asks the background page once, {cs: "hello"}, whether
 // this window writes plain text and what formatting the painter holds.
@@ -24,9 +25,17 @@
   if (typeof browser === "undefined" || !browser.runtime?.onMessage) return;
   // The background page puts the scripts into windows that were open before the add-on was. If they
   // came twice, one set of listeners serves.
+  const CHECK = {
+    "pictures": () => CS.sendCheck.report(),
+    "picture-go": ({ n }) => CS.sendCheck.show(n),
+    "picture-remove": ({ n }) => CS.sendCheck.remove(n),
+    "picture-sizes": () => CS.sendCheck.size(),
+    "send-anyway": () => CS.sendCheck.pass(),
+  };
+  const gone = () => ({ ok: false, error: "gone" });
   const first = !CS.listening;
   CS.listening = true;
-  if (first) browser.runtime.onMessage.addListener((message) => {
+  if (first) browser.runtime.onMessage.addListener((message, sender) => {
     if (message?.cs === "run") {
       if (message.typed && !document.hasFocus()) return Promise.resolve(null);
       const work = () => CS.commands.run(message.id, message.args);
@@ -42,12 +51,10 @@
       return Promise.resolve(true);
     }
     if (message?.cs === "popup-closed") return Promise.resolve(CS.paint.popupClosed());
-    if (message?.cs === "presend") return CS.sendCheck.presend();
-    if (message?.cs === "pictures") return CS.sendCheck.report();
-    if (message?.cs === "picture-go") return Promise.resolve(CS.sendCheck.show(message.n));
-    if (message?.cs === "picture-remove") return Promise.resolve(CS.sendCheck.remove(message.n));
-    if (message?.cs === "picture-sizes") return Promise.resolve(CS.sendCheck.size());
-    if (message?.cs === "send-anyway") return Promise.resolve(CS.sendCheck.pass());
+    if (message?.cs === "presend") return CS.fromBackground(sender) ? CS.sendCheck.presend() : Promise.resolve(gone());
+    if (Object.hasOwn(CHECK, String(message?.cs))) {
+      return CS.fromOwnWindow(sender, "ui/send/send.html").then((own) => (own ? CHECK[message.cs](message) : gone()));
+    }
     if (message?.cs === "focus") {
       window.focus();
       return Promise.resolve(true);

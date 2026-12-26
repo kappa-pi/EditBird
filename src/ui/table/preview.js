@@ -79,16 +79,18 @@ export function createPreview({ onChange }) {
     if (!model || !shown) return;
     const box = select.rectOf(model, sel);
     const focused = cellElement();
+    // cells chosen apart: these alone are marked, and no row or column as a whole
+    const apart = sel.cells ? new Set(select.chosenIn(model, sel)) : null;
     shown.cells.forEach((cell, i) => {
       if (!cell.el) return;
-      const on = select.covers(box, model.cells[i]);
+      const on = apart ? apart.has(model.cells[i]) : select.covers(box, model.cells[i]);
       cell.el.classList.toggle("tw-selected", on);
       cell.el.setAttribute("aria-selected", String(on));
       cell.el.tabIndex = cell.el === focused ? 0 : -1;
     });
     for (const [bar, from, to] of [[colHeads, box.left, box.right], [rowHeads, box.top, box.bottom]]) {
       Array.from(bar.children).forEach((b, i) => {
-        b.setAttribute("aria-pressed", String(i >= from && i <= to));
+        b.setAttribute("aria-pressed", String(!apart && i >= from && i <= to));
       });
     }
   }

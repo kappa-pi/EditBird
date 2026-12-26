@@ -92,7 +92,7 @@ test("the state on screen", () => {
 });
 
 const ERROR_CODES = ["fence", "not-applied", "plain-text", "not-ready", "bad-argument", "command-failed", "not-restored",
-  "no-selection", "no-block", "no-clip", "not-pasted"];
+  "no-selection", "no-block", "no-clip", "not-pasted", "hidden-style"];
 
 test("the mark on the button is for a failure and for what is visibly missing", () => {
   const ok = (...warnings) => needsMark({ ok: true, steps: 1, notice: null, warnings });

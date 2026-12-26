@@ -346,7 +346,7 @@ test("an answer that is an error is one sentence", async () => {
   page.click("replace");
   await until(() => page.notice() === LOCALES.en.libraryWinMsgNotReady.message, "no answer");
   for (const [error, key] of [["fence", "libraryWinMsgFence"], ["not-applied", "libraryWinMsgNotApplied"],
-    ["not-restored", "libraryWinMsgNotRestored"]]) {
+    ["not-restored", "libraryWinMsgNotRestored"], ["hidden-style", "errorHiddenStyle"]]) {
     page.mail.insertAnswers.push({ ok: false, error });
     await sleep(10);
     page.click("insert");

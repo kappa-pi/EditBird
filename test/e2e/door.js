@@ -225,6 +225,47 @@ async function suite() {
     });
   }
 
+  // The editor cannot undo an insert with such an element at its top. One at the start or the end of the
+  // run stays out of the change.
+  for (const [name, head] of Object.entries({
+    style: "<style>p{color:red}</style>", meta: "<meta name=\"x\" content=\"y\">", link: "<link rel=\"x\" href=\"y\">", title: "<title>t</title>",
+  })) {
+    await step("loose line with " + name, async () => {
+      await load(head + "alpha beta<br>gamma<br>", (x) => caretAt(x, "alpha beta", 1));
+      S.setBaseAndExtent(...at(d, "alpha beta", 6), ...at(d, "alpha beta", 10));
+      const start = html(), r = await run("font.size", { pt: 14 }), changed = html();
+      t.ok("loose line with " + name + ": applied, one step, the element stays", r.ok && r.steps === 1 && changed.startsWith(head)
+        && changed.includes("14pt"), [r, changed]);
+      cmd(win, "cmd_undo");
+      await sleep(60);
+      t.ok("loose line with " + name + ": undo, exact", html() === start && !editor.canUndo, html());
+      cmd(win, "cmd_redo");
+      await sleep(60);
+      t.ok("loose line with " + name + ": redo, exact", html() === changed, html());
+    });
+  }
+  // One within the change, or one behind it that the editor would drop: refused, with a reason of its own.
+  for (const [name, source, from, to] of [
+    ["style within the change", "alpha <style>p{color:red}</style>beta<br>gamma<br>", ["alpha", 0], ["beta", 4]],
+    ["meta behind the change", "alpha beta<br><meta name=\"x\" content=\"y\">gamma<br>", ["alpha beta", 6], ["alpha beta", 10]],
+  ]) {
+    await step(name, async () => {
+      await load(source, (x) => caretAt(x, "alpha", 1));
+      S.setBaseAndExtent(...at(d, ...from), ...at(d, ...to));
+      const start = html(), r = await run("font.case", { mode: "upper" });
+      t.ok(name + ": refused, the message as before", r.ok === false && r.error === "hidden-style" && html() === start && !editor.canUndo, [r, html()]);
+    });
+  }
+  await step("head one level down", async () => {
+    await load("<div id=\"t\"><p><style>p{color:red}</style>alpha</p></div><p>z</p>", (x) => caretAt(x, "alpha", 1));
+    const start = html();
+    const r = await csEval(win, "return CS.door.replace(document.getElementById('t'), (v) => { v.querySelector('#t').setAttribute('title', 'n'); })");
+    const changed = html();
+    cmd(win, "cmd_undo");
+    await sleep(60);
+    t.ok("a style one level down does not stop the door, and undo works", r.ok && changed !== start && html() === start, [r, changed, html()]);
+  });
+
   await step("insert", async () => {
     await load("<p>a</p><!-- c --><p>b</p>", (x) => caretAt(x, "b", 1));
     const r = await csEval(win, "const pre = document.createElement('pre'); pre.append('\\n\\nx'); const n = document.createElement('template'); "

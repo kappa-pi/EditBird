@@ -503,6 +503,7 @@ test("every text of the window is a key with the prefix, or one the add-on has",
   for (const code_ of ["no-picture", "gone", "changed", "fence", "plain-text", "not-ready", "not-applied", "not-restored", "bad-argument", "x"]) {
     assert.match(errorName(code_), /^pictureWinErr/);
   }
+  assert.equal(errorName("hidden-style"), "errorHiddenStyle");
   // no visible text stands in the page itself, but the ratios
   const doc = new window.DOMParser().parseFromString(read("ui/picture/picture.html"), "text/html");
   const walker = doc.createTreeWalker(doc.body, 4);

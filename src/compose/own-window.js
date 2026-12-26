@@ -3,13 +3,15 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Whether a message comes from the tool window that belongs to this compose window: the page of
-// that window, opened with ?tab=<this compose tab>. The listener of a tool window asks before it
-// reads or changes anything; another page of the add-on is answered as if the thing were gone.
+// that window, opened with ?tab=<this compose tab>, or with ?window=<this compose window>. The
+// listener of a tool window asks before it reads or changes anything; another page of the add-on is
+// answered as if the thing were gone.
 (function (CS) {
   "use strict";
-  let tab = null; // the id of this compose tab, asked once
+  const ids = {}; // the id of this compose tab and of its window, each asked once
 
-  CS.fromOwnWindow = async (sender, page) => {
+  // by: the parameter of the page's address, "tab" or "window".
+  CS.fromOwnWindow = async (sender, page, by = "tab") => {
     let url;
     try {
       url = new URL(sender.url);
@@ -17,12 +19,16 @@
       return false;
     }
     if (url.protocol !== "moz-extension:" || url.pathname !== `/${page}`) return false;
-    tab ??= browser.runtime.sendMessage({ cs: "own-tab" }).catch(() => null);
-    const id = await tab;
+    ids[by] ??= browser.runtime.sendMessage({ cs: `own-${by}` }).catch(() => null);
+    const id = await ids[by];
     if (!Number.isInteger(id)) {
-      tab = null;
+      ids[by] = null;
       return false;
     }
-    return url.searchParams.get("tab") === String(id);
+    return url.searchParams.get(by) === String(id);
   };
+
+  // Whether a message comes from the background page. The panel and the windows have pages of their own.
+  CS.fromBackground = (sender) => !sender?.tab
+    && sender?.url === browser.runtime.getURL("_generated_background_page.html");
 })((globalThis.CS = globalThis.CS || {}));

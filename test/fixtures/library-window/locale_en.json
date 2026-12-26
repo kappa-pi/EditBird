@@ -412,5 +412,11 @@
   },
   "libraryWinServes": {
     "message": "Message: $1"
+  },
+  "libraryWinWithoutAddress": {
+    "message": "The address of a background picture was left out of the block."
+  },
+  "errorHiddenStyle": {
+    "message": "This line has a hidden style element from another mail, such as from a quoted text. The change could not be undone, so it was not made. Delete the line and type it again on a new line, or take the element out in the window “HTML source”."
   }
 }

@@ -17,7 +17,10 @@ async function toMessage() {
   const tab = await browser.tabs.get(tabId).catch(() => null);
   if (tab) await browser.windows.update(tab.windowId, { focused: true });
 }
-const KINDS = { address: "sendIsLocal", unloaded: "sendIsUnloaded", size: "sendIsUnsized", remote: "sendIsRemote" };
+// Why an answer is not what was asked for.
+const REASONS = { "fence": "errorFence", "hidden-style": "errorHiddenStyle" };
+const reasonOf = (answer) => msg(Object.hasOwn(REASONS, String(answer?.error)) ? REASONS[answer.error] : "errorNotApplied");
+const KINDS = { address: "sendIsLocal", unloaded: "sendIsUnloaded", size: "sendIsUnsized", bare: "sendIsUnsized", remote: "sendIsRemote" };
 
 function button(id, name, onclick) {
   const element = document.createElement("button");
@@ -29,13 +32,13 @@ function button(id, name, onclick) {
 async function show() {
   // a message that is gone has nothing to say
   const found = await ask({ cs: "pictures" }).catch(() => null);
-  if (!found) {
+  if (!Array.isArray(found?.pictures)) {
     window.close();
     return;
   }
   const { pictures, late } = found;
   byId("late").hidden = !late;
-  byId("fix").hidden = !pictures.some(({ kind }) => kind === "size");
+  byId("fix").hidden = !pictures.some(({ kind }) => kind === "size" || kind === "bare");
   byId("pictures").replaceChildren(...pictures.map(({ n, kind, address, alt }) => {
     const item = document.createElement("li");
     const text = document.createElement("div"), why = document.createElement("div");
@@ -48,7 +51,7 @@ async function show() {
       }),
       button(`remove-${n}`, "sendRemove", async () => {
         const answer = await ask({ cs: "picture-remove", n });
-        byId("notice").textContent = answer?.ok ? "" : msg(answer?.error === "fence" ? "errorFence" : "errorNotApplied");
+        byId("notice").textContent = answer?.ok ? "" : reasonOf(answer);
         await show();
       }));
     return item;
@@ -58,7 +61,11 @@ async function show() {
 
 byId("fix").addEventListener("click", async () => {
   const answer = await ask({ cs: "picture-sizes" }).catch(() => null);
-  byId("notice").textContent = answer?.ok ? "" : msg("errorNotApplied");
+  // what was left stays in the list
+  byId("notice").textContent = answer?.ok ? "" : [
+    ...(answer?.wrote > 0 || answer?.left > 0 ? [msg("checkWinFixedSome", answer.wrote, answer.left)] : []),
+    ...(answer?.error || !answer ? [reasonOf(answer)] : []),
+  ].join(" ");
   await show();
 });
 byId("anyway").addEventListener("click", async () => {

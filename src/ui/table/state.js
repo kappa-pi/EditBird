@@ -6,7 +6,7 @@
 // CS.tableModel and changes nothing. "mixed" is a value that differs within the selection;
 // null is a value that nothing says.
 
-import { cellsIn, rectOf } from "./selection.js";
+import { chosenIn, rectOf } from "./selection.js";
 
 const M = () => globalThis.CS.tableModel;
 const colorOf = (value) => globalThis.CS.cssText.normalizeColor(value);
@@ -165,7 +165,7 @@ function position(table) {
 export function describe(table, sel) {
   const model = M().read(table);
   const box = rectOf(model, sel);
-  const chosen = cellsIn(model, box).filter((c) => c.el);
+  const chosen = chosenIn(model, sel).filter((c) => c.el);
   const inRows = model.cells.filter((c) => c.el && c.row >= box.top && c.row <= box.bottom);
   const each = (read) => common(chosen.map((c) => read(c.el)));
   const style = globalThis.CS.table.style.read(table);

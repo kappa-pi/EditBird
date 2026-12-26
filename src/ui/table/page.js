@@ -146,6 +146,8 @@ export async function start() {
   const preview = createPreview({
     onChange(sel) {
       state.sel = sel;
+      // what was said of cells chosen apart is not true of a selection made here
+      if (!sel.cells && notice.textContent === msg("tableWinApart")) say(null);
       later();
     },
   });
@@ -337,7 +339,7 @@ export async function start() {
     const result = session.copy.run(name, args, state.sel);
     state.sel = result.selection;
     const why = result.ok ? null : msg(result.key ?? REFUSALS[result.reason] ?? "tableWinFailed");
-    tell(result.ok ? told?.(result) : why);
+    tell(result.ok ? told?.(result) ?? (state.sel.cells ? msg("tableWinApart") : undefined) : why);
     render();
     if (why) refused?.(why);
   }, slotsOf(name, args));
@@ -534,13 +536,14 @@ export async function start() {
     state.sending = false;
     if (state.closed) return;
     if (result.kind !== "error") {
-      const { cell, cellTo } = session.context;
+      const { cell, cellTo, apart } = session.context;
       state.sel = cell ? select.at(cell.row, cell.col) : select.at(0, 0);
       // several cells were selected in the message
-      if (cell && cellTo) state.sel = { anchor: cell, focus: cellTo };
+      if (cell && cellTo) state.sel = { anchor: cell, focus: cellTo, ...(apart ? { cells: apart } : {}) };
     }
     render();
     if (result.kind === "error") say(ERRORS[result.error]);
+    else if (state.sel.cells) say("tableWinApart");
     if (result.kind === "edit") preview.focusCell();
     if (result.kind === "new") newPanel.focus();
     // Cancel was the one button while the window loaded: the foot's Tab stop goes to OK or Insert.

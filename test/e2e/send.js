@@ -34,9 +34,12 @@ async function suite() {
   const press = (view, id) => inView(view, `const e = d.getElementById("${id}"); if (!e) throw new Error("no ${id}"); `
     + "content.setTimeout(() => e.click(), 0); return true;");
   const items = (view) => inView(view, "return [...d.querySelectorAll('#pictures li')].map((li) => li.firstChild.textContent);");
-  const background = async (code) => {
+  const backgroundView = async () => {
     await extension().wakeupBackground();
-    const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    return waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+  };
+  const background = async (code) => {
+    const view = await backgroundView();
     return inView(view, "const b = content.wrappedJSObject.browser; " + code);
   };
   const option = (value) => background(`await b.storage.local.set(Cu.cloneInto({settings: {sendCheck: "${value}"}}, content)); return true;`);
@@ -117,7 +120,8 @@ async function suite() {
     const styled = await open(`<p><img src="${DATA}" style="width: 40px"></p>`);
     t.ok("one sized by style alone stays a finding", await kinds(styled) === "size", await kinds(styled));
     const win = await open(`<p>bare <img src="${DATA}"> here</p><p>next</p>`);
-    t.ok("a picture with no size at all is no finding", await kinds(win) === "", await kinds(win));
+    const bare = await csEval(win, "const r = await CS.sendCheck.presend(); return {kinds: r.pictures.map((x) => x.kind).join(' '), stop: r.stop}");
+    t.ok("a picture with no size at all is a finding that stops nothing", bare.kinds === "bare" && !bare.stop, bare);
     caretAt(editorDoc(win), "bare", 2);
     const before = strip(win);
     clearUndo(win);
@@ -133,6 +137,26 @@ async function suite() {
     const path = await sendLaterTo(sent, "send-bare");
     t.ok("sent without a question, as it is", sent.closed && !sendView() && JSON.stringify(stored(path)) === "[[null,null]]", stored(path));
     eml.push({ path, errors: ["img-size"] });
+    closeAll();
+  });
+
+  // Held narrow by a max-width: the size written is the one shown, in the natural ratio.
+  await step("no size, held narrow", async () => {
+    const win = await open("<p>a</p>");
+    const wide = await csEval(win, "const c = document.createElement('canvas'); c.width = 80; c.height = 40; return c.toDataURL()");
+    editorDoc(win).body.innerHTML = `<p>bare <img src="${wide}" style="max-width: 20px"></p><p>one side <img src="${DATA}" width="40"></p>`;
+    clearUndo(win);
+    await sleep(600);
+    const view = await stopped(win);
+    const listed = await items(view);
+    t.ok("beside a finding that stops, the bare picture is listed too", listed.length === 2, listed);
+    await press(view, "fix");
+    await waitFor(async () => (await items(view)).length === 0, "the list to empty", 10000, 200);
+    const sizes = [...editorDoc(win).querySelectorAll("img")].map((img) => [img.getAttribute("width"), img.getAttribute("height")]);
+    t.ok("write the sizes: a picture held narrow gets width and height in its natural ratio",
+      JSON.stringify(sizes) === '[["20","10"],["40","30"]]' && countUndo(win).n === 1, [sizes, countUndo(win).n]);
+    await press(view, "cancel");
+    await closed();
     closeAll();
   });
 
@@ -158,6 +182,76 @@ async function suite() {
     const path = await sendLaterTo(win, "send-sizes");
     t.ok("stored message: the sizes that were written", JSON.stringify(stored(path)) === '[["4","3"],["40","30"],["50%",null]]', stored(path));
     eml.push({ path, errors: ["img-size"] });
+  });
+
+  // An empty attribute is no size; what cannot be written stays in the list and is said.
+  await step("sizes that are left", async () => {
+    let win = await open(`<p>empty <img src="${DATA}" width="" height="3"></p>`);
+    t.ok("an empty width counts as none", await kinds(win) === "size", await kinds(win));
+    let view = await stopped(win);
+    await press(view, "fix");
+    await waitFor(async () => (await items(view)).length === 0, "the list to empty", 10000, 200);
+    const img = editorDoc(win).querySelector("img");
+    t.ok("and is written", img.getAttribute("width") === "4" && img.getAttribute("height") === "3" && countUndo(win).n === 1, strip(win));
+    await press(view, "cancel");
+    await closed();
+    closeAll();
+    win = await open(`<p>one <img src="${DATA}" width="40"></p><blockquote type="cite"><p>q</p></blockquote>`
+      + `<p>two <style>p{}</style><img src="${DATA}" width="40" style="display: none"></p>`);
+    const answer = await csEval(win, "const before = await CS.sendCheck.presend(); return [before.pictures.length, await CS.sendCheck.size()]");
+    const left = answer[0] - (answer[1].wrote ?? 0);
+    t.ok("Write the sizes says how many it wrote and left", answer[1].left === left && answer[1].ok === (left === 0), answer);
+    t.note("sizes that are left: " + JSON.stringify(answer));
+    closeAll();
+  });
+
+  // The messages of this check are answered to its own window, and the question before a send to the
+  // background page.
+  await step("who is answered", async () => {
+    const viewsAt = (page) => views().filter((v) => (v.xulBrowser.currentURI?.spec || "").includes(`/ui/${page}/${page}.html`));
+    const tabOf = (view) => new URL(view.xulBrowser.currentURI.spec).searchParams.get("tab");
+    const windowOf = async (win, id, page) => {
+      const had = new Set(viewsAt(page));
+      win.focus();
+      caretAt(editorDoc(win), "one", 1);
+      await csEval(win, "return CS.commands.run(arg)", id);
+      const view = await waitFor(() => viewsAt(page).find((v) => !had.has(v)), `the window ${page}`, 15000, 100);
+      await sleep(600);
+      return view;
+    };
+    const source = `<p>one <img src="${DATA}" width="4"></p>`;
+    const other = await open(source), others = { "their check": await windowOf(other, "check.window", "check"), "their source": await windowOf(other, "source.window", "source") };
+    others["their send"] = await stopped(other);
+    const win = await openCompose({ subject: "the second window" }); // the first one stays open
+    await commandsReady(win);
+    editorDoc(win).body.innerHTML = source;
+    await sleep(600);
+    const tab = Number(tabOf(await windowOf(win, "check.window", "check").then((v) => (others["own check"] = v))));
+    others["own source"] = await windowOf(win, "source.window", "source");
+    t.ok("five windows of the add-on are open", Object.values(others).every((v) => v.xulBrowser), Object.keys(others));
+    others.background = null; // it is found anew each time: it may have gone to sleep
+    const before = strip(win), wrong = [];
+    clearUndo(win);
+    const messages = [{ cs: "pictures" }, { cs: "picture-go", n: 0 }, { cs: "picture-remove", n: 0 }, { cs: "picture-sizes" }, { cs: "send-anyway" }, { cs: "presend" }];
+    const send = (view, message) => inView(view, `const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(${tab}, `
+      + `Cu.cloneInto(${JSON.stringify(message)}, page)); return answer === undefined ? null : JSON.parse(JSON.stringify(answer));`);
+    for (const message of messages) {
+      for (const [who, view] of Object.entries(others)) {
+        const answer = await send(view ?? await backgroundView(), message), mine = message.cs === "presend" && who === "background";
+        if (mine ? !(answer?.pictures?.length === 1 && answer.stop && !answer.passed) : answer?.error !== "gone") wrong.push([message.cs, who, answer]);
+      }
+    }
+    t.ok("every other page of the add-on is answered gone, the background page its question", !wrong.length, wrong);
+    t.ok("the message is as it was, no undo step", strip(win) === before && countUndo(win).n === 0, [sdiff(before, strip(win)), countUndo(win).n]);
+    const stop = win;
+    stop.goDoCommand("cmd_sendLater");
+    const own = await waitFor(() => viewsAt("send").find((v) => tabOf(v) === String(tab)), "the window of the check", 15000, 100);
+    await sleep(800);
+    t.ok("a stopped send stays stopped", !win.closed, win.closed);
+    const got = await send(own, { cs: "pictures" });
+    t.ok("its own window is answered", got?.pictures?.length === 1, got);
+    closeAll();
+    await waitFor(() => !viewsAt("send").length && !viewsAt("check").length && !viewsAt("source").length, "the windows to close", 15000, 100);
   });
 
   await step("send anyway", async () => {

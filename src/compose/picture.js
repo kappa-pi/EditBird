@@ -108,6 +108,17 @@
     return { width: Math.round(box.width - edge("left", "right")), height: Math.round(box.height - edge("top", "bottom")) };
   };
 
+  // The size to write for a picture that has none: the width it is shown at, and the height that its
+  // natural ratio gives that width, also where a max-width holds it narrow. One that is hidden has its
+  // natural size. null for a picture that did not load: the box in its place says nothing about it.
+  const fittedSize = (img) => {
+    const { naturalWidth, naturalHeight } = img;
+    if (!(naturalWidth > 0 && naturalHeight > 0)) return null;
+    const { width } = shownSize(img);
+    if (!(width > 0)) return { width: naturalWidth, height: naturalHeight };
+    return { width, height: Math.max(1, Math.round((width * naturalHeight) / naturalWidth)) };
+  };
+
   // The size the message gives a picture, in px, or null. A picture that did not load is drawn as a box
   // of some size, which says nothing about the picture.
   function declaredSize(img) {
@@ -224,5 +235,5 @@
     document.addEventListener("keydown", () => { menuFresh = false; }, true);
   }
 
-  CS.pictureCommands = { state, shownSize };
+  CS.pictureCommands = { state, shownSize, fittedSize };
 })((globalThis.CS = globalThis.CS || {}));

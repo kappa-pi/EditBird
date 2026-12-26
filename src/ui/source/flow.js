@@ -7,7 +7,7 @@
 // (docs/source-view.md of the engine, docs/source-window.md of this page).
 //
 //   CS      the engine; window: whose document cleans and parses
-//   editor  {getText, setText, setReadOnly, position, goTo}
+//   editor  {getText, setText, setReadOnly, position, goTo, reveal}
 //   send    message -> promise of the answer
 //   ask     question -> promise of the choice
 //   ui      {say(list of [name, ...]), report({problems, removed, lint}), parts(list, scope),
@@ -147,6 +147,7 @@ export function createFlow({ CS, window, editor, send, ask, ui, close, wait = WA
     await announce(answer.text.length);
     ui.say(said);
     adopt(answer, scope);
+    if (answer.at !== undefined) editor.reveal?.(answer.at);
     return "read";
   }
 

@@ -31,6 +31,8 @@ const ODD = [
   ["Vexwide", "Vexwide", "Person", `vexwide.${"w".repeat(50)}@${"m".repeat(60)}.example.com`],
 ];
 const BULK = 5000;
+// The limit of the large book in calibrations: a free machine takes 100 ms for this many.
+const ROUNDS = 9;
 const Q = "<a href=\"mailto:quentin@example.com\">@Quentin Testwell</a>";
 
 function book(name, fill) {
@@ -371,7 +373,8 @@ async function recipientRules(t) {
   t.ok("with one mention left the person stays", links().length === 1 && has(win, "to", "quentin@"), [html(win), recipients(win)]);
   editorDoc(win).defaultView.getSelection().selectAllChildren(editorDoc(win).body);
   await press(win, "Delete");
-  await settle();
+  // the recipient is taken off through the background page: the time it takes is not bounded
+  await waitFor(() => !has(win, "to", "quentin@"), "the recipient to go", 5000, 30).catch(() => {});
   t.ok("with the last one he goes", !links().length && !has(win, "to", "quentin@"), [html(win), recipients(win)]);
 
   win = await compose();
@@ -734,6 +737,18 @@ async function optionsPage(t) {
   await sleep(500);
 }
 
+// What a fixed piece of text work takes now, the middle of five: the limit of the large book grows
+// with it where the machine is busy (test/unit/calibrate.js does the same for the unit tests).
+function calibration() {
+  const times = [0, 1, 2, 3, 4].map(() => {
+    const t0 = performance.now();
+    let length = 0;
+    for (let i = 0; i < 20000; i++) length += `Πλήθος${i} Zelda`.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().length;
+    return performance.now() - t0 + (length ? 0 : 1);
+  });
+  return times.sort((a, b) => a - b)[2];
+}
+
 async function speed(t) {
   book("MentionsBig", (made) => {
     for (let i = 0; i < BULK; i++) {
@@ -752,15 +767,40 @@ async function speed(t) {
   await sleep(500);
   const win = await compose();
   put(win, "<p><br></p>");
+  const slowBefore = calibration();
   const times = await csEval(win, "const out = []; for (const query of arg) { const t0 = performance.now(); "
     + "const found = await browser.runtime.sendMessage({ cs: 'mention-search', query }); "
     + "out.push([query, found.length, Math.round(performance.now() - t0)]); } return out;",
   [fresh, "zel", "zelda b", "bulk49", "δοκ", "πληθοσ0", "quen", "example", "zzz", "z", "δοκιμη πληθος4996"]);
   t.note(`5,000 contacts, [query, found, ms], the first one with the first load: ${JSON.stringify(times)}`);
   const slowest = Math.max(...times.slice(1).map((x) => x[2]));
-  t.ok("a book of 5,000 answers within 100 ms after the first load", slowest <= 100
+  const taken = [slowBefore, calibration()];
+  const limit = Math.max(100, ROUNDS * Math.max(...taken));
+  t.note(`calibration ${taken.map((x) => x.toFixed(1)).join(" and ")} ms, limit ${Math.round(limit)} ms`);
+  t.ok("a book of 5,000 answers within a calibrated limit (100 ms on a free machine) after the first load", slowest <= limit
     && times[1][1] === 8 && times[4][1] === 8, times);
   t.ok("a changed contact is found at the next name", times[0][1] === 1, times[0]);
+  // a read that fails is not kept: the name is found a second later
+  const page = [...ExtensionParent.GlobalManager.getExtension(ENV.addonId).views].find((v) => v.viewType === "background");
+  if (!page) throw new Error("no background page");
+  const failing = (on) => new Promise((resolve) => {
+    const mm = page.xulBrowser.messageManager, name = "cs-e2e-books-" + Math.random().toString(36).slice(2);
+    mm.addMessageListener(name, function listener() { mm.removeMessageListener(name, listener); resolve(); });
+    mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(on
+      ? "{ const w = content.wrappedJSObject, c = w.browser.addressBooks.contacts; w.csList = c.list; "
+        + "c.list = Cu.exportFunction(() => w.Promise.reject(new w.Error('no contacts')), w); sendAsyncMessage('" + name + "'); }"
+      : "{ const w = content.wrappedJSObject; w.browser.addressBooks.contacts.list = w.csList; sendAsyncMessage('" + name + "'); }"), false);
+  });
+  const ask = (query) => csEval(win, "return (await browser.runtime.sendMessage({ cs: 'mention-search', query: arg })).length", query);
+  await failing(true);
+  card.displayName = `Zelda Bulk0003 again${fresh}`;
+  big.modifyCard(card);
+  await sleep(500);
+  const during = await ask(`again${fresh}`);
+  await failing(false);
+  await sleep(1100);
+  const later = await ask(`again${fresh}`);
+  t.ok("after a read that failed the next name reads again", during === 0 && later === 1, [during, later]);
   typeText(win, "@zelda bulk4997");
   const t0 = Date.now();
   await listOpens(win, 1);

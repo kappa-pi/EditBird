@@ -26,7 +26,7 @@
   const MAX_BYTES = 25 * 1024 * 1024;
   const SPACE = /^[ \t\r\n]*$/;
 
-  const records = new Map(); // token -> { family, path, src, snapshot }
+  const records = new Map(); // token -> { family, path, src, snapshot }, the last two as digest() gives them
   // family -> what the picture has had whenever it was read, as "kind name value": the window may
   // send that back, whatever its form.
   const hadBefore = new WeakMap();
@@ -116,13 +116,25 @@
   }
 
   const key = (kind, name, value) => `${kind} ${name} ${value}`;
+  // Enough to tell two states apart, and no copy of the picture in it: a token holds one of these
+  // in place of the address and the HTML, which can each be many megabytes long.
+  function digest(text) {
+    let a = 0x811c9dc5, b = 0;
+    for (let i = 0; i < text.length; i += 1) {
+      const c = text.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193);
+      b = Math.imul(b + c, 0x5bd1e995) ^ (b >>> 15);
+    }
+    return `${text.length} ${a >>> 0} ${b >>> 0}`;
+  }
   function remember(img, family) {
     const had = hadBefore.get(family) ?? new Set();
     hadBefore.set(family, had);
     // as it stands, and as the window reads it through the sanitiser
     const probe = clean(img);
     const src = probe.getAttribute("src");
-    if (src !== null) had.add(key("a", "src", src));
+    // An address in the form the window writes passes anyway: only another one is kept.
+    if (src !== null && !ATTR_FORMS.src(src)) had.add(key("a", "src", src));
     probe.setAttribute("src", PLACEHOLDER);
     const through = CS.sanitize.clean(probe.outerHTML, { window, keepUrls: [], messagePictures: false }).html;
     for (const el of [probe, new DOMParser().parseFromString(through, "text/html").querySelector("img")]) {
@@ -144,7 +156,8 @@
     if (family.length > 40) family.shift();
     made += 1;
     const token = `${made}-${Math.random().toString(36).slice(2, 10)}`;
-    records.set(token, { family, path: CS.island.pathOf(img, document.body), src: img.getAttribute("src"), snapshot: around(img) });
+    records.set(token, { family, path: CS.island.pathOf(img, document.body), src: digest(img.getAttribute("src") ?? ""),
+      snapshot: digest(around(img)) });
     if (records.size > 40) records.delete(records.keys().next().value);
     return token;
   }
@@ -152,7 +165,7 @@
   function find(record) {
     for (let i = record.family.length - 1; i >= 0; i -= 1) if (inBody(record.family[i])) return record.family[i];
     const there = record.path && CS.island.resolve(record.path, document.body);
-    return isPicture(there) && there.getAttribute("src") === record.src ? there : null;
+    return isPicture(there) && digest(there.getAttribute("src") ?? "") === record.src ? there : null;
   }
 
   const fail = (error, more = {}) => ({ ok: false, error, ...more });
@@ -470,7 +483,7 @@
     if (!img) return fail("gone");
     if (!valid(message, hadBefore.get(record.family))) return fail("bad-argument");
     if (CS.island.fenceOf(img)) return fail("fence");
-    if (around(img) !== record.snapshot) return fail("changed", { possible: true, token: tokenFor(img, record.family) });
+    if (digest(around(img)) !== record.snapshot) return fail("changed", { possible: true, token: tokenFor(img, record.family) });
 
     const { attrs, style, paragraph, link, caption } = message;
     const existing = CS.picture.captionOf(img)?.table ?? null;
@@ -505,7 +518,7 @@
     if (!written) return fail("bad-argument");
     if (!report.ok) {
       if (report.error === "changed") return fail("changed", { possible: true, token: tokenFor(img, record.family) });
-      return fail(["fence", "not-restored"].includes(report.error) ? report.error : "not-applied");
+      return fail(["fence", "not-restored", "hidden-style"].includes(report.error) ? report.error : "not-applied");
     }
     const now = report.unchanged ? img : images(document.body)[ahead + within];
     if (!now) return fail("gone");

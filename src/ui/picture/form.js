@@ -293,5 +293,6 @@ const ERRORS = {
   "not-applied": "pictureWinErrNotApplied",
   "not-restored": "pictureWinErrNotRestored",
   "bad-argument": "pictureWinErrBadArgument",
+  "hidden-style": "errorHiddenStyle",
 };
 export const errorName = (code) => (Object.hasOwn(ERRORS, code) ? ERRORS[code] : "pictureWinErrUnknown");

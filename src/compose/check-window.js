@@ -15,7 +15,7 @@
   // Characters of the message without its pictures, above which it is not checked.
   const MOST = Object.freeze({ bytes: 3000000 });
   const STALE = "checkReportFixStale";
-  const DOOR_ERRORS = { "not-applied": "not-applied", "not-restored": "not-restored" };
+  const DOOR_ERRORS = { "not-applied": "not-applied", "not-restored": "not-restored", "hidden-style": "hidden-style" };
 
   // ---- the command of the list: opens the window ----
   CS.commands.register("check.window", {
@@ -147,8 +147,11 @@
     if (!needs || !element) return undefined;
     try {
       if (needs === "columns") return columnWidths(element);
+      // a picture that has no size gets the one it is shown at, as the send check writes it; one that did
+      // not load gets none
       const { naturalWidth: width, naturalHeight: height } = element;
-      return width > 0 && height > 0 ? { width, height } : undefined;
+      if (!(width > 0 && height > 0)) return undefined;
+      return CS.pictureCommands?.fittedSize(element) ?? { width, height };
     } catch (e) {
       console.error(e);
       return undefined;
@@ -337,7 +340,12 @@
   }
 
   if (typeof browser !== "undefined" && browser.runtime?.onMessage) {
-    browser.runtime.onMessage.addListener((message) => (Object.hasOwn(HANDLERS, message?.cs ?? "") ? answer(message) : undefined));
+    browser.runtime.onMessage.addListener((message, sender) => {
+      if (!Object.hasOwn(HANDLERS, message?.cs ?? "")) return undefined;
+      // only the check window of this compose window reads and changes
+      return CS.fromOwnWindow(sender, "ui/check/check.html")
+        .then((own) => (own ? answer(message) : { ok: false, error: "gone" }));
+    });
   }
 
   CS.checkWin = { answer };

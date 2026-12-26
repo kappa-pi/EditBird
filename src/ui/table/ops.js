@@ -263,12 +263,25 @@ const ACTIONS = {
 
 export const actionNames = () => Object.keys(ACTIONS);
 
-export function perform(table, name, args, box, ctx = {}) {
+// What can go on single cells. Everything else takes the rectangle around cells chosen apart.
+export const PER_CELL = new Set(["shading", "borders", "align", "valign", "padding", "headerCell"]);
+
+// cells: the rectangles of cells chosen apart, or nothing.
+export function perform(table, name, args, box, ctx = {}, cells = null) {
   if (!Object.hasOwn(ACTIONS, name) || cellsIn(CS().tableModel.read(table), box).length === 0) {
     return refused("selection");
   }
   if (name === "deleteTable") return ACTIONS.deleteTable();
   if (name === "sort") return sort(table, args ?? {}, box, ctx);
+  if (cells && PER_CELL.has(name)) {
+    return keeping(table, (t) => {
+      for (const one of cells) {
+        const made = ACTIONS[name](t, args ?? {}, one, ctx);
+        if (!made.ok) return made;
+      }
+      return done();
+    }, options(table, ctx));
+  }
   return keeping(table, (t) => ACTIONS[name](t, args ?? {}, box, ctx), options(table, ctx));
 }
 

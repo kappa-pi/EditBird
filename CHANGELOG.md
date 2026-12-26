@@ -22,6 +22,9 @@
 - Character commands work on several selected ranges, letter case on the word at the caret.
 - After a deletion the caret goes to the text that follows.
 - End-to-end suites that run in Thunderbird.
+- A line that holds a hidden style element of another mail can be changed and undone; where undo could not work, the
+  change is refused with the reason.
+- HTML source window: an item, a row or a paragraph that is taken out within a list, a table or a cell goes.
 - Engine for pasting from Word, Excel and PowerPoint: mail-safe HTML in the modes keep, merge and text.
 - Table engine: grid model with spans, structure operations, borders, shading, widths, presets.
 - List engine: bulleted and numbered lists with styles, levels and start numbers in one mail-safe form.

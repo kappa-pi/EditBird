@@ -162,6 +162,23 @@ async function suite() {
     t.ok("open: the own part at the caret is shown", now.scope === "own" && /alpha beta gamma/.test(now.text)
       && /second line/.test(now.text) && !/blockquote/.test(now.text), now);
     t.ok("open: the parts of others are listed after it", now.after.length > 10, now);
+    const at = await inView(view, "const e = d.getElementById('source'); return [e.selectionStart, e.value.slice(e.selectionStart - 1, e.selectionStart + 3)];");
+    t.ok("open: the field's caret stands where the message's caret is", at[0] > 0 && at[1] === "beta", at);
+    // the window at its smallest, with the find bar open: nothing scrolls, the status line is in sight
+    const chrome = view.xulBrowser.ownerDocument.defaultView.top;
+    await press(view, "#open-replace");
+    for (let i = 0; i < 3; i++) {
+      const [w, h] = await inView(view, "return [content.innerWidth, content.innerHeight];");
+      if (Math.abs(w - 480) <= 1 && Math.abs(h - 362) <= 1) break;
+      chrome.resizeBy(480 - w, 362 - h);
+      await sleep(500);
+    }
+    const small = await inView(view, "const r = (id) => Math.round(d.getElementById(id).getBoundingClientRect().bottom); "
+      + "return {view: [content.innerWidth, content.innerHeight], page: d.documentElement.scrollHeight, body: d.body.scrollHeight, "
+      + "status: r('status'), foot: r('cancel'), field: Math.round(d.getElementById('editor').getBoundingClientRect().height)};");
+    t.note("480 x 362 with the replace bar: " + JSON.stringify(small));
+    t.ok("small window: the status line and the buttons are in sight, the page does not scroll",
+      small.page <= small.view[1] && small.body <= small.view[1] && small.foot <= small.view[1] && small.field >= 40, small);
     await run(win, "source.window");
     await sleep(600);
     t.ok("open: a second call does not open a second window", sources().length === 1, sources().length);
@@ -186,6 +203,25 @@ async function suite() {
     eml.push(await sendLaterTo(win, "source-reply"));
     await until(() => !sources().length, "the window to close with the message", 15000);
     t.ok("sent: the source window closes with its compose window", !sources().length);
+  });
+
+  // What is taken out within a list, a table or a paragraph leaves nothing new behind, but it is a change.
+  await step("something is taken out", async () => {
+    for (const [name, own, word, gone] of [
+      ["an item of a list", "<ul><li>alpha</li><li>beta</li><li>last</li></ul>", "alpha", "<li>beta</li>"],
+      ["a row of a table", '<table border="1"><tbody><tr><td>alpha</td></tr><tr><td>beta</td></tr></tbody></table>', "alpha", /<tr>\s*<td>alpha<\/td>\s*<\/tr>/],
+      ["a hidden style element", "<p><style>p{color:red}</style>alpha beta</p>", "alpha", "<style>p{color:red}</style>"],
+    ]) {
+      const { win, parts } = await replyWin(own + "<p>end</p>");
+      await caret(win, word, 1);
+      const view = await open(win), before = bodyHTML(win), was = html(win), quoted = parts();
+      const text = (await page(view)).text;
+      await setText(view, text.replace(gone, ""));
+      const now = await act(view, "#apply");
+      same(`${name}: it is gone, nothing else`, html(win), was.replace(gone, ""));
+      t.ok(`${name}: quote and signature byte-equal`, parts() === quoted && !now.ask, now);
+      undoable(win, name, before);
+    }
   });
 
   await step("hostile edit", async () => {
@@ -654,6 +690,17 @@ async function suite() {
     }
     const a = await open(one), b = await open(two);
     t.ok("two compose windows: a source window each", sources().length === 2 && a !== b, sources().length);
+    // a page of the add-on is answered by its own compose window only
+    const answered = async (view, win, message) => inView(view, "const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(arg.tab, "
+      + "Components.utils.cloneInto(arg.message, page)); return answer.ok ? 'ok' : answer.error;", { tab: await tabOf(win), message });
+    const elsewhere = async (win, message) => background("const answer = await b.tabs.sendMessage(arg.tab, clone(arg.message)); "
+      + "return answer.ok ? 'ok' : answer.error;", { tab: await tabOf(win), message });
+    const read = { cs: "source.read", scope: "own" };
+    const got = [await answered(a, one, read), await answered(a, two, read),
+      await answered(a, two, { cs: "source.apply", scope: "own", token: "x", text: "<p>x</p>", folds: [] }),
+      await elsewhere(one, read)];
+    t.ok("its own compose tab answers the source window; another compose tab, and another page, get gone",
+      got.join() === "ok,gone,gone,gone" && html(two) === "<p>duo text</p>", got);
     await change(a, "uno text", "uno changed");
     await change(b, "duo text", "duo changed");
     await act(b, "#apply");

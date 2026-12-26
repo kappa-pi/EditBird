@@ -319,6 +319,57 @@ async function suite() {
     write(win, "<p>a</p>");
   });
 
+  // A picture with no size at all is a finding with a Fix, as the check before sending counts it.
+  await step("bare picture", async () => {
+    const win = await freshWin();
+    const wide = await csEval(win, "const c = document.createElement('canvas'); c.width = 80; c.height = 40; return c.toDataURL()");
+    write(win, `<p>bare <img src="${wide}" style="max-width: 20px"> here</p>`);
+    await sleep(600);
+    const counted = () => csEval(win, "const r = await CS.sendCheck.presend(); return {kinds: r.pictures.map((x) => x.kind).join(' '), stop: r.stop}");
+    const before = html(win), sent = await counted();
+    const view = await openWindow(win);
+    const index = (await report(win)).findIndex((i) => i.id === "img-size");
+    t.ok("bare picture: found by both, the send is not stopped", index >= 0 && sent.kinds === "bare" && !sent.stop, [index, sent]);
+    await onFinding(view, index, "fix");
+    const img = body(win).querySelector("img");
+    t.ok("bare picture: Fix writes width and height in the natural ratio, one undo step",
+      img.getAttribute("width") === "20" && img.getAttribute("height") === "10" && countUndo(win).n === 1, [html(win).replace(/base64,[^"]+/, "base64,"), countUndo(win).n]);
+    const after = await counted();
+    t.ok("bare picture: no finding left for either", after.kinds === "" && !(await report(win)).some((i) => i.id === "img-size"), after);
+    cmd(win, "cmd_undo");
+    await sleep(100);
+    t.ok("bare picture: undo gives the message before", html(win) === before, sdiff(before, html(win)));
+  });
+
+  // A picture that did not load has no size to write, whatever its address.
+  await step("pictures that did not load", async () => {
+    const win = await freshWin();
+    const ask = (m) => csEval(win, "return CS.checkWin.answer(arg)", m);
+    const addresses = { data: "data:image/png;base64,AAAA", web: "https://pictures.example.invalid/a.png", file: "file:///none/a.png" };
+    const wide = await csEval(win, "const c = document.createElement('canvas'); c.width = 80; c.height = 40; return c.toDataURL()");
+    write(win, Object.entries(addresses).map(([name, src]) => `<p>${name} <img src="${src}" alt="${name}"> x</p>`).join("") + `<p>good <img src="${wide}" alt="good"> x</p>`);
+    await sleep(800);
+    const before = html(win), read = await ask({ cs: "checkWin.read" });
+    const sizes = read.items.flatMap((item, index) => (item.id === "img-size" ? [index] : []));
+    t.ok("not loaded: the pictures without a size are listed", sizes.length === 4, read.items.map((i) => [i.id, i.excerpt]));
+    const answers = [];
+    for (const index of sizes.slice(0, 3)) answers.push(await ask({ cs: "checkWin.fix", token: read.token, index }));
+    t.ok("not loaded: Fix is refused with the reason, the message as before", answers.every((a) => !a.ok && a.error === "refused" && a.key === "checkReportFixMeasure")
+      && html(win) === before && countUndo(win).n === 0, [answers, sdiff(before, html(win))]);
+    const all = await ask({ cs: "checkWin.fixAll", token: read.token, index: sizes[0] });
+    const found = [...body(win).querySelectorAll("img")].map((img) => [img.alt, img.getAttribute("width"), img.getAttribute("height")].join(" "));
+    t.ok("not loaded: Fix all writes the size of the one that loaded and says how many it left", all.ok && all.fixed === 1 && all.left === 3
+      && countUndo(win).n === 1 && JSON.stringify(found) === '["data  ","web  ","file  ","good 80 40"]', [all.ok, all.fixed, all.left, found]);
+    // the stored message; "send anyway" is given, as the window of the check does it
+    body(win).querySelector("[alt=file]").remove(); // the mail program would ask for the file
+    clearUndo(win);
+    await csEval(win, "await CS.sendCheck.report(); return CS.sendCheck.pass()");
+    const path = await sendLaterTo(win, "checkwin_unloaded");
+    const stored = [...readBinary(path).replace(/=\r?\n/g, "").replace(/=3D/g, "=").matchAll(/<img\b[^>]*>/g)]
+      .map(([tag]) => [/ alt="(\w+)"/.exec(tag)?.[1], / width="(\d+)"/.exec(tag)?.[1] ?? null, / height="(\d+)"/.exec(tag)?.[1] ?? null].join(" "));
+    t.ok("not loaded: the stored message has a size on the loaded one only", JSON.stringify(stored) === '["data  ","web  ","good 80 40"]', stored);
+  });
+
   await step("changed", async () => {
     const win = await freshWin();
     write(win, '<p style="font-size: 14px">one</p><p style="font-size: 16px">two</p>');
@@ -380,6 +431,19 @@ async function suite() {
     const viewTwo = await openWindow(two);
     t.ok("two windows: each has its own", checkViews().length === 2 && (await page(viewOne)).rows === 1 && (await page(viewTwo)).rows === 2, checkViews().length);
     const untouched = html(two);
+    // a page of the add-on is answered by its own compose window only
+    const tabIn = (view) => inView(view, "return Number(new content.URL(content.location.href).searchParams.get('tab'));");
+    const tabs = [await tabIn(viewOne), await tabIn(viewTwo)];
+    const answered = (tab, cs) => inView(viewOne, "const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(arg.tab, "
+      + "Components.utils.cloneInto(arg.message, page)); return answer.ok ? 'ok' : answer.error;", { tab, message: { cs } });
+    await extension().wakeupBackground();
+    const back = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    const got = [await answered(tabs[0], "checkWin.read"), await answered(tabs[1], "checkWin.read"),
+      await answered(tabs[1], "checkWin.fixAll"), await inView(back, "const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(arg.tab, "
+      + "Components.utils.cloneInto(arg.message, page)); return answer.ok ? 'ok' : answer.error;", { tab: tabs[0], message: { cs: "checkWin.read" } })];
+    t.ok("two windows: its own compose tab answers the window; another compose tab, and another page, get gone",
+      got.join() === "ok,gone,gone,gone" && html(two) === untouched, got);
+    await press(viewOne, "#again"); // the read above gave a new token, which the page does not have
     await press(viewOne, "#fix-plain");
     t.ok("two windows: a fix stays in its own message", html(two) === untouched && (await report(one)).length === 0);
     // asked again for the same window: it checks again and no second window opens
@@ -397,6 +461,10 @@ async function suite() {
     const win = await freshWin({ subject });
     write(win, several());
     const view = await openWindow(win);
+    const first = (await report(win))[0];
+    await press(view, `#finding-${first.index ?? 0}`);
+    const clicked = await selection(win);
+    t.ok("a click on the finding itself goes to its place", selects(clicked, first.path), [clicked, first.path]);
     await onFinding(view, 0, "show");
     win.goDoCommand("cmd_saveAsDraft");
     const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");

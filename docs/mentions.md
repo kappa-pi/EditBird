@@ -25,7 +25,10 @@ find `ł`, `ø`, `đ`, `ß` and `æ`. `mueller` does not find `Müller`: `muller
 
 Latin letters find a Greek name, and Greek letters a Latin name or an address (`giorg`, `yiorg` find
 Γιώργος; `αλεξ` finds Alexis). Both sides are spelled by sound for this (η, ι, υ, ει, οι are `i`;
-`ch`, `kh` and `h` are χ; `b` is μπ, `d` is ντ or δ; double letters count once). It is for the search
+`ch`, `kh`, `h` and `x` are χ; `h` is also η, each of the first three `h` of a query for itself, so `dhmhtrhs`
+finds Δημήτρης and `nikh` Νίκη; a later `h` is read as the third is; `x` is also ξ; `b` is μπ or β; `d` is ντ or δ;
+`th` is θ, or τη as in `kaith`; `t` finds θ too, but `ch` does not; `ου` is `ou`; a name that starts with οικ is also found with
+`ek` or `ec`, as in Economou; double letters count once). It is for the search
 only: the link takes the name as the address book has it. A match found so stands behind every match
 of the letters as typed. A query with both Greek and Latin letters is searched as typed.
 

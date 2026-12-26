@@ -136,6 +136,23 @@ test("an address the writer does not see is refused, and so is a part that is sh
   }
 });
 
+test("the address of a background picture that is left out is said, wherever it stood", () => {
+  const lost = (html) => model.fromSelection({ ok: true, html }, window).addressLost === true;
+  const cell = (more, text = "t") => `<table><tbody><tr><td ${more}>${text}</td></tr></tbody></table>`;
+  const url = "https://example.com/b.png";
+  for (const html of [
+    cell(`background="${url}"`), `<table background="${url}"><tbody><tr><td>t</td></tr></tbody></table>`,
+    cell(`style="background-image: url(${url})"`), cell(`style="background: url('${url}') no-repeat"`),
+    cell(`style="background-image: URL( '${url}' )"`), `<div style="background: url(${url})">t</div>`,
+    `<ul><li><span style="background-image: url(${url})">t</span></li></ul>`, `x<br><span style="background: url(${url})">y</span><br>`,
+    cell(`background="${url}?a=1&amp;b=2"`), cell(`background="${url}"`, `see ${url}`),
+    `<p><a href="${url}">link</a></p>${cell(`background="${url}"`)}`, cell('background="b"', "a b c"),
+    cell(`style="background-image: url(${PNG})"`), cell('background="javascript:alert(1)"'),
+  ]) assert.equal(lost(html), true, html);
+  for (const html of [cell('background=""'), '<p style="color: red">t</p>', cell('style="background: #ff0000" bgcolor="#ff0000"'),
+    `<p style="font-family: 'url(x)'">t</p>`, `<p>${url}</p>`]) assert.equal(lost(html), false, html);
+});
+
 test("a stored block has no mark of a quote or a signature", () => {
   const out = made("<div class=\"moz-signature\">-- <br>Name</div><blockquote type=\"cite\"><p>q</p></blockquote>");
   assert.doesNotMatch(out.html, /moz-|cite/);
@@ -352,7 +369,8 @@ test("every text that is named exists in both languages, and none is unused", ()
   const code = readdirSync(dir).map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
   const named = new Set([...code.matchAll(/["=](libraryWin[A-Za-z]+)"/g)].map((m) => m[1]));
   assert.deepEqual(Object.keys(LOCALES.el), Object.keys(LOCALES.en));
-  assert.deepEqual([...named].sort(), Object.keys(LOCALES.en).sort());
+  // one text is shared by all windows
+  assert.deepEqual(["errorHiddenStyle", ...named].sort(), Object.keys(LOCALES.en).sort());
   for (const code_ of ["not-ready", "no-selection", "something"]) assert.ok(LOCALES.en[answerError({ error: code_ })]);
   assert.doesNotMatch(code, /innerHTML\s*=|insertAdjacentHTML|outerHTML\s*=|new Function|\beval\(/);
 });

@@ -226,8 +226,18 @@ function storedBlock(block, window) {
 
 // The answer of block.selection as the content of a block.
 export function fromSelection(answer, window) {
-  return storeForm({ html: typeof answer?.html === "string" ? answer.html : "" },
-    { window, pictures: answer?.pictures, sizes: answer?.sizes });
+  const html = typeof answer?.html === "string" ? answer.html : "";
+  const made = storeForm({ html }, { window, pictures: answer?.pictures, sizes: answer?.sizes });
+  // the sanitiser keeps the address of no background: each one that was there is said, not dropped in silence
+  return made.ok && hasBackground(html, window) ? { ...made, addressLost: true } : made;
+}
+
+// Whether an element has the address of a picture in "background" or in its style. A font may be named "url(x)".
+function hasBackground(html, window) {
+  const found = new window.DOMParser().parseFromString(html, "text/html").querySelectorAll("[background], [style]");
+  return [...found].some((el) => el.getAttribute("background")?.trim()
+    || engine().cssText.scan(el.getAttribute("style") ?? "").decls
+      .some(({ name, value }) => /^(?:background|list-style)(?:-image)?$/.test(name) && /url\(\s*["']?[^"')\s]/i.test(value)));
 }
 
 // ---- changes of the store ----

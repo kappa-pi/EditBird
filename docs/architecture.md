@@ -75,6 +75,7 @@ commands do, which is why those are level B.
 | `no-block` | nothing in the selection can take the paragraph format |
 | `command-failed`, `not-applied` | the editor did something else; it was undone |
 | `not-restored` | as above, and undo did not bring the message back |
+| `hidden-style` | the line has a `<style>`, `<meta>`, `<link>`, `<title>` or `<base>` within what changes, so that undo could not take the change back; nothing was changed |
 | `exception` | a fault in the add-on; an insert already made was undone |
 
 - A selection that covers a quote, a forwarded message or a signature acts on every part of it that is
@@ -177,7 +178,7 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.pasteHook` | `compose/paste-hook.js` | `CS.paste`, `CS.sanitize`, `CS.sel`, `CS.state`, `CS.commands` | paste and drop: the listeners, the modes, `paste.next` and `paste.again`; `next()` is the chosen mode, `settled()` waits for a picture file (`docs/paste.md`) |
 | `CS.table.style` | `engine/table-style.js` | `CS.table`, `CS.tableOps` | table styles: apply, apply again, read, clear, validate; the paste engine asks it, when loaded, whether a style mark can be read |
 | `CS.table.model` | `engine/table-models.js` | `CS.table.style`, `CS.out` | saved tables: save, insert, validate, reason, fontStack |
-| `CS.fromOwnWindow` | `compose/own-window.js` | - | whether a message comes from the tool window of this compose tab; the listeners of the picture and table windows ask it first |
+| `CS.fromOwnWindow` | `compose/own-window.js` | - | whether a message comes from the tool window of this compose tab; the listeners of the picture and table windows ask it first, and those of the source, library and Check for Outlook windows too |
 | `CS.tableWin` | `compose/table-window.js` | `CS.door`, `CS.sanitize`, `CS.island`, `CS.cssText`, `CS.tableModel`, `CS.sel`, `CS.commands` | the compose side of the table window: `tableWin.read`, `.apply`, `.insert` (`docs/table-window.md`); the command `table.window` |
 | `CS.check` | `engine/check.js` | `CS.cssText`, `CS.out` | `run(root, {skipFenced})`, the findings of "Check for Outlook" |
 | `CS.style` | `engine/style.js` | `CS.cssText`, `CS.out`, `CS.island`, `CS.char`, `CS.para` | style definitions, apply, read, Normal repairs; see `styles.md` |

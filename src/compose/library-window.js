@@ -403,7 +403,9 @@
     };
   }
 
-  const REPORT = { fence: "fence", "not-applied": "not-applied", "not-restored": "not-restored", changed: "not-applied" };
+  const REPORT = {
+    fence: "fence", "not-applied": "not-applied", "not-restored": "not-restored", changed: "not-applied", "hidden-style": "hidden-style",
+  };
 
   // Replaces the range [a, ao, b, bo] with the block, in one undo step: {ok, steps} or {ok, error}.
   function put(html, text, points) {
@@ -530,11 +532,16 @@
     console.error(e);
     return no("failed");
   };
-  browser.runtime.onMessage.addListener((message) => {
-    if (message?.cs === "block.selection") return selection().catch(failed);
-    if (message?.cs === "block.context") return context().catch(failed);
-    if (message?.cs === "block.insert") return insert(message).catch(failed);
-    return undefined;
+  const HANDLERS = {
+    "block.selection": () => selection(),
+    "block.context": () => context(),
+    "block.insert": (message) => insert(message),
+  };
+  browser.runtime.onMessage.addListener((message, sender) => {
+    if (!Object.hasOwn(HANDLERS, message?.cs ?? "")) return undefined;
+    // only the Quick Parts window of this compose window reads and inserts
+    return CS.fromOwnWindow(sender, "ui/library/library.html", "window")
+      .then((own) => (own ? HANDLERS[message.cs](message) : no("gone"))).catch(failed);
   });
 
   const read = () => browser.storage.local.get("quickParts").then((value) => {

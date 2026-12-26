@@ -72,7 +72,7 @@ export async function composeLink(messenger, windowId, closed) {
 
 const ERRORS = {
   "not-ready": "libraryWinMsgNotReady", "no-answer": "libraryWinMsgNoAnswer", "no-selection": "libraryWinMsgNoSelection", "plain-text": "libraryWinMsgPlainText",
-  "too-large": "libraryWinErrTooBig", "fence": "libraryWinMsgFence", "not-applied": "libraryWinMsgNotApplied",
+  "hidden-style": "errorHiddenStyle", "too-large": "libraryWinErrTooBig", "fence": "libraryWinMsgFence", "not-applied": "libraryWinMsgNotApplied",
   "not-restored": "libraryWinMsgNotRestored", "bad-argument": "libraryWinMsgNotApplied",
 };
 // The name of the sentence for an error answer.

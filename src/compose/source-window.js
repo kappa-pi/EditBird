@@ -16,7 +16,6 @@
 
   const KEPT = 8;
   const SLICE_MS = 100; // of work between two pauses
-  const HEAD = /^(?:BASE|LINK|META|STYLE|TITLE)$/; // the mail program leaves them in a quote
   // One call of the editor cannot be cut into slices: the elements it may take out and put in, and the
   // places of one change.
   const DOOR_ELEMENTS = 40000, DOOR_PLACES = 50;
@@ -106,6 +105,37 @@
     return ranges.length ? CS.island.nodeAt(ranges[0][0], ranges[0][1], false) : null;
   }
 
+  // Where in the text of the run the caret of the message is, or the start of its selection, so that
+  // the window opens there; undefined when it is not in the run. What is read is counted, not the
+  // signs that hold it: tags, comments and the content of style are passed over, an entity is one,
+  // white space is not counted.
+  function placeIn(text, nodes) {
+    const { ranges } = CS.sel.current();
+    if (!ranges.length || !nodes.length) return undefined;
+    const at = CS.sel.rangeOf(ranges[0]), span = document.createRange();
+    span.setStartBefore(nodes[0]);
+    span.setEndAfter(nodes[nodes.length - 1]);
+    if (span.comparePoint(at.startContainer, at.startOffset) !== 0) return undefined;
+    span.setEnd(at.startContainer, at.startOffset);
+    const before = span.cloneContents();
+    for (const e of before.querySelectorAll("style, script, title")) e.remove();
+    const count = before.textContent.replace(/[ \t\r\n\f]/g, "").length;
+    let block = at.startContainer;
+    while (block !== document.body && !CS.island.isBlock(block)) block = block.parentNode;
+    span.setStart(at.startContainer, at.startOffset);
+    span.setEnd(block, block.childNodes.length);
+    const ahead = /^[^ \t\r\n\f]/.test(span.toString());
+    const sign = /<!--[\s\S]*?-->|<(style|script|title)\b[\s\S]*?<\/\1\s*>|<(?:[^>"']|"[^"]*"|'[^']*')*>|&#?\w+;|[^ \t\r\n\f]/gi;
+    let seen = 0, end = 0, found;
+    while (seen < count && (found = sign.exec(text))) {
+      if (found[0][0] === "<") continue;
+      seen += 1;
+      end = sign.lastIndex;
+    }
+    while (ahead && (found = sign.exec(text))) if (found[0][0] !== "<") return found.index;
+    return end;
+  }
+
   function read({ scope, token }) {
     if (scope !== "own" && scope !== "whole") return no("bad-argument");
     if (token !== undefined && !isToken(token)) return no("bad-argument");
@@ -115,7 +145,10 @@
     if (why) return no(why);
     const answer = (found, part) => {
       const made = state(scope, found);
-      return made.ok && token !== undefined ? { ...made, part } : made;
+      if (!made.ok) return made;
+      if (token !== undefined) return { ...made, part };
+      const at = placeIn(made.text, run(found.first, found.last));
+      return at === undefined ? made : { ...made, at };
     };
     if (scope === "whole") return answer(whole(), "same-part");
     // the part the token stood for, when that is certain
@@ -210,9 +243,7 @@
     const root = document.body, parent = CS.island.resolve(path, root);
     const fresh = nodes.map((n) => document.importNode(n, true));
     if (from === to) return CS.door.insert(parent, from, fresh);
-    const first = parent.childNodes[from], last = parent.childNodes[to - 1], island = CS.island.expand(first, last);
-    // such a run can be replaced, but the editor cannot undo it
-    if (CS.island.run(island.first, island.last).some((n) => HEAD.test(n.nodeName))) return { ok: false, error: "not-applied", diff: "head" };
+    const first = parent.childNodes[from], last = parent.childNodes[to - 1];
     const html = root.innerHTML;
     const rep = CS.door.replace([first, last], (view) => { view.replaceChildren(...fresh); }, { fence: entry.kind === "fence" });
     if (!rep.ok || rep.unchanged || !kept) return rep;
@@ -241,7 +272,7 @@
         let place = first, rep = null;
         while (place) {
           rep = attempt(place, kept);
-          place = rep.error === "not-applied" && place.from !== place.to ? widened(place) : null;
+          place = ["not-applied", "hidden-style"].includes(rep.error) && place.from !== place.to ? widened(place) : null;
         }
         if (!rep.ok) {
           console.warn("source.apply: the editor did not take a change", first.entry.kind, rep.error, rep.diff);
@@ -335,5 +366,9 @@
   CS.sourceWindow = { handle };
 
   if (typeof browser === "undefined" || !browser.runtime?.onMessage) return;
-  browser.runtime.onMessage.addListener(handle);
+  browser.runtime.onMessage.addListener((message, sender) => {
+    if (message?.cs !== "source.read" && message?.cs !== "source.apply") return undefined;
+    // only the source window of this compose window reads and changes
+    return CS.fromOwnWindow(sender, "ui/source/source.html").then((own) => (own ? handle(message) : no("gone")));
+  });
 })((globalThis.CS = globalThis.CS || {}));

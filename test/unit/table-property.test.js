@@ -262,7 +262,7 @@ test("150 random sequences of 30 operations keep every table sound", () => {
 });
 
 for (const [rows, cols, limit] of [[50, 20, 200], [100, 50, 500]]) {
-  test(`every operation on ${rows * cols} cells takes under ${limit} ms`, () => {
+  test(`every operation on ${rows * cols} cells stays within a calibrated limit (${limit} ms on a free machine)`, () => {
     const base = tableOf(T.create(window.document, { rows, cols, widthPx: 2000, font: FONT }));
     T.merge(base, { top: 10, left: 3, bottom: 12, right: 5 });
     const one = { top: 25, left: 10, bottom: 25, right: 10 };

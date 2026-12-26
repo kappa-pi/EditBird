@@ -352,7 +352,7 @@ async function saveProperties() {
     $(wrong ?? "name").focus();
     return;
   }
-  say(["libraryWinSaved", answer.block.name]);
+  say(["libraryWinSaved", answer.block.name], made?.addressLost && "libraryWinWithoutAddress");
   reveal(answer.block);
   home();
 }
@@ -397,7 +397,7 @@ async function takeSelection() {
     say(model.refusal(made));
     return null;
   }
-  if (made.lost) say("libraryWinPictureLost");
+  if (made.lost || made.addressLost) say(made.lost && "libraryWinPictureLost", made.addressLost && "libraryWinWithoutAddress");
   return made;
 }
 
@@ -420,7 +420,7 @@ async function replaceContent() {
   });
   if (answer.ok) {
     keepForUndo(old, made);
-    say(["libraryWinSaved", block.name], made.lost && "libraryWinPictureLost");
+    say(["libraryWinSaved", block.name], made.lost && "libraryWinPictureLost", made.addressLost && "libraryWinWithoutAddress");
   } else say(model.refusal(answer.errors[0]));
   previewed = null;
   home();
