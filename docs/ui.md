@@ -294,9 +294,9 @@ Tabs, in this order: the Home tabs, then Insert, then the tab of the picture at 
 
 Mentions have no control: `@` in the text of the message lists names (`docs/mentions.md`).
 
-The popup is at most 600 px high. With a notice shown the Format text tab, the highest, is 564 px in English and
-578 px in Greek; the Styles tab with its whole gallery is 546 px and 574 px. A new row on either tab has to be
-measured in Greek.
+The popup is at most 600 px high. With the longest sentence shown (`errorHiddenStyle`) the Format text tab, the
+highest, is 582 px in English and 598 px in Greek; the Styles tab, whose gallery is then lower, is 554 px and
+594 px. A new row on either tab, and a longer sentence, has to be measured in Greek.
 
 The context menu, under the add-on's name, in the same order (`ui/shared/menu-order.js`): Paste, Copy formatting,
 Paste formatting; Font, Text highlight colour, Clear formatting, Clear all formatting; Alignment,

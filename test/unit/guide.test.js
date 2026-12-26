@@ -30,12 +30,12 @@ test("the guides have the same headings in the same order", () => {
 // not count.
 const MESSAGES = {
   start: /^(?:tab[A-Z]|groupWhole$|composeActionTitle$|extensionName$|pin$)/,
-  paste: /^(?:tab[A-Z]|groupPaste$|paste|mode|optionsPaste)/,
+  paste: /^(?:tab[A-Z]|groupPaste$|groupClipboard$|paste|mode|optionsPaste)/,
   pictures: /^(?:tab[A-Z]|picture)/,
   tables: /^(?:tab[A-Z]|groupTable$|tableWin)/,
   styles: /^(?:tab[A-Z]|style|box|groupBox$)/,
   lists: /^(?:tab[A-Z]|list|legal|groupLegal$)/,
-  painter: /^(?:tab[A-Z]|painter)/,
+  painter: /^(?:tab[A-Z]|groupClipboard$|painter)/,
   quickparts: /^(?:tab[A-Z]|groupQuickParts$|blocks|libraryWin)/,
   mentions: /^mention/,
   replyheader: /^replyHeader/,
@@ -44,7 +44,7 @@ const MESSAGES = {
   check: /^(?:tab[A-Z]|check|send|optionsSendCheck$)/,
   settings: /^(?:options|settingsIo)/,
   different: /^(?:composeActionTitle$|paste|styleAgain$)/,
-  limits: /^(?:recentColors$|tableWin|check|send|mention)/,
+  limits: /^(?:tab[A-Z]|groupWhole$|recentColors$|tableWin|check|send|mention)/,
   nottested: /^$/,
   replaces: /^tab[A-Z]/,
 };
@@ -144,6 +144,10 @@ test("every key the guides name is handled where they name it", () => {
   assert.deepEqual(wrong, []);
   const listed = Object.entries(ELSEWHERE).flatMap(([key, where]) => (where ? Object.keys(where).map((id) => `${key} ${id}`) : [key]));
   assert.deepEqual(listed.filter((entry) => !seen.has(entry)), [], "a key no guide names there");
+});
+
+test("the list of keys and the guides name the same keys", () => {
+  assert.deepEqual(keys(read("docs/keys.md")), keys(guides.en));
 });
 
 test("the guides name the same keys in the same sections", () => {

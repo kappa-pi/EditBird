@@ -27,6 +27,8 @@ body.check .top { display: block; margin: 0 0 0.25rem; }
 body.check > main { flex: 1 1 auto; min-height: 4rem; overflow: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .check ul { list-style: none; margin: 0; padding: 0; }
 .check li { padding: 0.25rem 0.25rem 0.5rem; border-bottom: 1px solid var(--line); }
+/* a click on a finding goes to its place, as its button "Show" does */
+.check li > p { cursor: pointer; }
 .check .row { gap: 0.25rem; }
 .check button { min-height: 1.75rem; padding: 0 0.6rem; }
 .check button[aria-disabled="true"] { opacity: 0.5; }

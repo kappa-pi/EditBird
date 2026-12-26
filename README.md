@@ -75,6 +75,7 @@ The same source gives the same bytes on every build.
 
 ## Documents
 
+- [Keys](docs/keys.md)
 - [Architecture](docs/architecture.md) and [output rules](docs/output-rules.md)
 - [Privacy](PRIVACY.md)
 - [Vendored files](VENDOR.md) and [third-party code](THIRD_PARTY.md)

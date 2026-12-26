@@ -108,3 +108,7 @@ ul { padding-left: 18px; }
 [data-group="review"] { border-top: 1px solid var(--line); }
 /* the longest kind of legal numbering is not cut */
 #legal-scheme { min-width: 7rem; }
+/* The longest sentence, about a hidden style element, and the tab under it fit the 600 px of the popup, in Greek too. */
+body:not(.check, .options) #notice:not(:empty) { font-size: 0.95em; line-height: 1.15; padding-block: 2px; margin-bottom: 2px; }
+body:has(#notice:not(:empty)) #gallery { max-height: 184px; }
+.row.swatches button:not(.swatch) { flex: none; white-space: nowrap; }

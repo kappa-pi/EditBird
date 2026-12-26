@@ -8,12 +8,13 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Open a new message, a reply or a forward in HTML format. The add-on does not change plain-text messages.
 - Press **Format** on the formatting toolbar, or Alt+Shift+A. The panel opens under the button and stays
   open while you work in it.
-- The panel has the tabs **Format text**, **Insert**, **Picture**, **Styles** and **Lists**.
+- The panel has the tabs **Format text**, **Styles**, **Lists**, **Insert** and **Picture**.
 - **Pin**, or Alt+Shift+W, opens the panel in a window of its own beside the message.
 - A right click in the message has many of the commands under **Compose Studio**.
 - Ctrl+Z takes back one action of the add-on in one step.
 - Font, size, colour, highlight, alignment, indents, line spacing and space before and after are under
-  **Format text**. **Whole message** there sets font, size and spacing for all your own text at once.
+  **Format text**. **Whole message** on the **Styles** tab sets font, size and spacing for all your own text
+  at once.
 - Keys: Alt+Shift+L, Alt+Shift+M, Alt+Shift+R and Alt+Shift+J align left, centre, right and justify;
   Alt+Shift+Y highlights in yellow, Alt+Shift+N removes the highlight, Alt+Shift+S strikes through,
   Alt+Shift+X clears the formatting. Ctrl+B, Ctrl+I and Ctrl+U stay as they are.
@@ -25,8 +26,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Text from Word and Excel keeps its own look. Everything else takes the font of your message.
 - Change this on the options page under **Paste from Word**, **Paste from Excel** and
   **Paste from web pages and other mail**: **keep source formatting**, **merge formatting** or **text only**.
-- For one paste only, press first **Insert** > **Paste** > **Keep source**, **Merge** or **Text only**
-  in the row **Next paste**, then paste.
+- For one paste only, press first **Format text** > **Clipboard** > **Keep source**, **Merge** or
+  **Text only** in the row **Next paste**, then paste.
 - Already pasted and not what you wanted? Use the row **Last paste again**, before you type anything else.
 - Word lists arrive as real lists. Numbering such as 1.1. stays as typed text.
 - Hidden rows and columns of Excel are left out.
@@ -49,6 +50,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - There you also set **Alignment**, **Wrap text around the picture**, **Alt text**, **Caption** and **Link**.
 - To have shadow and corners in every mail program, choose **Drawn into the picture** under **Shadow and corners**.
 - Press **Apply** or **OK**; **Reset picture** goes back. Escape closes without applying.
+- A picture that did not load gets no size from any fix or command: put it in again.
 - In the crop frame the arrows move it, Shift and the arrows resize it, Space takes the next handle.
 
 ## Tables <!-- tables -->
@@ -63,6 +65,11 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - **Cells** sets **Shading**, **Alignment**, **Vertical alignment** and **Cell margins**. **Borders** sets the
   **Borders of the selection**. **Size** sets **Column width**, **Table width** and **Row height**.
 - **Styles** has ready looks under **Table style**, and **Saved tables** keeps your own to insert again.
+- You can choose cells apart from each other in the message, with Ctrl and a click, before you open the window.
+  Shading, borders, alignment, cell margins and header cells then go on those cells only. A border on such a
+  cell is also the border of its neighbour on that side.
+- **Merge cells** and the other table actions take the whole block around cells chosen apart, and the window
+  says so. After such an action the whole block is chosen, no longer the single cells.
 - **Apply** shows the result in the message, **OK** also closes. In the window Ctrl+Z and Ctrl+Y undo and redo.
 - The text of the cells is typed in the message, not in this window.
 
@@ -93,7 +100,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 ## Format painter <!-- painter -->
 
 - Put the caret in the text whose look you want.
-- Click the brush button on the **Format text** tab, then select the text that should get the look.
+- Click the brush button under **Format text** > **Clipboard**, then select the text that should get the look.
 - Double-click the brush to paint several places. Escape, or the button again, ends it.
 - Keys: Alt+Shift+G is **Copy formatting**, Alt+Shift+B is **Paste formatting**.
 - A click with only the caret gives the look to the word and its paragraph.
@@ -109,6 +116,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   **Undo delete** brings it back.
 - A part can hold fields such as the date, the recipient's first name or the subject. Other fields are
   asked for when you insert.
+- A part never keeps the address of a background picture; the window says when it left one out.
 - **Export to file…** and **Import from file…** move the library to another computer.
 - The library holds up to 500 parts and 25 MB.
 
@@ -120,7 +128,10 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   **Add a mentioned person to**: **To**, **Cc** or **Do not add**.
 - Backspace behind a mention first cuts it to the first name, then removes it.
 - Removing the last mention of a person also removes the recipient that the mention added.
-- Latin letters find Greek names and the other way round.
+- Latin letters find Greek names and the other way round: x or h for χ, b for β, h for η, ou for ου, th for
+  θ. So nikh and niki both find Νίκη, and t also finds Θανάσης.
+- Digits for letters, such as 8 for θ, and oy for ου are not understood.
+- If an address book could not be read, type the name again a second later.
 - **List names from the address books after @** switches mentions off.
 
 ## Reply header <!-- replyheader -->
@@ -149,11 +160,13 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 
 ## HTML source window <!-- source -->
 
-- **Insert** > **HTML source** > **Edit HTML source**, or Alt+Shift+U.
+- **Format text** > **Edit HTML source**, or Alt+Shift+U. The window opens at the place of your caret.
 - **Show** chooses **Own text only** (the part with the caret) or **Whole message**.
 - **Find** (Ctrl+F), **Replace…** (Ctrl+H), F3 for the next place, **Go to line** (Ctrl+G).
 - Tab indents. To leave the text field press Escape, then Tab.
 - **Check** lists problems, **Apply** writes the change into the message, **OK** also closes.
+- You can take out an item, a row or a paragraph within a list, a table or a cell; one Ctrl+Z in the message
+  brings it back.
 - **Read again** reads the message anew.
 - The window asks before it removes something or changes quoted text or the signature.
 - A message is not sent while the window holds changes that are not applied.
@@ -163,12 +176,18 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Press **Format text** > **Check for Outlook**.
 - The findings are grouped: **Will not arrive**, **May be cut by Gmail**,
   **Will look different in classic Outlook** and **For information**.
-- **Show** takes you to the place, **Fix** repairs one finding, **Fix all that need no measuring** repairs
-  many at once. **Check again** and **Close** end the round.
+- **Show**, or a click on the finding, takes you to the place. **Fix** repairs one finding,
+  **Fix all that need no measuring** repairs many at once. **Check again** and **Close** end the round.
 - Gmail cuts a message above 102 kB; the window shows the size.
 - Quoted and forwarded text is only counted, and the signature gets no **Fix**.
 - When you send, a message with pictures that would not arrive is held: **The message was not sent**, with
   **Go to the picture**, **Remove it**, **Write the sizes**, **Send anyway** and **Cancel**.
+- The same window names pictures without a size. **Write the sizes** gives them one; when some are left, it
+  says how many were written and how many were left. A picture with no size at all does not stop the sending.
+- A picture whose width is in percent is no finding before sending; **Check for Outlook** lists its missing
+  height.
+- A picture sized by its style only is listed by **Check for Outlook**, because classic Outlook needs width and
+  height on the picture itself.
 - Switch this off with **Stop sending a message with pictures that will not arrive** on the options page.
 
 ## Export and import of settings <!-- settings -->
@@ -213,8 +232,12 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - A double click on a picture opens the mail program's own dialog; the picture window opens from the panel
   or the right-click menu.
 - Only pictures held inside the message can be cropped.
-- A picture without a size is sent as it is, unless a command rewrites its part or **Fix** in
-  **Check for Outlook** writes the size.
+- A picture without a size is sent as it is, unless a command rewrites its part, or **Write the sizes** or
+  **Fix** in **Check for Outlook** writes the size.
+- Text copied from another mail can bring hidden style elements with it. Formatting works on such lines and can
+  be undone. In a few places, such as letter case across such an element, the change is refused with the
+  reason: delete the line and type it again on a new line, or take the element out in the HTML source window.
+- **Whole message** on the **Styles** tab takes one Ctrl+Z for each stretch of your own text between quotes.
 - **Fix all that need no measuring** takes one Ctrl+Z for each stretch of your own text between quotes.
 - The source window refuses a change that takes out and puts in more than 40,000 elements together. In a
   quote, a forwarded message or a signature it also refuses a change in more than 50 places, and there each
@@ -234,7 +257,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   of pictures, no tab stops and no double or dotted underline. Comments, formulas, conditional formats,
   tracked changes and text boxes are not kept.
 - A list cannot show 1.1.1. numbering; a list marked a) is shown as a.
-- A screen reader gets no notice of the list of names after @.
+- A screen reader gets no notice of the list of names after @. It reads the list as one text and does not say
+  which name is marked.
 - When a mention adds a person, letters typed in **To** that are not yet a recipient are lost.
 - winmail.dat: the files are not in the attachment bar, there are no invitation buttons, a repeating
   meeting gives only its first date, and a body that is only rich text shows as plain text.

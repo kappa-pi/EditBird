@@ -887,6 +887,22 @@ async function suite() {
       t.ok(lang + ": the popup with a notice fits, each row of swatches is one line", m.height <= m.view && m.view <= 600 && m.wide && m.tops.every((n) => n === 1)
         && !!m.notice && m.condition === 0 && html(win) === quoted, m);
       await closePopup();
+      // the longest sentence there is
+      const hidden = "alpha <style>p{color:red}</style>beta<br>gamma<br>";
+      await fixture(win, hidden);
+      selText(editorDoc(win), "alpha", "beta");
+      view = await openPopup(win);
+      await act(view, ["pick", "case", "upper"]);
+      await sleep(900);
+      for (const tab of ["tab-text", "tab-styles"]) {
+        await act(view, ["click", tab]);
+        await sleep(500);
+        const long = await inView(view, "return {tab: d.querySelector('[role=tab][aria-selected=true]').id, height: d.documentElement.scrollHeight, view: content.innerHeight, notice: d.getElementById('notice').textContent};");
+        t.note("popup, the longest sentence, " + lang + ": " + JSON.stringify(long));
+        t.ok(lang + ": the popup with the longest sentence fits, " + tab, long.tab === tab && long.height <= long.view && long.view <= 600
+          && long.notice.length > 200 && html(win) === hidden, [long, html(win)]);
+      }
+      await closePopup();
     });
   }
 

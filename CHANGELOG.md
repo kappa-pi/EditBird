@@ -22,6 +22,13 @@
 - Character commands work on several selected ranges, letter case on the word at the caret.
 - After a deletion the caret goes to the text that follows.
 - End-to-end suites that run in Thunderbird.
+- The panel has its tabs and groups in the order of an office ribbon: "Format text" with a "Clipboard" group, "Styles",
+  "Lists", "Insert", "Picture". The context menu has the same order.
+- One set of colours for the panel and every window, light and dark; under a theme with colours of its own the colours
+  of the system are used.
+- Escape closes every window. Every control and scroll area has a name for a screen reader. `docs/keys.md` lists every key.
+- Guides in English and Greek, and a README with every permission and where it is used.
+- The permission `clipboardRead` is no longer asked for: the add-on sees only what is pasted.
 - A line that holds a hidden style element of another mail can be changed and undone; where undo could not work, the
   change is refused with the reason.
 - HTML source window: an item, a row or a paragraph that is taken out within a list, a table or a cell goes.

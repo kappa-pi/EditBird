@@ -18,11 +18,11 @@ only while the message has the keyboard.
 | Alt+Shift+N | Remove highlight |
 | Alt+Shift+S | Strikethrough |
 | Alt+Shift+X | Clear formatting |
-| Alt+Shift+L, M, R, J | Align left, centre, right, justify |
+| Alt+Shift+L, Alt+Shift+M, Alt+Shift+R, Alt+Shift+J | Align left, centre, right, justify |
 | Alt+Shift+G | Format painter: copy |
 | Alt+Shift+B | Format painter: paint |
 | Ctrl+Shift+N | Normal style |
-| Alt+Shift+1, 2, 3 | Heading 1, 2, 3 |
+| Alt+Shift+1, Alt+Shift+2, Alt+Shift+3 | Heading 1, 2, 3 |
 | Alt+Shift+U | Edit HTML source |
 
 Ctrl+Alt is left alone: it is AltGr on Greek and other keyboards.
@@ -49,12 +49,12 @@ Commands of the mail program that the add-on answers itself (from a key, a menu 
 
 | Command | What the add-on does | When the mail program's own command runs |
 |---|---|---|
-| Bold, italic, underline, strikethrough, subscript, superscript | The add-on's command, on a selection | Only a caret, plain text, or a selection wholly in quoted text or signature |
+| Bold (Ctrl+B), italic (Ctrl+I), underline (Ctrl+U), strikethrough, subscript, superscript | The add-on's command, on a selection | Only a caret, plain text, or a selection wholly in quoted text or signature |
 | Bulleted list, numbered list, indent, outdent | The add-on's list command | Quoted text or signature; indent and outdent outside a list |
 | Redo | Refused after an insert that was taken back because it came out wrong | Every other time |
 
 The add-on also watches for keys only to forget which cell or picture was right-clicked; it takes none
-of them. Paste, drop, copy and cut are not taken by key: see [paste.md](paste.md).
+of them. Paste (Ctrl+V), drop, copy and cut are not taken by key: see [paste.md](paste.md).
 
 ## The panel and the windows
 
@@ -64,7 +64,11 @@ of them. Paste, drop, copy and cut are not taken by key: see [paste.md](paste.md
 - Escape first does the nearest thing: puts back what was typed or browsed in a field or list, closes
   a menu, a question, or the find bar, ends the format painter. Otherwise it closes the panel or the
   window. The message does not change; a window with changes of its own asks before it drops them.
-- In the HTML source field Tab indents. Escape, then Tab, leaves the field.
+- On the Styles tab Shift+F10 or the menu key opens the options of the style that has the keyboard.
+- In the HTML source field Tab indents. Escape, then Tab, leaves the field. In that window Ctrl+F finds,
+  Ctrl+H replaces, F3 goes to the next place (with Shift to the one before) and Ctrl+G goes to a line.
+- In the table window and the picture window Ctrl+Z and Ctrl+Y undo and redo what was done in the window.
+- In the list of the Quick Parts window Enter inserts the part, F2 opens its properties and Delete deletes it.
 - In the frame of the picture window the arrows move it, Shift with the arrows resizes it, Ctrl takes
   10 px at a time and Space goes to the next handle.
 
