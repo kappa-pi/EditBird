@@ -181,6 +181,16 @@ engine's own reduced form (`CS.paste.fallback`), else the text of the clip.
 A table above 2,000 cells is inserted at once like any other, without a question; the notice `html-size`
 reports the size of the result.
 
+A paste is one run of the script, from the event to the end of the insertion. Measured in Betterbird 153
+with cells as Excel writes them: 1,000 cells 0.3 to 0.4 s, 2,200 cells 0.8 to 0.9 s, 5,000 cells 1.1 to
+1.2 s, 10,000 cells 1.5 to 2.1 s, 15,000 cells 2.7 s, 20,000 cells 3.6 s, 30,000 cells 5.5 s, 40,000 cells
+9 s; 4,000 paragraphs of Word 1.2 s. The mail program asks about a script of an add-on that runs for 5
+seconds (`dom.max_ext_content_script_run_time`); the question came at 40,000 cells and not at 30,000. After
+"Continue" the paste is finished and everything goes on. After "Stop script" the message is as it was, and
+the compose scripts of the add-on answer nothing more in that window: no command, no paste, and the message
+did not go out in 45 s, since the check before sending gets no answer. Saving as a draft goes on, and a new
+window has the add-on again. `test/e2e/paste.js` fails when 2,011 cells take more than half of the limit.
+
 ### Pictures
 
 `data:` addresses stay, with or without `filename=`. A picture that the clip names by a `file:`

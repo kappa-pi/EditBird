@@ -194,8 +194,5 @@
     "downloads.open",
     "addressBooks",
     "unlimitedStorage"
-  ],
-  "optional_permissions": [
-    "clipboardRead"
   ]
 }

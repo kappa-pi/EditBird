@@ -5,8 +5,8 @@ Compose Studio collects no data.
 - Nothing leaves your machine. The add-on sends nothing to its authors or to anyone else: no
   statistics, no error reports, no remote code, no remote resources of its own.
 - Clipboard content is held in memory only, for the paste that is being done. It is never stored,
-  logged or sent. Reading the clipboard from a menu needs an optional permission that is asked for
-  at first use; you can refuse it.
+  logged or sent. The add-on has no permission to read the clipboard by itself: it sees what you
+  paste, when you paste it.
 - Settings, and later your own styles and text blocks, are kept in the add-on's local storage
   inside your mail profile.
 - The address books are read, on your machine only, while you type an @mention: the matching names and

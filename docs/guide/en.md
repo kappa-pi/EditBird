@@ -1,0 +1,276 @@
+# Compose Studio: guide
+
+For Thunderbird and Betterbird 153 or newer. Words in bold are the words on the screen. A way through
+the panel is written as tab > group > button. The guide in Greek is [el.md](el.md).
+
+## Getting started <!-- start -->
+
+- Open a new message, a reply or a forward in HTML format. The add-on does not change plain-text messages.
+- Press **Format** on the formatting toolbar, or Alt+Shift+A. The panel opens under the button and stays
+  open while you work in it.
+- The panel has the tabs **Format text**, **Insert**, **Picture**, **Styles** and **Lists**.
+- **Pin**, or Alt+Shift+W, opens the panel in a window of its own beside the message.
+- A right click in the message has many of the commands under **Compose Studio**.
+- Ctrl+Z takes back one action of the add-on in one step.
+- Font, size, colour, highlight, alignment, indents, line spacing and space before and after are under
+  **Format text**. **Whole message** there sets font, size and spacing for all your own text at once.
+- Keys: Alt+Shift+L, Alt+Shift+M, Alt+Shift+R and Alt+Shift+J align left, centre, right and justify;
+  Alt+Shift+Y highlights in yellow, Alt+Shift+N removes the highlight, Alt+Shift+S strikes through,
+  Alt+Shift+X clears the formatting. Ctrl+B, Ctrl+I and Ctrl+U stay as they are.
+- Quoted text, a forwarded message and your signature are not changed by a command.
+
+## Paste from Word and Excel <!-- paste -->
+
+- Copy in Word, Excel, PowerPoint, a web page or a mail, and paste into the message with Ctrl+V as usual.
+- Text from Word and Excel keeps its own look. Everything else takes the font of your message.
+- Change this on the options page under **Paste from Word**, **Paste from Excel** and
+  **Paste from web pages and other mail**: **keep source formatting**, **merge formatting** or **text only**.
+- For one paste only, press first **Insert** > **Paste** > **Keep source**, **Merge** or **Text only**
+  in the row **Next paste**, then paste.
+- Already pasted and not what you wanted? Use the row **Last paste again**, before you type anything else.
+- Word lists arrive as real lists. Numbering such as 1.1. stays as typed text.
+- Hidden rows and columns of Excel are left out.
+- A picture or drawing that the clipboard does not give is replaced by a box, and a notice says so.
+- A very large Excel range makes a large message; see Check for Outlook below. It also takes time: about
+  2 seconds for 10,000 cells and 4 seconds for 20,000 cells were measured.
+- With more than about 30,000 cells, or fewer on a slow computer, the mail program may say that a script
+  of the add-on makes it unresponsive. Choose Continue, and the paste is finished.
+
+## Pictures <!-- pictures -->
+
+- Insert a picture with the mail program's Insert menu, or paste it.
+- Select the picture and open the **Picture** tab: **Border**, **No border**, **Shadow**, **Corners (px)**,
+  **Width**, **Height**, **Keep the ratio** and **Original size**.
+- Under **Border**, keep a border you like with **Name** and **Save border**, and use it again from
+  **Saved borders**.
+- Classic Outlook does not show **Shadow** and rounded corners that are written as a style.
+- **Picture** > **Edit picture…** opens the picture window: crop, **Rotate left 90°**, **Flip horizontal**,
+  **Scale (% of original)**, **Resolution**, **Format** and **JPEG quality (1 to 100)**.
+- There you also set **Alignment**, **Wrap text around the picture**, **Alt text**, **Caption** and **Link**.
+- To have shadow and corners in every mail program, choose **Drawn into the picture** under **Shadow and corners**.
+- Press **Apply** or **OK**; **Reset picture** goes back. Escape closes without applying.
+- In the crop frame the arrows move it, Shift and the arrows resize it, Space takes the next handle.
+
+## Tables <!-- tables -->
+
+- **Insert** > **Table** > **New table…**: pick the size on the grid, or type **Rows** and **Columns**, choose
+  **Width** and **Start from**, then press **Insert**.
+- Put the caret in a table and press **Insert** > **Table** > **Table properties…**.
+- The window has the tabs **Layout**, **Cells**, **Borders**, **Size** and **Styles**.
+- **Layout**: **Insert above**, **Insert below**, **Insert left**, **Insert right**, **Delete rows**,
+  **Delete columns**, **Merge cells**, **Split cell**, **Unmerge**, **Distribute rows**,
+  **Distribute columns**, **Sort…**, **Header row**, **Header cell** and **Delete table**.
+- **Cells** sets **Shading**, **Alignment**, **Vertical alignment** and **Cell margins**. **Borders** sets the
+  **Borders of the selection**. **Size** sets **Column width**, **Table width** and **Row height**.
+- **Styles** has ready looks under **Table style**, and **Saved tables** keeps your own to insert again.
+- **Apply** shows the result in the message, **OK** also closes. In the window Ctrl+Z and Ctrl+Y undo and redo.
+- The text of the cells is typed in the message, not in this window.
+
+## Styles <!-- styles -->
+
+- Open the **Styles** tab and click **Normal**, **No Spacing**, **Title**, **Subtitle**, **Heading 1**,
+  **Heading 2**, **Heading 3**, **Quote**, **Intense Quote**, **Code**, **Emphasis** or **Strong**.
+- Keys: Ctrl+Shift+N for **Normal**, Alt+Shift+1, Alt+Shift+2 and Alt+Shift+3 for the headings.
+- Enter at the end of a heading goes back to **Normal**.
+- **Style options** (also a right click on a style, or Shift+F10) has **Change to match selection**,
+  **Apply again to all**, **Rename** and **Delete**.
+- Format a piece of text, type a name in the name field and press **New style from selection**.
+- **Back to Normal** removes the style.
+- **Borders and shading** puts a box around paragraphs: choose the sides, **Line**, **Width**, **Colour**,
+  **Shading** and **Padding (pt)**, then **Apply box**. **Remove box** takes it away.
+
+## Lists <!-- lists -->
+
+- **Lists** > **Bullets** or **Numbering**, then choose the look under **Kind**.
+- Tab goes a level in and Shift+Tab a level out, as do **Level in** and **Level out**.
+- Enter on an empty sub-item goes one level out; Backspace at the start of an item works as in Word.
+- **Start at**, **Restart at 1** and **Continue numbering** control the numbers.
+- **Multi-level scheme** sets the look of all levels together.
+- For contract numbering such as 1.1.1. use **Legal numbering**: choose under **Numbers**, then press
+  **Number**. These numbers are typed text.
+- After you add or delete numbered paragraphs, press **Renumber**. **Remove numbers** takes them away.
+
+## Format painter <!-- painter -->
+
+- Put the caret in the text whose look you want.
+- Click the brush button on the **Format text** tab, then select the text that should get the look.
+- Double-click the brush to paint several places. Escape, or the button again, ends it.
+- Keys: Alt+Shift+G is **Copy formatting**, Alt+Shift+B is **Paste formatting**.
+- A click with only the caret gives the look to the word and its paragraph.
+- It works from one message window to another.
+
+## Quick Parts <!-- quickparts -->
+
+- Select text you use often, then **Insert** > **Quick Parts** > **Save selection to Quick Parts**.
+  Give a name, a **Short name** without spaces and a **Category**.
+- To insert: type the short name and press F3, or open **Insert** > **Quick Parts** > **Quick Parts…**.
+- In the window use **Search**, then **Insert** or **Insert and close**.
+- **Properties…** (F2), **Replace with selection**, **Duplicate** and **Delete** manage a part;
+  **Undo delete** brings it back.
+- A part can hold fields such as the date, the recipient's first name or the subject. Other fields are
+  asked for when you insert.
+- **Export to file…** and **Import from file…** move the library to another computer.
+- The library holds up to 500 parts and 25 MB.
+
+## Mentions <!-- mentions -->
+
+- Type @ and at least one letter. A list of names from your address books opens at the caret.
+- Move with the arrows, take a name with Enter, Tab or a click. Escape closes the list.
+- The person is added to the **To** line, unless you choose otherwise on the options page under
+  **Add a mentioned person to**: **To**, **Cc** or **Do not add**.
+- Backspace behind a mention first cuts it to the first name, then removes it.
+- Removing the last mention of a person also removes the recipient that the mention added.
+- Latin letters find Greek names and the other way round.
+- **List names from the address books after @** switches mentions off.
+
+## Reply header <!-- replyheader -->
+
+- A reply or forward in HTML starts with a header block as in Outlook: From, Sent, To, Cc and Subject,
+  under a line. It takes the place of the line "On ... wrote:".
+- On the options page, under **Reply header**: **Outlook header in replies** and
+  **Outlook header in forwards**.
+- **Language of the header** is **as the original message** or a language you choose.
+- **Date of the header** is **long, as Outlook writes it**, **year-month-day and time** or
+  **long, in the format of this computer**.
+- The first Ctrl+Z brings back the line of the mail program.
+- Drafts you open again, forwards as attachment and plain-text messages are left alone.
+
+## winmail.dat <!-- winmail -->
+
+- Some Outlook users send a message that arrives as one file, winmail.dat. The add-on shows what is in it
+  under **Restored from winmail.dat**.
+- **Files** lists the attachments, with **Save**, **Open** and **Save all**.
+- A file that could run a program is saved only after a question and is not opened.
+- On the options page: **Show what a winmail.dat holds**, and **In the message**: **show it at once** or
+  **show a line with a button**.
+- A reply quotes the restored text. A forward gets the files as attachments; the winmail.dat is taken off
+  only when everything in it could be taken, otherwise it stays on the forward.
+- The stored message is not changed.
+
+## HTML source window <!-- source -->
+
+- **Insert** > **HTML source** > **Edit HTML source**, or Alt+Shift+U.
+- **Show** chooses **Own text only** (the part with the caret) or **Whole message**.
+- **Find** (Ctrl+F), **Replace…** (Ctrl+H), F3 for the next place, **Go to line** (Ctrl+G).
+- Tab indents. To leave the text field press Escape, then Tab.
+- **Check** lists problems, **Apply** writes the change into the message, **OK** also closes.
+- **Read again** reads the message anew.
+- The window asks before it removes something or changes quoted text or the signature.
+- A message is not sent while the window holds changes that are not applied.
+
+## Check for Outlook before sending <!-- check -->
+
+- Press **Format text** > **Check for Outlook**.
+- The findings are grouped: **Will not arrive**, **May be cut by Gmail**,
+  **Will look different in classic Outlook** and **For information**.
+- **Show** takes you to the place, **Fix** repairs one finding, **Fix all that need no measuring** repairs
+  many at once. **Check again** and **Close** end the round.
+- Gmail cuts a message above 102 kB; the window shows the size.
+- Quoted and forwarded text is only counted, and the signature gets no **Fix**.
+- When you send, a message with pictures that would not arrive is held: **The message was not sent**, with
+  **Go to the picture**, **Remove it**, **Write the sizes**, **Send anyway** and **Cancel**.
+- Switch this off with **Stop sending a message with pictures that will not arrive** on the options page.
+
+## Export and import of settings <!-- settings -->
+
+- Open the options page of the add-on and go to **Export and import settings** at the end.
+- Under **What to export:** tick **Options**, **Text styles**, **Table styles**, **Saved tables**,
+  **Picture borders** and **Quick Parts**, then press **Export**.
+- On the other computer press **Choose a file…**. Look at the preview.
+- For each part choose **Add to what I have**, **Replace what I have** or **Do not import**.
+- Where a name is the same but the content differs, choose **Keep mine**,
+  **Take the one from the file** or **Keep both**.
+- Window positions and recent colours are not exported.
+- Other choices on the page: **Language of the add-on** and **The Format button opens**.
+- Shortcuts are changed in the Add-ons Manager of the mail program: gear menu, Manage Extension Shortcuts.
+
+## What is different from Outlook <!-- different -->
+
+- There is no ribbon fixed to the window. The panel is a popup under the **Format** button, or a window of
+  its own that you place beside the message.
+- A click outside the popup closes it. Use the pinned window when you format a lot.
+- Table, picture, check, source and Quick Parts have their own windows.
+- There is no button that appears next to a paste: choose with **Next paste** or **Last paste again**.
+- A style is not live: after you change a style, press **Apply again to all**. Ctrl+Z does not take back
+  the change to the stored style itself.
+- A box around paragraphs is a table of one cell.
+- Contract numbering is typed text; Enter does not number the new paragraph.
+- Links, symbols and the page colour are done by the mail program's own menus.
+
+## Known limits <!-- limits -->
+
+- No docked ribbon.
+- Tables: no AutoFit, no dragging of borders with the mouse, no text direction, no repeated header row,
+  no switch for banded columns or a last column (there is a ready look **Banded columns**).
+- No paste as picture.
+- A picture copied from a received message does not arrive. It keeps an address in your own mail folder, and
+  that address shows the path of the folder. **Check for Outlook** does not list it, but when you send, the
+  message is held and the picture is named: press **Remove it** and insert the picture again as a file.
+- If you choose Stop script while a very large paste is running, nothing is pasted. The add-on then no longer
+  works in that message window, and sending the message from it does not finish. Save it as a draft, close
+  the window and open the draft.
+- **Recent colours** holds text colours and colours typed in the table window, not highlight colours.
+- A double click on a picture opens the mail program's own dialog; the picture window opens from the panel
+  or the right-click menu.
+- Only pictures held inside the message can be cropped.
+- A picture without a size is sent as it is, unless a command rewrites its part or **Fix** in
+  **Check for Outlook** writes the size.
+- **Fix all that need no measuring** takes one Ctrl+Z for each stretch of your own text between quotes.
+- The source window refuses a change that takes out and puts in more than 40,000 elements together. In a
+  quote, a forwarded message or a signature it also refuses a change in more than 50 places, and there each
+  place needs its own Ctrl+Z.
+- A very long change in the source window takes time: 8 to 18 seconds were measured for 8,000 paragraphs.
+  The window shows that it is working.
+- After a change in a quote the source can have one more line break behind the quote. The message looks the
+  same.
+- The source window is not in the right-click menu. If the add-on is updated or loaded again while the
+  window is open, it closes and changes not applied are lost.
+- A forwarded message keeps its winmail.dat when not everything in it could be taken.
+- No command changes anything inside quoted text, a forwarded message or a signature. Three things can:
+  the reply header, the restored winmail.dat text in a reply, and the source window after it has asked.
+- With the dark mode of Windows and the setting mail.dark-reader.enabled, bright fills of quoted table
+  cells are removed when the reply opens, and they are missing in the sent mail.
+- Shapes, SmartArt, charts and equations do not come across as such. There is no text behind or in front
+  of pictures, no tab stops and no double or dotted underline. Comments, formulas, conditional formats,
+  tracked changes and text boxes are not kept.
+- A list cannot show 1.1.1. numbering; a list marked a) is shown as a.
+- A screen reader gets no notice of the list of names after @.
+- When a mention adds a person, letters typed in **To** that are not yet a recipient are lost.
+- winmail.dat: the files are not in the attachment bar, there are no invitation buttons, a repeating
+  meeting gives only its first date, and a body that is only rich text shows as plain text.
+
+## Not tested <!-- nottested -->
+
+- Thunderbird itself: the add-on was tested in Betterbird 153 only.
+- How real Outlook and Gmail show the messages.
+- A real paste from the system clipboard out of Word and Excel.
+- A screen reader.
+- A press of a real mouse for the format painter.
+
+## Which add-ons this replaces <!-- replaces -->
+
+Keep an old add-on until you have seen that Compose Studio does what you used it for.
+
+- Font Size px/pt: covered are size in pt, line spacing and both for the whole message. Not covered: a size
+  or a line spacing typed in px.
+- Textmarker: covered are highlight and removing it. Not covered: highlight colours among the recent colours,
+  leaving out a space at the end of the selection, sounds, and keys for colours other than Alt+Shift+Y.
+- copia_formato_texto: covered by the format painter.
+- Image Border Editor: covered are width, line, colour, removing a border, rounded corners, shadow and
+  saved borders.
+- ExcelHTML Fixer and Excel2Mail: covered are pasting with the look of Excel, three paste modes and undo.
+  Not covered: single switches for sizes, fills, borders, column width, row spacing and no wrapping.
+- Table Border and Table Formatter: covered are borders, ready looks and removing a look.
+- Easy Table Editor: covered are new tables, rows and columns, merge and split, fill, alignment, padding,
+  header cell and saved tables; rows, columns or the whole table are selected in the table window. Not
+  covered: column width and row height by dragging, and its saved models are not read. Bold and text
+  colour of cells are set in the message with **Format text**.
+- HTML Source Editor and ThunderHTMLedit: covered by the source window, also for quoted text. Not covered:
+  colours for tags in the source, and a source tab inside the message window.
+- Quicktext and Clippings: covered are snippets, categories and fields. Not covered: scripts, a key for one
+  part, and reading their files.
+- LookOut (fix version): covered is reading winmail.dat inside the message. Not covered: what Known limits
+  says about winmail.dat.
+- @Contact Mention: covered by Mentions.
+- changeQuote: covered is the Outlook header in replies and forwards. Not covered: header lines of your own
+  and plain-text messages.
