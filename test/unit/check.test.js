@@ -64,6 +64,7 @@ test("the output rules a recipient would notice, and not the harmless ones", () 
     "color-hex": "<p style=\"color: red\">x</p>",
     "img-size": "<img src=\"cid:a\">",
     "address-local": "<a href=\"file:///x\">x</a>",
+    "address-mail": "<img width=\"1\" height=\"1\" src=\"mailbox:///invented?number=1\">",
     "ui-markup": "<p contenteditable=\"true\">x</p>",
     "class-format": "<p class=\"MsoNormal\">x</p>",
     "line-height-exact": "<p style=\"line-height: 12pt\">x</p>",

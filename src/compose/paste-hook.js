@@ -241,6 +241,20 @@
 
   const tell = (result) => browser.runtime?.sendMessage({ cs: "report", result }).catch((e) => console.error(e));
 
+  // Cleaning runs in one piece, and the mail program asks to stop a script that runs for 5 s. A paste
+  // whose cleaning would take more than about 1.5 s is left to the mail program. The time follows the
+  // number of elements, most of all of table cells; the characters are only a last bound. The
+  // measurements are in docs/paste.md. What a data: address carries is not cleaned.
+  const MOST = { elements: 14000, cells: 8000, chars: 5000000 };
+  function tooLarge(clip, mode) {
+    if (mode === "text" || !clip.html) return false;
+    const html = clip.html.replace(/data:[^"'\s>)]*/g, "data:");
+    if (html.length > MOST.chars) return true;
+    const { elements, cells } = CS.paste.countElements(html);
+    return elements > MOST.elements || cells > MOST.cells;
+  }
+  const LEFT_LARGE = { ok: true, steps: 0, notice: "paste-large", error: null };
+
   // A paste or drop that the add-on does itself: the answer goes to the panel.
   function take(event, clip, mode, range) {
     event.preventDefault();
@@ -263,13 +277,6 @@
     waiting = { clip, before: snapshot(), saved: CS.sel.save() };
   }
 
-  // The mode chosen for the next paste is used up by it, whether the add-on takes that paste or not.
-  function chosenOnce() {
-    const chosen = nextMode;
-    nextMode = null;
-    return chosen;
-  }
-
   function onPaste(event) {
     if (!event.clipboardData || isPlain()) return;
     const s = getSelection();
@@ -277,7 +284,14 @@
     let range = s.getRangeAt(0).cloneRange();
     if (fenced(range)) return;
     const clip = readClip(event.clipboardData);
-    const mode = takenAs(clip, chosenOnce());
+    const mode = takenAs(clip, nextMode);
+    // not prevented: the mail program pastes it, and a chosen mode stays for the next paste
+    if (mode && tooLarge(clip, mode)) {
+      tell(LEFT_LARGE);
+      return;
+    }
+    // used up by this paste, whether the add-on takes it or not
+    nextMode = null;
     if (!mode) {
       if (clip.html || clip.plain) leave(clip);
       return;
@@ -298,7 +312,12 @@
     const point = document.caretPositionFromPoint(event.clientX, event.clientY);
     if (!point || !document.body.contains(point.offsetNode) || CS.island.fenceOf(point.offsetNode)) return;
     const clip = readClip(event.dataTransfer);
-    const mode = takenAs(clip, chosenOnce());
+    const mode = takenAs(clip, nextMode);
+    if (mode && tooLarge(clip, mode)) {
+      tell(LEFT_LARGE);
+      return;
+    }
+    nextMode = null;
     if (!mode) return;
     const range = document.createRange();
     range.setStart(point.offsetNode, point.offset);
@@ -321,6 +340,7 @@
   function again(mode) {
     const kept = last;
     if (!kept || kept.after !== snapshot()) return answer("no-clip");
+    if (tooLarge(kept.clip, mode)) return { ...answer(null), notice: "paste-large-again" };
     if (!takeBack(kept)) return answer("not-applied");
     CS.sel.restore(kept.saved);
     const s = getSelection(), range = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;

@@ -42,6 +42,23 @@ test("the two packages differ only in manifest.json, by update_url", async () =>
   assert.deepEqual(hosted, JSON.parse(text(atn["manifest.json"])));
 });
 
+test("the licence and the list of third-party code are in both packages", async () => {
+  for (const { name, bytes } of await build()) {
+    const files = unzipSync(bytes);
+    for (const file of ["LICENSE", "THIRD_PARTY.md"]) {
+      assert.deepEqual(files[file], new Uint8Array(await readFile(`${srcDir}/../${file}`)), `${name}: ${file}`);
+    }
+  }
+});
+
+test("the English texts are British", async () => {
+  const en = JSON.parse(await readFile(`${srcDir}/_locales/en/messages.json`, "utf8"));
+  // a name in quotation marks is written as the mail program writes it
+  for (const [key, { message }] of Object.entries(en)) {
+    assert.doesNotMatch(message.replace(/“[^”]*”/g, ""), /\b(center|color|gray)/i, key);
+  }
+});
+
 test("every file the manifest names is in the package", async () => {
   const [, atn] = (await build()).map((p) => unzipSync(p.bytes));
   const manifest = JSON.parse(text(atn["manifest.json"]));
@@ -94,7 +111,7 @@ test("the compose scripts run as classic scripts in the manifest order", async (
 
 test("the package holds the source files byte for byte", async () => {
   const [, atn] = (await build()).map((p) => unzipSync(p.bytes));
-  for (const name of Object.keys(atn)) {
+  for (const name of Object.keys(atn).filter((n) => n !== "LICENSE" && n !== "THIRD_PARTY.md")) {
     assert.equal(sha256(atn[name]), sha256(await readFile(`${srcDir}/${name}`)), name);
   }
 });

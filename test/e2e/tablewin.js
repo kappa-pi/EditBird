@@ -289,6 +289,82 @@ async function suite() {
     t.ok("new table, window open: it goes in after the paragraph of the caret", d.querySelectorAll("p")[1].nextElementSibling?.nodeName === "TABLE", body(win).slice(-400));
   });
 
+  await step("Table properties with the new-table window open", async () => {
+    const win = await fixture(MESSAGE);
+    const d = editorDoc(win);
+    const into = (node, at) => {
+      win.focus();
+      d.defaultView.getSelection().collapse(node, at);
+    };
+    const paragraph = () => into(d.querySelector("p").firstChild, 1);
+    const cell = () => into(d.querySelector("td").firstChild, 1);
+    const formShown = (view) => waitFor(() => inView(view, "return shown(d.getElementById('new-rows'));"), "the new-table form", 8000, 100);
+    paragraph();
+    const view = await openWindow(win, { fresh: true });
+    await formShown(view);
+    cell();
+    await csEval(win, "return CS.commands.run('table.window')");
+    const took = await waitFor(async () => { const p = await page(view); return p.cells.length === 6 && p; }, "the table at the caret", 8000, 100)
+      .catch(() => page(view));
+    t.ok("new-table window, caret in a table: Table properties shows that table", took.cells.length === 6 && tableViews().length === 1, took);
+    paragraph();
+    await csEval(win, "return CS.commands.run('table.window', {fresh: true})");
+    await formShown(view);
+    // no Enter: that would insert the table
+    await inView(view, "for (const id of ['new-rows', 'new-cols']) { const e = d.getElementById(id); e.focus(); e.value = '1'; "
+      + "for (const kind of ['input', 'change']) e.dispatchEvent(new content.Event(kind, {bubbles: true})); } await rest();");
+    const one = await inView(view, "return d.querySelector('.new .size').textContent;");
+    t.ok("new table of one cell: row and column are said as one", one === "1 row, 1 column", one);
+    cell();
+    await csEval(win, "return CS.commands.run('table.window')");
+    const said = await waitFor(async () => { const p = await page(view); return p.notice && p; }, "the window to say something", 8000, 100)
+      .catch(() => page(view));
+    const kept = await inView(view, "return {shown: shown(d.getElementById('new-rows')), rows: d.getElementById('new-rows').value, cols: d.getElementById('new-cols').value};");
+    t.ok("new-table window with numbers typed: a sentence, and nothing is lost",
+      /set up is still here/.test(said.notice) && kept.shown && kept.rows === "1" && kept.cols === "1", { said, kept });
+  });
+
+  await step("Table properties with the window open on another table", async () => {
+    const second = TABLE.replace(/>([abc])([12])</g, ">$1$2-second<");
+    const win = await fixture(MESSAGE + second);
+    const d = editorDoc(win), view = await openWindow(win);
+    const into = (n) => {
+      win.focus();
+      d.defaultView.getSelection().collapse(d.querySelectorAll("table")[n].querySelector("td").firstChild, 1);
+    };
+    const properties = () => csEval(win, "return CS.commands.run('table.window')");
+    const holds = (p) => p.cells.join(" ").includes("-second");
+    const before = body(win);
+    into(1);
+    await properties();
+    const took = await waitFor(async () => { const p = await page(view); return holds(p) && p; }, "the other table", 8000, 100)
+      .catch(() => page(view));
+    t.ok("window on a table, unchanged, caret in another: Table properties shows that table",
+      holds(took) && tableViews().length === 1 && body(win) === before, took);
+    await press(view, "pick(0); tab('cells'); type('shading-hex', '#ffcc00');");
+    into(0);
+    await properties();
+    const said = await waitFor(async () => { const p = await page(view); return p.notice && p; }, "the window to say something", 8000, 100)
+      .catch(() => page(view));
+    t.ok("window with a change not applied, caret in another table: it keeps its table and says so",
+      holds(said) && /another table/.test(said.notice) && body(win) === before, said);
+    await inView(view, "const b = d.getElementById('apply'); content.setTimeout(() => b.click(), 0);");
+    await waitFor(() => body(win).includes("#ffcc00"), "the change", 10000, 50).catch(() => null);
+    await sleep(200);
+    const tables = d.querySelectorAll("table");
+    t.ok("window with a change not applied: Apply then writes it, to the table it was made on",
+      tables[1].innerHTML.includes("#ffcc00") && !tables[0].innerHTML.includes("#ffcc00"), body(win).slice(-600));
+    // a value typed in a field and not yet taken is a change too
+    await press(view, "pick(0); tab('cells'); const e = d.getElementById('shading-hex'); e.focus(); e.value = '#00aa55'; "
+      + "e.dispatchEvent(new content.Event('input', {bubbles: true}));");
+    into(0);
+    await properties();
+    await sleep(1500);
+    const kept = await inView(view, "return d.getElementById('shading-hex').value;");
+    t.ok("window with a value typed and not yet taken: it keeps its table and the value", holds(await page(view)) && kept === "#00aa55",
+      { kept, page: await page(view) });
+  });
+
   // the caret, or the start of the selection, as the text of its cell or paragraph and the offset
   const caretAtNow = (win) => {
     const s = editorDoc(win).defaultView.getSelection(), n = s.anchorNode, el = n.nodeType === 1 ? n : n.parentElement;
@@ -717,6 +793,41 @@ async function suite() {
     const filled = [...d.querySelectorAll("td")].filter((c) => c.style.backgroundColor).map((c) => c.textContent);
     t.ok("cells apart: shading goes on the chosen cells only", filled.join() === "a1,c2", filled);
     oneStep("cells apart", win, before);
+  });
+
+  await step("cells chosen apart, 300 % text in Greek", async () => {
+    const win = await fixture(MESSAGE);
+    await csEval(win, "await browser.storage.local.set({settings: {language: 'el'}})");
+    try {
+      const d = editorDoc(win), selection = d.defaultView.getSelection();
+      selection.removeAllRanges();
+      for (const td of [d.querySelectorAll("td")[0], d.querySelectorAll("td")[5]]) {
+        const range = d.createRange();
+        range.selectNode(td);
+        selection.addRange(range);
+      }
+      await sleep(100);
+      const view = await openWindow(win);
+      view.xulBrowser.browsingContext.textZoom = 3;
+      await sleep(900);
+      const seen = await inView(view, "return {view: content.innerHeight, lang: d.documentElement.lang, main: d.querySelector('main').clientHeight, "
+        + "note: Math.round(d.getElementById('notice').getBoundingClientRect().height)};");
+      // a small window: the header and the foot stay, what does not fit scrolls between them
+      const top = view.xulBrowser.ownerDocument.defaultView.top, was = [top.outerWidth, top.outerHeight];
+      top.resizeTo(700, 450);
+      await sleep(900);
+      const small = await inView(view, "const r = (e) => e.getBoundingClientRect(); const tab = d.querySelector('[role=tab]'); d.activeElement?.blur(); tab.focus(); "
+        + "await new Promise((x) => content.setTimeout(x, 150)); return {view: content.innerHeight, page: d.documentElement.scrollHeight, "
+        + "tab: [Math.round(r(tab).top - r(d.querySelector('header')).bottom), Math.round(r(tab).bottom)], foot: Math.round(r(d.querySelector('.foot')).bottom)};");
+      top.resizeTo(...was);
+      view.xulBrowser.browsingContext.textZoom = 1;
+      t.note("300 % Greek, cells apart: " + JSON.stringify({ ...seen, small }));
+      t.ok("300 % text, small window: a tab with the keyboard is below the header, the foot in sight without scrolling the window",
+        seen.lang.startsWith("el") && small.page <= small.view + 1 && small.foot <= small.view + 1 && small.tab[0] >= -1 && small.tab[1] <= small.view, small);
+      t.ok("300 % text: a long note leaves the tabs a usable height (a quarter of the window or more)", seen.main >= seen.view / 4, seen);
+    } finally {
+      await csEval(win, "await browser.storage.local.remove('settings')");
+    }
   });
 
   // A refusal of the sort: the form comes back with the reason and with what was chosen.

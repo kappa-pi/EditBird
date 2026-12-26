@@ -108,3 +108,8 @@ select[size] { width: 100%; }
 @media (max-width: 44rem) and (max-height: 30rem) {
   .look { max-height: max(40vh, 9rem); }
 }
+
+/* At every size, also with large text: preview and controls stay below the header, and what does not
+   fit scrolls. A long note scrolls in itself, so the tabs keep their height. */
+main { overflow: auto; grid-template-rows: minmax(9rem, 1fr); }
+#notice { max-height: 2.5rem; overflow: auto; }

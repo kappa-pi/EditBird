@@ -454,11 +454,11 @@ function pictureTab() {
         select("picture-style", "pictureLineStyle", ...PICTURE_BORDER_STYLES.map((s) => named(s, `pictureLine_${s}`))),
         labelled("pictureColor", field("picture-color", "pictureColor", border, { "class": "hex" }))),
       h("div", { class: "row" },
-        button("picture-border", "pictureBorder", word("apply"), border),
+        button("picture-border", "pictureBorder", word("pictureBorderApply"), border),
         button("picture-border-none", "pictureBorderNone", word("pictureBorderNone"), () => run("picture.border", { none: true }))),
       h("div", { class: "row" },
         labelled("pictureSaved", select("picture-saved", "pictureSaved")),
-        button("picture-saved-apply", "pictureSavedApply", word("apply"), () => {
+        button("picture-saved-apply", "pictureSavedApply", word("pictureBorderApply"), () => {
           const found = borders.find((b) => b.name === document.getElementById("picture-saved").value);
           if (found) run("picture.border", found.border);
         }),

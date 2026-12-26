@@ -87,3 +87,10 @@ ul.parts li { color: var(--quiet); border: 1px dashed var(--line); border-radius
 }
 /* a long sentence about a part wraps, so that nothing of it is cut off */
 ul.parts li { white-space: normal; overflow-wrap: anywhere; }
+
+/* A very low window: the source keeps five lines; what else does not fit, the page scrolls to. */
+@media (max-height: 26rem) {
+  main:has(#notice:not(:empty)) { height: auto; min-height: 100%; }
+  main:has(#notice:not(:empty)) #editor { flex: 1 0 7.25rem; min-height: 7.25rem; }
+  #notice { max-height: 3em; overflow: auto; }
+}

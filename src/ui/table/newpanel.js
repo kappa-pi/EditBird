@@ -28,6 +28,12 @@ export function createNewPanel(api) {
   const rows = count("new-rows", "tableWinNewRows", MOST.rows, "rows");
   const cols = count("new-cols", "tableWinNewColumns", MOST.cols, "cols");
 
+  // one row or one column is said as one
+  const sizeOf = (r, c) => {
+    if (r === 1) return c === 1 ? msg("tableWinSizeOneOne") : msg("tableWinSizeOneRow", c);
+    return c === 1 ? msg("tableWinSizeOneColumn", r) : msg("tableWinSizeOf", r, c);
+  };
+
   const cells = [];
   const picker = h("div", { "class": "picker", "role": "grid", "data-i18n-label": "tableWinPicker" });
   for (let r = 1; r <= PICKER.rows; r += 1) {
@@ -62,7 +68,7 @@ export function createNewPanel(api) {
     for (const { cell, r, c } of cells) {
       cell.setAttribute("aria-selected", String(r <= toRow && c <= toCol));
     }
-    size.textContent = msg("tableWinSizeOf", toRow, toCol);
+    size.textContent = sizeOf(toRow, toCol);
   }
 
   function paint() {
@@ -78,7 +84,7 @@ export function createNewPanel(api) {
       + Math.min(chosen.cols, PICKER.cols) - 1;
     cells.forEach(({ cell, r, c }, i) => {
       cell.tabIndex = i === stop ? 0 : -1;
-      cell.title = msg("tableWinSizeOf", r, c);
+      cell.title = sizeOf(r, c);
       cell.setAttribute("aria-label", cell.title);
     });
   }
@@ -152,6 +158,9 @@ export function createNewPanel(api) {
     element,
     paint,
     focus: () => picker.querySelector('button[tabindex="0"]')?.focus(),
+    // something was set up: it would be lost if the window went to another table
+    touched: () => rows.value !== "2" || cols.value !== "5" || chosen.rows !== 2 || chosen.cols !== 5
+      || kind.value !== "line" || start.value !== "preset:grid",
     // { ok, html, table } or { ok: false, reason }
     build: () => buildTable(window, spec(), api.context()),
     setModels(found) {

@@ -288,7 +288,8 @@
       if (armed.mode !== "idle") setTimeout(selected, 0);
     }, true);
     document.addEventListener("keydown", (event) => {
-      if (armed.mode === "idle") return;
+      // while an input method composes, every key is its own
+      if (armed.mode === "idle" || event.isComposing) return;
       if (event.key === "Escape") {
         event.preventDefault();
         act({ type: "esc" });

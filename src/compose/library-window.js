@@ -555,6 +555,7 @@
   // F3, as in Outlook: taken only when a known short name stands before the caret.
   document.addEventListener("keydown", (event) => {
     if (event.key !== "F3" || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.defaultPrevented) return;
+    if (event.isComposing) return;
     const found = shortName();
     if (!found) return;
     event.preventDefault();

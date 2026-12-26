@@ -127,6 +127,12 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     return take(fresh ? { ...answer, table: null } : answer);
   }
 
+  // Whether the caret is in a table that is not the one of this window.
+  async function elsewhere() {
+    const answer = await call({ cs: "tableWin.other", token });
+    return answer.ok && answer.other === true;
+  }
+
   // The table around the one that is open.
   async function loadOuter() {
     const answer = await call({ cs: "tableWin.read", token, outer: true });
@@ -222,6 +228,7 @@ export function createSession(window, send, { waitMs = WAIT_MS, onLate = () => {
     get context() { return { font, lineWidthPx, cell, cellTo, apart }; },
     load,
     loadOuter,
+    elsewhere,
     // The compose side says that the table or its window went away. The copy stays.
     lose(what) { lost = what; },
     found,

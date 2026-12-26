@@ -497,9 +497,32 @@ export async function start() {
     fresh = true;
     await load();
   }
+  // "Table properties" was chosen while this window is open: with the form for a new table, or with
+  // another table than the one at the caret, it takes the table at the caret. What was set up in the
+  // form, and changes not applied, also a value typed and not yet taken, are not thrown away: the
+  // window says so instead.
+  async function show() {
+    while (running || state.loading) await (running ?? new Promise((resolve) => setTimeout(resolve, 50)));
+    if (state.closed || session.lost === "window") return;
+    if (session.mode === "new") {
+      if (newPanel.touched() || shell.inert) {
+        say("tableWinShowDirty");
+        return;
+      }
+    } else if (session.mode === "edit") {
+      if (!(await session.elsewhere()) || state.closed) return;
+      if (session.dirty() || shell.inert || document.querySelector("input[data-typed]")) {
+        say("tableWinShowOther");
+        return;
+      }
+    }
+    fresh = false;
+    await load();
+  }
   browser.runtime.onMessage?.addListener((message) => {
     if (message?.tab !== tabId) return;
     if (message.cs === "tableWin.fresh") startNew();
+    if (message.cs === "tableWin.show") show();
     if (message.cs === "tableWin.found") back(message.token);
     if (message.cs === "tableWin.gone" && (message.what === "table" || message.what === "window")) lose(message.what);
   });

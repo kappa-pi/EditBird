@@ -96,7 +96,7 @@ async function suite() {
     const r = await run(win, "message.format", FORMAT);
     await sleep(80);
     const SET = "font-family: Georgia, 'Times New Roman', serif; font-size: 13pt; line-height: 1.5";
-    t.ok("message format: one step a run", r.ok && r.steps === 2 && steps(win) === 2 && r.notice === "fence", [r, steps(win)]);
+    t.ok("message format: one step a run", r.ok && r.steps === 2 && steps(win) === 2 && r.notice === "fence" && r.warnings?.join() === "format-steps", [r, steps(win)]);
     const p = (x, m = "") => "<p style=\"" + m + SET + "\">" + x + "</p>";
     const Z = "margin-top: 0pt; margin-bottom: 0pt; ";
     const above = p("alpha <span style=\"color: #ff0000\">beta</span>") + "<table border=\"1\"><tbody><tr><td style=\"" + SET + "\">aa</td><td style=\"" + SET + "\">"

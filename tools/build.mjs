@@ -3,7 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// Packs src/ into two reproducible packages in dist/.
+// Packs src/, with the licence files of the repository, into two reproducible packages in dist/.
 // The only difference between them is update_url in manifest.json.
 
 import { createHash } from "node:crypto";
@@ -18,6 +18,8 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 // in every time zone.
 const FIXED_TIME = new Date(2000, 0, 1, 0, 0, 0);
 const SKIP = /^(\..*|Thumbs\.db|desktop\.ini)$/i;
+// Stand beside src/ and go into each package: the terms of this add-on and of the code it ships.
+const TERMS = ["LICENSE", "THIRD_PARTY.md"];
 
 async function listFiles(dir, prefix = "") {
   const names = [];
@@ -43,6 +45,7 @@ export async function buildPackages({ srcDir, updateUrl, version }) {
   for (const name of await listFiles(srcDir)) {
     files[name] = new Uint8Array(await readFile(join(srcDir, name)));
   }
+  for (const name of TERMS) files[name] = new Uint8Array(await readFile(join(srcDir, "..", name)));
   const manifest = JSON.parse(new TextDecoder().decode(files["manifest.json"]));
   if (manifest.version !== version) {
     throw new Error(`manifest version ${manifest.version} and package version ${version} differ`);

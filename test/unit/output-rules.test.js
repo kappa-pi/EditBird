@@ -67,6 +67,8 @@ const CASES = {
     `<img width="1" height="1" src="data:image/png;base64,${"A".repeat(200000)}">`],
   "address-local": ["error", "<img width=\"1\" height=\"1\" src=\"blob:abc\">",
     "<img width=\"1\" height=\"1\" src=\"cid:a@example.com\">"],
+  "address-mail": ["error", "<img width=\"1\" height=\"1\" src=\"imap://invented@example.invalid/INBOX/1\">",
+    "<a href=\"imap://invented@example.invalid/INBOX/1\">x</a>"],
   "data-cs": ["error", "<p data-cs-work=\"1\">x</p>",
     "<p data-cs-style=\"quote\" data-cs-num=\"1\">x</p>"],
   "mso-only": ["error", "<p style=\"mso-pagination: none\">x</p>",

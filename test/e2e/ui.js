@@ -599,6 +599,15 @@ async function suite() {
     t.ok("painter: Escape in the panel ends it", await painter(win) === "idle", await painter(win));
   });
 
+  await step("Escape in the name of a new style", async () => {
+    await act(pin, ["click", "tab-styles"]);
+    await inView(pin, "const e = d.getElementById('style-name'); e.focus(); e.value = 'Invented'; "
+      + "e.dispatchEvent(new content.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));");
+    await sleep(700);
+    const left = await inView(pin, "return d.getElementById('style-name').value;").catch((e) => String(e));
+    t.ok("pinned: Escape empties a typed style name first, the window stays", left === "" && !!panelView(true), left);
+  });
+
   // ---- the "Picture" tab ----
   await step("picture tab", async () => {
     const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4oKAARww4OQDxpwwBoePZqAAAAABJRU5ErkJggg==";
@@ -648,6 +657,8 @@ async function suite() {
     t.ok("picture tab: a border is saved under a name", kept.length === 1 && kept[0].name === "thin" && (await values("picture-saved"))[0] === "thin", kept);
     await act(pin, ["click", "picture-border-none"]);
     await sleep(900);
+    const label = await inView(pin, "return d.getElementById('picture-saved-apply').textContent;");
+    t.ok("picture tab: the button of a saved border says what it applies", label === "Apply border", label);
     await act(pin, ["click", "picture-saved-apply"]);
     await waitFor(() => style() === had, "the saved border", 5000, 50).catch(() => null);
     t.ok("picture tab: the saved border is put on", style() === had, [style(), had]);
@@ -858,7 +869,7 @@ async function suite() {
   for (const [lang, number, points] of [["en", "10.5", "8 pt"], ["el", "10,5", "8 στ."]]) {
     await step("popup " + lang, async () => {
       closeAll();
-      await background("await b.storage.local.set(clone({settings: {language: arg, open: 'popup'}, recentColors: ['#ff0000']}));", lang);
+      await background("await b.storage.local.set(clone({settings: {language: arg, open: 'popup'}, recentColors: ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#804000', '#408000']}));", lang);
       await sleep(600);
       win = await freshWin();
       await fixture(win, "<p>alpha beta gamma</p>", [["font.size", { pt: 10.5 }]]);
@@ -894,13 +905,27 @@ async function suite() {
       view = await openPopup(win);
       await act(view, ["pick", "case", "upper"]);
       await sleep(900);
-      for (const tab of ["tab-text", "tab-styles"]) {
+      for (const tab of ["tab-text", "tab-insert", "tab-picture", "tab-styles", "tab-lists"]) {
         await act(view, ["click", tab]);
         await sleep(500);
         const long = await inView(view, "return {tab: d.querySelector('[role=tab][aria-selected=true]').id, height: d.documentElement.scrollHeight, view: content.innerHeight, notice: d.getElementById('notice').textContent};");
         t.note("popup, the longest sentence, " + lang + ": " + JSON.stringify(long));
         t.ok(lang + ": the popup with the longest sentence fits, " + tab, long.tab === tab && long.height <= long.view && long.view <= 600
-          && long.notice.length > 200 && html(win) === hidden, [long, html(win)]);
+          && long.notice.length > 150 && html(win) === hidden, [long, html(win)]);
+        // every sentence the line can hold, one after another: the tallest is found by measuring
+        const worst = await inView(view, "const all = await (await content.fetch('/_locales/' + arg + '/messages.json')).json(); "
+          + "const line = d.getElementById('notice'), was = line.textContent, page = d.documentElement; "
+          + "const list = Object.entries(all).filter(([k]) => /^(error|notice)/.test(k)).map(([k, v]) => [k, v.message.replace(/\\$\\d/g, '30')]); "
+          + "const measure = (text) => { line.textContent = text; return page.scrollHeight; }; "
+          + "const sized = list.map(([k, text]) => [measure(text), k, text]).sort((a, b) => b[0] - a[0] || b[2].length - a[2].length); "
+          + "const two = measure(sized[0][2] + ' ' + sized[1][2]); "
+          + "const tops = new Set([...d.querySelectorAll('#recent button')].map((e) => Math.round(e.getBoundingClientRect().top))).size; "
+          + "const recent = d.querySelectorAll('#recent button').length; measure(was); "
+          + "return {sentences: list.length, height: sized[0][0], key: sized[0][1], two, recent, tops, view: content.innerHeight};", lang);
+        t.note("popup, every sentence, " + lang + ", " + tab + ": " + JSON.stringify(worst));
+        t.ok(lang + ": the tallest sentence leaves 16 px or more, eight recent colours in one line, " + tab, worst.sentences > 40
+          && worst.height <= 584 && worst.view <= 600 && (tab !== "tab-text" || (worst.recent === 8 && worst.tops === 1)), worst);
+        t.ok(lang + ": two sentences together do not make the popup scroll, " + tab, worst.two <= 600, worst);
       }
       await closePopup();
     });

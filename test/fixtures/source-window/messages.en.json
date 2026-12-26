@@ -383,6 +383,9 @@
   "sourceWinRuleHtmlSize": {
     "message": "The HTML is above 90 kB; some mail programs cut long messages."
   },
+  "sourceWinRuleAddressMail": {
+    "message": "A picture points into the mail folders of this computer."
+  },
   "sourceWinRuleAddressLocal": {
     "message": "An address points to this computer."
   },

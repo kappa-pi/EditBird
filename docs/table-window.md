@@ -189,6 +189,17 @@ Errors: `not-ready`, `plain-text`, `fence` (the table is quoted text or part of 
 (more than 3,000,000 characters, 1000 rows, 63 columns or 5000 places), `too-deep` (nested deeper than
 the command layer takes).
 
+### `tableWin.other`
+
+| Argument | |
+|---|---|
+| `token` | of the read, or of the last apply |
+
+Answer: `{ok: true, other}`. `other` is `true` when the table clicked or holding the caret is not the table
+of the token. It gives no token. "Table properties…", chosen while the window is open on a table, asks
+this: a window with nothing to lose then reads the table at the caret; one with changes not applied
+keeps its table and says so.
+
 ### `tableWin.apply`
 
 | Argument | |

@@ -77,6 +77,9 @@
   "checkReportAddressLocal": {
     "message": "This points to a file on your computer. The recipient will not get it."
   },
+  "checkReportAddressMail": {
+    "message": "It is only on this computer and will not arrive."
+  },
   "checkReportUiMarkup": {
     "message": "This content works only on your computer or is removed on the way. It will not arrive as you see it."
   },

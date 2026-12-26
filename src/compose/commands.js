@@ -607,7 +607,8 @@
         if (!rep.ok && rep.error !== "fence") return fail(rep.error, steps);
         steps += outcome(rep).steps;
       }
-      return { ...done(steps), notice: fenced ? "fence" : null };
+      // text on both sides of a quote is one step a run: said, so that one Ctrl+Z is not taken for all
+      return { ...done(steps), notice: fenced ? "fence" : null, ...(steps > 1 ? { warnings: ["format-steps"] } : {}) };
     },
   });
 

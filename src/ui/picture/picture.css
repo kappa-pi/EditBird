@@ -79,3 +79,8 @@ footer.row { justify-content: flex-end; }
 #question > div { background: var(--back); border: 1px solid var(--line); border-radius: 0.5rem; padding: 1rem; max-width: 30rem; }
 /* the ring lies on the picture's white, in dark too */
 #frame:focus-visible { outline-color: #1a53a8; }
+
+/* A crop handle lies on the picture: its ring has two colours, one of which is seen on every ground. */
+:root:root .handle:focus-visible { background: #000000; border: 0.125rem solid #ffffff; outline: 0.125rem solid #000000; outline-offset: 0; }
+/* A field that takes the keyboard comes into view clear of the bar of buttons. */
+@media (min-width: 40.0625rem) { html { scroll-padding-bottom: 6rem; } }

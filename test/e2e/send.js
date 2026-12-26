@@ -431,5 +431,24 @@ async function suite() {
     t.note(`Send Later of that message until it is stored: ${Date.now() - t0} ms (with the waits of the test)`);
   });
 
+  await step("a compose side that does not answer", async () => {
+    // the largest message of the suites: the text of "time", 1,000 cells and a picture of 4 MB
+    const line = "<p style=\"margin: 0pt 0pt 6pt\">The quick brown fox jumps over the lazy dog and back again, <b>twice</b>.</p>\n";
+    const cells = "<table><tbody>" + "<tr><td>a</td><td>b</td><td>c</td><td>d</td><td>e</td></tr>".repeat(200) + "</tbody></table>";
+    const big = await open(line.repeat(3000) + cells);
+    const healthy = await csEval(big, "const img = document.createElement('img'); img.setAttribute('src', 'data:image/png;base64,' + 'A'.repeat(5592408)); "
+      + "img.setAttribute('width', '4'); img.setAttribute('height', '3'); document.body.append(img); "
+      + "const out = []; for (let i = 0; i < 3; i += 1) { const t0 = performance.now(); await CS.sendCheck.presend(); out.push(Math.round(performance.now() - t0)); } return out;");
+    t.note(`a healthy check of the largest message, 3 runs, ms: ${healthy.join(" ")}`);
+    t.ok("the wait for the check is at least ten times a healthy answer", Math.max(...healthy) * 10 <= 10000, healthy);
+    const win = await open("<p>mine</p>");
+    await csEval(win, "CS.sendCheck.presend = () => new Promise(() => {}); return true;");
+    const t0 = Date.now();
+    const path = await sendLaterTo(win, "send-unanswered");
+    const took = Date.now() - t0;
+    t.ok("a compose side that does not answer: after the time limit the message is stored, unchecked",
+      took >= 9000 && took < 30000 && readBinary(path).includes("mine"), took);
+  });
+
   return t.result({ eml });
 }

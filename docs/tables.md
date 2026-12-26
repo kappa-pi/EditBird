@@ -245,3 +245,9 @@ nested tables (their text stays, a line per row), `id`, `class`, `!important`
 declarations, CSS outside the list, negative lengths (except `text-indent`), lengths in `em`,
 `rem` or per cent, and addresses other than `http`, `https`
 and `mailto`.
+
+## Empty cells
+
+When a command has to put a whole table back (letter case over two cells beside a hidden element is
+one such case), a cell that was empty (`<td></td>`) comes back as `<td><br></td>`: an empty cell
+without anything to stand on does not survive an insert. It looks the same.

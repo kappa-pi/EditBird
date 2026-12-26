@@ -4,31 +4,8 @@
 
 /* The popup and the pinned window. Also the options page. */
 
-:root {
-  color-scheme: light dark;
-  --back: #f9f9fb;
-  --field: #ffffff;
-  --text: #15141a;
-  --quiet: #5b5b66;
-  --line: #c8c8d0;
-  --hover: #e8e8ee;
-  --on: #cfe0fb;
-  --accent: #1f5fbf;
-  --note: #fff3c4;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --back: #23222b;
-    --field: #2f2e39;
-    --text: #fbfbfe;
-    --quiet: #bfbfc9;
-    --line: #55545f;
-    --hover: #3d3c48;
-    --on: #2d4a7c;
-    --accent: #8ab4f8;
-    --note: #4d431c;
-  }
-}
+/* The colours: ../shared/theme.css. */
+:root { color-scheme: light dark; }
 
 body { margin: 0; padding: 2px 8px; width: 360px; background: var(--back); color: var(--text); font: message-box; }
 body[data-pinned], body.options { width: auto; min-width: 260px; }
@@ -112,3 +89,8 @@ ul { padding-left: 18px; }
 body:not(.check, .options) #notice:not(:empty) { font-size: 0.95em; line-height: 1.15; padding-block: 2px; margin-bottom: 2px; }
 body:has(#notice:not(:empty)) #gallery { max-height: 184px; }
 .row.swatches button:not(.swatch) { flex: none; white-space: nowrap; }
+
+/* The recent colours are one line whatever their number; the notice never makes the popup scroll. */
+.row:has(> #recent) { flex-wrap: nowrap; }
+#recent { flex: 1; flex-wrap: nowrap; min-width: 0; margin-top: 0; }
+#notice { max-height: 5.6em; overflow: auto; }

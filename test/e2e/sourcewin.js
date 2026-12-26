@@ -224,6 +224,71 @@ async function suite() {
     }
   });
 
+  await step("the advice for a hidden element", async () => {
+    const text = (win) => editorDoc(win).body.textContent;
+    const shapes = [
+      ["a style within the selection", "alpha <style>p{color:red}</style>beta<br>gamma<br>", "<style>p{color:red}</style>",
+        (win) => selText(editorDoc(win), "alpha", "beta"), "font.case", { mode: "upper" }],
+      ["a meta at the start of the next line", 'alpha beta<br><meta name="x">gamma<br>', '<meta name="x">',
+        (win) => caretAt(editorDoc(win), "beta", 1), "para.align", { value: "center" }],
+    ];
+    for (const [name, own, element, pick, id, args] of shapes) {
+      // "take the element out in the window HTML source"
+      let win = (await replyWin(own + "<p>end</p>")).win;
+      pick(win);
+      await sleep(60);
+      const refused = await csEval(win, "return await CS.commands.run(arg.id, arg.args)", { id, args });
+      t.ok(`${name}: refused as hidden-style`, refused.error === "hidden-style", [refused, html(win)]);
+      await caret(win, "alpha", 1);
+      const view = await open(win);
+      const shown = (await page(view)).text;
+      await change(view, shown.includes(element) ? element : element.replace(";", ""), "");
+      await act(view, "#apply");
+      await closeSources();
+      pick(win);
+      await sleep(60);
+      const after = await csEval(win, "return await CS.commands.run(arg.id, arg.args)", { id, args });
+      t.ok(`${name}: with the element taken out in the source window the change is made`,
+        !html(win).includes(element) && after.ok && after.steps >= 1, [after, html(win)]);
+      // "delete the line and type it again": tried, to know whether it could be advised
+      win = (await replyWin(own + "<p>end</p>")).win;
+      const d = editorDoc(win);
+      selText(d, "alpha", "beta");
+      win.goDoCommand("cmd_delete");
+      await sleep(100);
+      typeText(win, "alpha beta");
+      await sleep(150);
+      selText(editorDoc(win), "alpha", "beta");
+      const again = await csEval(win, "return await CS.commands.run(arg.id, arg.args)", { id, args });
+      t.note(`${name}, typed again: ${JSON.stringify([again.error ?? "made", text(win), html(win).slice(0, 200)])}`);
+    }
+  });
+
+  await step("480 x 360 in Greek with the longest sentence", async () => {
+    await background("await b.storage.local.set(clone({settings: {language: 'el'}}));");
+    try {
+      const { win } = await replyWin();
+      await caret(win, "beta", 1);
+      const view = await open(win);
+      const outer = chromeOf(String(await tabOf(win)));
+      outer.resizeTo(480, 360);
+      await sleep(900);
+      const seen = await inView(view, "const all = await (await content.fetch('/_locales/el/messages.json')).json(); "
+        + "const long = Object.entries(all).filter(([k]) => k.startsWith('sourceWin') && !k.startsWith('sourceWinRule')).map(([, v]) => v.message).sort((a, b) => b.length - a.length)[0]; "
+        + "const $ = (id) => d.getElementById(id); $('notice').textContent = long; await new Promise((r) => content.setTimeout(r, 300)); "
+        + "const e = $('source'), line = parseFloat(content.getComputedStyle(e).lineHeight); "
+        + "const out = {lang: d.documentElement.lang, view: [content.innerWidth, content.innerHeight], sentence: long.length, lines: +(e.clientHeight / line).toFixed(1)}; "
+        + "for (const id of ['parts-before', 'parts-after']) { const l = $(id); l.scrollIntoView({block: 'nearest'}); const b = l.getBoundingClientRect(); "
+        + "out[id] = l.hidden ? null : {items: l.children.length, high: Math.round(b.height), seen: b.top >= -1 && b.bottom <= content.innerHeight + 1}; } return out;");
+      t.note("source window 480 x 360: " + JSON.stringify(seen));
+      const lists = [seen["parts-before"], seen["parts-after"]].filter(Boolean);
+      t.ok("480 x 360, Greek, longest sentence: five lines of the source or more, the lists of quoted parts in reach",
+        seen.lang.startsWith("el") && seen.view[1] <= 380 && seen.lines >= 5 && lists.length > 0 && lists.every((l) => l.items > 0 && l.high >= 14 && l.seen), seen);
+    } finally {
+      await background("await b.storage.local.remove('settings');");
+    }
+  });
+
   await step("hostile edit", async () => {
     const { win, parts } = await replyWin();
     await caret(win, "beta", 1);
@@ -744,7 +809,7 @@ async function suite() {
     await press(panel, "#source-window");
     const again = await until(() => sourceOf(win), "the source window after the button", 20000);
     await ready(again);
-    t.ok("the button of the panel's Insert tab opens the window", sources().length === 1, sources().length);
+    t.ok("the button on the panel's Format text tab opens the window", sources().length === 1, sources().length);
     await inView(panel, "content.setTimeout(() => content.wrappedJSObject.close(), 0);").catch(() => {});
   });
 

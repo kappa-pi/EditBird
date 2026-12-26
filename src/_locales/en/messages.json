@@ -219,7 +219,7 @@
     "message": "Align left"
   },
   "alignCenter": {
-    "message": "Center"
+    "message": "Centre"
   },
   "alignRight": {
     "message": "Align right"
@@ -297,7 +297,7 @@
     "message": "Apply to the whole message"
   },
   "insertNative": {
-    "message": "These the mail program does itself:"
+    "message": "The mail program does these itself:"
   },
   "nativeLink": {
     "message": "Link on text: Insert menu, Link (Ctrl+K)."
@@ -309,7 +309,7 @@
     "message": "Plain underline: Ctrl+U."
   },
   "nativePage": {
-    "message": "Page colour: Format menu, Page Colors and Background."
+    "message": "Page colour: Format menu, “Page Colors and Background”."
   },
   "conditionFence": {
     "message": "The cursor is in a quote, a forwarded message or a signature. These are not changed."
@@ -1323,7 +1323,7 @@
     "message": "Left"
   },
   "pictureWinAlignCenter": {
-    "message": "Center"
+    "message": "Centre"
   },
   "pictureWinAlignRight": {
     "message": "Right"
@@ -1359,7 +1359,7 @@
     "message": "Double"
   },
   "pictureWinBorderColor": {
-    "message": "Border color"
+    "message": "Border colour"
   },
   "pictureWinShadow": {
     "message": "Shadow"
@@ -2694,7 +2694,7 @@
     "message": "This Quick Part cannot be inserted as it is stored."
   },
   "errorHiddenStyle": {
-    "message": "This line has a hidden style element from another mail, such as from a quoted text. The change could not be undone, so it was not made. Delete the line and type it again on a new line, or take the element out in the window “HTML source”."
+    "message": "A hidden element from another mail, such as a style, stands here. The change could not be undone, so it was not made. Take the element out in the window “HTML source”."
   },
   "checkWinFound": {
     "message": "Findings: $1."
@@ -3076,6 +3076,9 @@
   },
   "checkReportAddressLocal": {
     "message": "This points to a file on your computer. The recipient will not get it."
+  },
+  "checkReportAddressMail": {
+    "message": "It is only on this computer and will not arrive."
   },
   "checkReportUiMarkup": {
     "message": "This content works only on your computer or is removed on the way. It will not arrive as you see it."
@@ -3551,6 +3554,9 @@
   "sourceWinRuleHtmlSize": {
     "message": "The HTML is above 90 kB; some mail programs cut long messages."
   },
+  "sourceWinRuleAddressMail": {
+    "message": "A picture points into the mail folders of this computer."
+  },
   "sourceWinRuleAddressLocal": {
     "message": "An address points to this computer."
   },
@@ -3718,5 +3724,32 @@
   },
   "panelTabs": {
     "message": "Sections of the panel"
+  },
+  "tableWinShowOther": {
+    "message": "The changes here are to another table than the one at the caret. Apply or discard them first, then choose “Table properties…” again."
+  },
+  "tableWinShowDirty": {
+    "message": "The new table you have set up is still here. Insert it or choose Reset, then choose “Table properties…” again."
+  },
+  "tableWinSizeOneOne": {
+    "message": "1 row, 1 column"
+  },
+  "tableWinSizeOneRow": {
+    "message": "1 row, $1 columns"
+  },
+  "tableWinSizeOneColumn": {
+    "message": "$1 rows, 1 column"
+  },
+  "noticePasteLarge": {
+    "message": "Too large to clean: the mail program pasted it as it is."
+  },
+  "noticePasteLargeAgain": {
+    "message": "Too large to paste again in another form: the message stays as it is."
+  },
+  "noticeUndoSteps": {
+    "message": "Undo in the message takes this back in $1 steps."
+  },
+  "pictureBorderApply": {
+    "message": "Apply border"
   }
 }

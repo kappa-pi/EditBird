@@ -2,8 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-// The compose side of the table window: answers {cs: "tableWin.read" | "tableWin.apply" |
-// "tableWin.insert"} as docs/table-window.md says, and {cs: "tableWin.at"}: is the clicked place or
+// The compose side of the table window: answers {cs: "tableWin.read" | "tableWin.other" |
+// "tableWin.apply" | "tableWin.insert"} as docs/table-window.md says, and {cs: "tableWin.at"}: is the clicked place or
 // the caret in a table of the writer's own. A table changes only through CS.door, so one apply is
 // one undo step. Needs engine/{css-text,sanitize,island,table-model}.js and
 // compose/{selection,replace,commands}.js.
@@ -300,6 +300,12 @@
       : answerFor(table, cellOf(table, node), null, selectedCells(table));
   }
 
+  // Whether the caret, or the clicked place, is in another table than the one of the token.
+  function other({ token }) {
+    const table = tableAt(placeNode());
+    return { ok: true, other: !!table && table !== find(tokens.get(token))?.table };
+  }
+
   // ---- what the window sends ----
   const addressesIn = (root) => [root, ...root.querySelectorAll("*")].flatMap((el) => [...el.attributes]
     .filter((a) => ADDRESS.test(a.name))
@@ -483,7 +489,7 @@
       return refuse("not-ready");
     }
   }
-  const HANDLERS = { "tableWin.read": read, "tableWin.apply": apply, "tableWin.insert": insert };
+  const HANDLERS = { "tableWin.read": read, "tableWin.other": other, "tableWin.apply": apply, "tableWin.insert": insert };
   CS.tableWin = {
     at() {
       const table = tableAt(placeNode());

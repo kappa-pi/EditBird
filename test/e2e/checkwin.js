@@ -103,6 +103,7 @@ async function suite() {
     ["font-stack", true, '<p style="font-family: Segoe UI">one</p>'],
     ["color-hex", true, '<p style="color: rgb(1, 2, 3)">one</p>'],
     ["address-local", false, '<p><a href="file:///tmp/invented.pdf">one</a></p>'],
+    ["address-mail", false, '<p>one <img width="10" height="10" src="mailbox:///tmp/invented?number=1"></p>'],
     ["pt-sizes", true, '<p><span style="font-size: 14px">one</span></p>'],
     ["pt-spacing", true, '<p style="margin-top: 8px; margin-bottom: 0pt">one</p>'],
     ["margin-negative", false, '<p style="margin-top: -4pt; margin-bottom: 0pt">one</p>'],
@@ -462,10 +463,15 @@ async function suite() {
     write(win, several());
     const view = await openWindow(win);
     const first = (await report(win))[0];
+    const unmoved = await selection(win);
     await press(view, `#finding-${first.index ?? 0}`);
     const clicked = await selection(win);
-    t.ok("a click on the finding itself goes to its place", selects(clicked, first.path), [clicked, first.path]);
+    const look = await inView(view, "const p = d.getElementById('finding-' + arg); return content.getComputedStyle(p).cursor;", first.index ?? 0);
+    t.ok("the sentence of a finding is text: a click moves nothing, no pointer on it",
+      JSON.stringify(clicked) === JSON.stringify(unmoved) && !selects(clicked, first.path) && look !== "pointer", [unmoved, clicked, look]);
     await onFinding(view, 0, "show");
+    const shown = await selection(win);
+    t.ok("\"Show\" of the finding goes to its place", selects(shown, first.path), [shown, first.path]);
     win.goDoCommand("cmd_saveAsDraft");
     const { MailServices } = ChromeUtils.importESModule("resource:///modules/MailServices.sys.mjs");
     // whichever folder the profile keeps drafts in

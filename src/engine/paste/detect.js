@@ -154,6 +154,21 @@
     return (String(html ?? "").match(/<t[dh](?=[\s>/])/gi) || []).length;
   }
 
+  // The elements and the table cells of a clip, counted on the text in one pass. What stands in a
+  // comment, such as the blocks Office writes for its own eyes, is not counted. The time the
+  // cleaning takes follows these two numbers, not the characters.
+  const COUNTED = /<!--[\s\S]*?(?:-->|$)|<(?:(t[dh])(?=[\s>/])|(?=[a-z]))/gi;
+  function countElements(html) {
+    let elements = 0;
+    let cells = 0;
+    for (const [found, cell] of String(html ?? "").matchAll(COUNTED)) {
+      if (found[1] === "!") continue;
+      elements += 1;
+      if (cell) cells += 1;
+    }
+    return { elements, cells };
+  }
+
   // A file: address, a drive or a network path: as a whole value, or inside one (a style, a srcset, a
   // title). The address of a stored message (mailbox:///...) is none.
   const LOCAL_START = /^(?:file:|[a-z][:|][\\/]|\\\\)/i;
@@ -187,4 +202,5 @@
   CS.paste.hasLocalAddress = hasLocalAddress;
   CS.paste.split = split;
   CS.paste.countCells = countCells;
+  CS.paste.countElements = countElements;
 })((globalThis.CS = globalThis.CS || {}));

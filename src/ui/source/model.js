@@ -289,7 +289,7 @@ const RULES = {
   "img-size": "sourceWinRuleImgSize", "img-wrap": "sourceWinRuleImgWrap", "list-start": "sourceWinRuleListStart",
   "line-height-exact": "sourceWinRuleLineHeightExact", "word-ignored": "sourceWinRuleWordIgnored",
   "border-max": "sourceWinRuleBorderMax", "font-stack": "sourceWinRuleFontStack", "color-hex": "sourceWinRuleColorHex",
-  "html-size": "sourceWinRuleHtmlSize", "address-local": "sourceWinRuleAddressLocal", "data-cs": "sourceWinRuleDataCs",
+  "html-size": "sourceWinRuleHtmlSize", "address-local": "sourceWinRuleAddressLocal", "address-mail": "sourceWinRuleAddressMail", "data-cs": "sourceWinRuleDataCs",
   "mso-only": "sourceWinRuleMsoOnly", "ui-markup": "sourceWinRuleUiMarkup", "not-checked": "sourceWinRuleNotChecked",
 };
 export const ruleNames = () => Object.keys(RULES);

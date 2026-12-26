@@ -56,11 +56,13 @@ const NOTICES = {
   "picture-replaced": "noticePictureReplaced", "picture-missing": "noticePictureMissing",
   "picture-unsized": "noticePictureUnsized", "border-removed": "noticeBorderRemoved",
   "content-removed": "noticeContentRemoved", "html-size": "noticeHtmlSize", "too-deep": "noticeTooDeep",
-  "text-only": "noticeTextOnly",
+  "text-only": "noticeTextOnly", "paste-large": "noticePasteLarge",
+  "paste-large-again": "noticePasteLargeAgain",
   // what the format painter has to say
   "painter-picked": "noticePainterPicked", "painter-kept": "noticePainterKept",
   "painter-style-set": "noticePainterStyle", "painter-no-word": "noticePainterNoWord",
   "picture-corners": "noticePictureCorners",
+  "format-steps": "noticeUndoSteps",
 };
 const ERRORS = {
   "fence": "errorFence", "not-applied": "errorNotApplied", "plain-text": "errorPlainText", "not-ready": "errorNotReady",
@@ -90,7 +92,7 @@ export function sentences(result) {
 
 // Whether an answer needs the "!" on the button: the writer did not get what was asked for, or can see
 // that something is missing. The other notices only wait in the panel.
-const QUIET = new Set(["lists-typed", "hidden-removed", "picture-replaced", "picture-unsized", "border-removed", "content-removed", "html-size", "painter-picked"]);
+const QUIET = new Set(["lists-typed", "hidden-removed", "picture-replaced", "picture-unsized", "border-removed", "content-removed", "html-size", "painter-picked", "format-steps"]);
 export function needsMark(result) {
   if (!result) return false;
   return !result.ok || [result.notice, ...(result.warnings ?? [])].some((code) => Boolean(NOTICES[code]) && !QUIET.has(code));

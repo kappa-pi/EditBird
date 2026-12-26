@@ -473,6 +473,23 @@ async function suite() {
     t.ok("a picture in a quote: apply answers fence", JSON.stringify(answer) === JSON.stringify([true, false, "fence"]) && html(reply) === from, answer);
   });
 
+  await step("focus ring of a handle, and the link field", async () => {
+    const win = await freshWin();
+    await fixture(win, ONE);
+    await select(win);
+    const view = await open(win);
+    const ring = await inView(view, "const h = d.querySelector('.handle'); h.focus({focusVisible: true}); const s = content.getComputedStyle(h); "
+      + "return [s.outlineStyle, s.outlineColor, s.borderTopColor];");
+    t.ok("a crop handle with the keyboard: a black and a white ring", ring.join(" ") === "solid rgb(0, 0, 0) rgb(255, 255, 255)", ring);
+    // first the field is put behind the bar of buttons: in the window, yet not seen
+    const link = await inView(view, "const f = d.getElementById('link'), bar = d.getElementById('bar'); content.scrollTo(0, 0); "
+      + "content.scrollBy(0, f.getBoundingClientRect().bottom - content.innerHeight); await new Promise((r) => content.setTimeout(r, 100)); "
+      + "const under = f.getBoundingClientRect().bottom > bar.getBoundingClientRect().top; f.focus(); await new Promise((r) => content.setTimeout(r, 150)); "
+      + "return [under, Math.round(f.getBoundingClientRect().bottom), Math.round(bar.getBoundingClientRect().top)];");
+    t.ok("the link field, behind the bar of buttons, comes into view when it takes the keyboard", link[0] && link[1] <= link[2], link);
+    await closePages();
+  });
+
   // ---- the stored message ----
   const eml = [];
   await step("stored message", async () => {

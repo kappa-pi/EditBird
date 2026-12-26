@@ -276,6 +276,13 @@ test("the cells of a clip are counted without running the engine", async () => {
   assert.equal(CS.paste.countCells(undefined), 0);
 });
 
+test("the elements and cells of a clip are counted in one pass, without what stands in comments", () => {
+  const clip = "<!--[if gte mso 9]><xml><x><y></y></x></xml><![endif]--><table><TR><TD>a</TD><th\nclass=x>b</th></tr></table><o:p></o:p>"
+    + "<tdx>a < b</tdx><!-- <p> --><p>c</p><!-- never closed <p>";
+  assert.deepEqual(CS.paste.countElements(clip), { elements: 7, cells: 2 });
+  assert.deepEqual(CS.paste.countElements(undefined), { elements: 0, cells: 0 });
+});
+
 test("one single Excel cell is text, not a table", () => {
   const cell = (style, content) => "<html xmlns:x='urn:schemas-microsoft-com:office:excel'><head><meta name=ProgId content=Excel.Sheet>"
     + `<style><!-- td {font-size:11.0pt; font-family:Calibri; color:black; border:none} .a {${style}} --></style></head><body><table>`

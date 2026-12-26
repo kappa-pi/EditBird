@@ -71,8 +71,8 @@ function finding(item, report) {
     button("show", msg("checkWinShow"), () => session.show(item.index)),
     item.fixable ? button("fix", msg("checkReportFix"), () => session.fix(item.index)) : null,
     alike > 1 ? button("kind", msg("checkWinFixKind", alike), () => session.fixAll(item.index)) : null);
-  // a click on the finding itself goes to its place, as "Show" does
-  return h("li", {}, h("p", { id, "onclick": () => session.show(item.index) }, sentenceOf(item, msg)), wire(row));
+  // the sentence is text only: "Show" goes to the place, by mouse and by keyboard
+  return h("li", {}, h("p", { id }, sentenceOf(item, msg)), wire(row));
 }
 
 function draw(report) {

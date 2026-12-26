@@ -49,7 +49,7 @@
     "margin-blocks", "margin-negative", "margin-both", "box-on-cell", "boxes-as-tables",
     "table-attrs", "cell-width", "cell-font", "cell-bgcolor", "img-size", "img-wrap",
     "list-start", "line-height-exact", "word-ignored", "border-max", "font-stack", "color-hex",
-    "html-size", "address-local", "data-cs", "mso-only", "ui-markup",
+    "html-size", "address-local", "address-mail", "data-cs", "mso-only", "ui-markup",
   ];
 
   const HTML_LIMIT = 90 * 1024;
@@ -282,6 +282,10 @@
         const addresses = addressesOf(name, value);
         if (addresses.some((address) => /^(file|blob):/.test(address))) {
           add("address-local", "error", `${name} points to a local address`);
+        }
+        // a picture copied from a received message: its address is in the writer's own mail folders
+        if (tag === "img" && addresses.some((address) => /^(mailbox|imap):/.test(address))) {
+          add("address-mail", "error", `${name} points into the mail folders of this computer`);
         }
         if (addresses.some((address) => /^(javascript|moz-extension):/.test(address))) {
           add("ui-markup", "error", `${name} points to a script or an add-on page`);

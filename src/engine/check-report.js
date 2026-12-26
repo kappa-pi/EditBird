@@ -17,7 +17,7 @@
   const MAX_MEASURED = 100000;
   const SIGNATURE = ".moz-signature";
   const SIZE_IDS = new Set(["gmail-clip", "html-size"]);
-  const LOST = new Set(["address-local", "ui-markup"]);
+  const LOST = new Set(["address-local", "address-mail", "ui-markup"]);
   // Ids of CS.check beside the rules of CS.out.
   const OWN_IDS = ["gmail-clip", "picture-data", "picture-wide", "font-unsafe", "table-width",
     "list-type"];

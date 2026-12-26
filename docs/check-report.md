@@ -24,7 +24,7 @@ An item is `{ id, weight, severity, path, key, subs, fenced, fix }`:
 |---|---|---|
 | `outlook` | looks different in classic Outlook or another mail program | all others |
 | `gmail` | Gmail may cut the message | `gmail-clip` (above 102 kB), `html-size` (above 90 kB) |
-| `lost` | does not arrive | `address-local`, `ui-markup` |
+| `lost` | does not arrive | `address-local`, `address-mail`, `ui-markup` |
 | `note` | for information, nothing changes for the recipient | `picture-data` |
 
 `counts` has `items`, `outlook`, `gmail`, `lost`, `note`, `signature` (how many of the items are

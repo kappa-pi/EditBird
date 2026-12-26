@@ -237,6 +237,22 @@ audio and video.
   be read as a declaration is reported as `(unreadable)`.
 - Comments go. The result says what was removed, by kind and name.
 
+## Waits for a compose window
+
+A compose window whose scripts were stopped (the mail program's "a script is slowing down" prompt)
+never answers. Where the background page waits for an answer, it goes on after 10 seconds
+(`ui/shared/in-time.js`).
+
+| Waiting code | Message | Without an answer |
+|---|---|---|
+| `fitMenu` in `background.js` | `plain` | the context menu shows its entries as for an HTML message |
+| `fitLists` in `background.js` | `lists` | the entries for lists stay hidden |
+| `reachOpen` in `background.js` | `plain` | at start the window is left as it is: no scripts are put into it |
+| `act` in `background.js` (shortcuts) | `run` | the button says that the window is not ready; an answer that comes later is said when it comes |
+| `onBeforeSend` in `background.js` | `presend` | the message goes as it is, or it could never be sent from that window |
+| `fitTables` in `ui/table-window-host.js` | `tableWin.at` | "Table properties…" stays hidden |
+| `closed` in `ui/source/background.js` | `focus` | the compose window is in front; the keyboard is not put into the message |
+
 ## Text for people
 
 Every string a user can see goes through `messenger.i18n`, with English and Greek from the first

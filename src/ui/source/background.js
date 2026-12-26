@@ -7,6 +7,7 @@
 // has edits that are not in it.
 
 import { validBounds } from "./model.js";
+import { inTime } from "../shared/in-time.js";
 
 // compose tab id -> the window made here for it. In storage.session, as the event page sleeps.
 const KEY = "sourceWindows";
@@ -45,7 +46,7 @@ async function closed(windowId) {
   const tab = await browser.tabs.get(Number(found)).catch(() => null);
   if (!tab) return; // the compose window went first
   await browser.windows.update(tab.windowId, { focused: true });
-  await browser.tabs.sendMessage(tab.id, { cs: "focus" }).catch(() => {});
+  await inTime(browser.tabs.sendMessage(tab.id, { cs: "focus" }).catch(() => {}));
 }
 
 browser.runtime.onMessage.addListener((message, sender) => {

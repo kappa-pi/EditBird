@@ -323,5 +323,17 @@ async function suite() {
     closeAll();
   });
 
+  await step("a key while an input method composes", async () => {
+    const win = await freshWin();
+    fixture(win, SOURCE);
+    caretAt(editorDoc(win), "alpha", 2);
+    await run(win, "painter.click");
+    const prevented = await csEval(win, "const e = new window.KeyboardEvent('keydown', {key: 'Escape', isComposing: true, bubbles: true, cancelable: true}); "
+      + "document.body.dispatchEvent(e); await new Promise((r) => setTimeout(r, 200)); return e.defaultPrevented;");
+    t.ok("Escape while composing passes, the painter stays on", !prevented && await mode(win) === "once", [prevented, await mode(win)]);
+    await run(win, "painter.stop");
+    closeAll();
+  });
+
   return t.result({ eml });
 }

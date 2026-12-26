@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { inTime } from "./shared/in-time.js";
+
 // The background side of the table window: one window for each compose window, the news that a
 // compose window or a table is gone, and the menu entry that shows on a table only.
 
@@ -25,7 +27,8 @@ export function openTableWindow(tabId, fresh = false) {
     const there = await windowOf(tabId);
     if (there) {
       await browser.windows.update(there.id, { focused: true });
-      if (fresh) await pass({ cs: "tableWin.fresh", tab: tabId });
+      // without fresh, "Table properties" was chosen: the window takes the table at the caret
+      await pass({ cs: fresh ? "tableWin.fresh" : "tableWin.show", tab: tabId });
       return there.id;
     }
     const created = await browser.windows.create({
@@ -63,7 +66,7 @@ browser.tabs.onRemoved.addListener(async (tabId) => {
 
 // Called with the other entries of the context menu: "table properties" shows on a table only.
 export async function fitTables(tab, plain) {
-  const state = plain ? null : await browser.tabs.sendMessage(tab.id, { cs: "tableWin.at" }).catch(() => null);
+  const state = plain ? null : await inTime(browser.tabs.sendMessage(tab.id, { cs: "tableWin.at" }).catch(() => null));
   await browser.menus.update("table-window", { visible: state?.inTable === true });
   await browser.menus.refresh();
 }

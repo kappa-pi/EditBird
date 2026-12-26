@@ -32,10 +32,10 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Word lists arrive as real lists. Numbering such as 1.1. stays as typed text.
 - Hidden rows and columns of Excel are left out.
 - A picture or drawing that the clipboard does not give is replaced by a box, and a notice says so.
-- A very large Excel range makes a large message; see Check for Outlook below. It also takes time: about
-  2 seconds for 10,000 cells and 4 seconds for 20,000 cells were measured.
-- With more than about 30,000 cells, or fewer on a slow computer, the mail program may say that a script
-  of the add-on makes it unresponsive. Choose Continue, and the paste is finished.
+- A very large Excel range makes a large message; see Check for Outlook below.
+- A very large paste is not cleaned: above about 8,000 table cells from Excel or a web page (about 3,000
+  cells in a Word table), or about 50 to 200 pages of Word text (the more formatting, the fewer), the mail
+  program pastes it as it is, and a notice says so. Paste it in smaller parts to have it cleaned.
 
 ## Pictures <!-- pictures -->
 
@@ -176,7 +176,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Press **Format text** > **Check for Outlook**.
 - The findings are grouped: **Will not arrive**, **May be cut by Gmail**,
   **Will look different in classic Outlook** and **For information**.
-- **Show**, or a click on the finding, takes you to the place. **Fix** repairs one finding,
+- **Show** takes you to the place. **Fix** repairs one finding,
   **Fix all that need no measuring** repairs many at once. **Check again** and **Close** end the round.
 - Gmail cuts a message above 102 kB; the window shows the size.
 - Quoted and forwarded text is only counted, and the signature gets no **Fix**.
@@ -223,11 +223,12 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   no switch for banded columns or a last column (there is a ready look **Banded columns**).
 - No paste as picture.
 - A picture copied from a received message does not arrive. It keeps an address in your own mail folder, and
-  that address shows the path of the folder. **Check for Outlook** does not list it, but when you send, the
-  message is held and the picture is named: press **Remove it** and insert the picture again as a file.
-- If you choose Stop script while a very large paste is running, nothing is pasted. The add-on then no longer
-  works in that message window, and sending the message from it does not finish. Save it as a draft, close
-  the window and open the draft.
+  that address shows the path of the folder. **Check for Outlook** names it, and when you send, the message is
+  held and the picture is named: press **Remove it** and insert the picture again as a file.
+- If the mail program says that a script of the add-on makes it unresponsive and you choose Stop script, the
+  add-on no longer works in that message window. The message can still be sent from it: after 10 seconds it
+  goes without the check before sending. To have the add-on again, save it as a draft, close the window and
+  open the draft.
 - **Recent colours** holds text colours and colours typed in the table window, not highlight colours.
 - A double click on a picture opens the mail program's own dialog; the picture window opens from the panel
   or the right-click menu.
@@ -236,8 +237,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   **Fix** in **Check for Outlook** writes the size.
 - Text copied from another mail can bring hidden style elements with it. Formatting works on such lines and can
   be undone. In a few places, such as letter case across such an element, the change is refused with the
-  reason: delete the line and type it again on a new line, or take the element out in the HTML source window.
-- **Whole message** on the **Styles** tab takes one Ctrl+Z for each stretch of your own text between quotes.
+  reason: take the element out in the HTML source window, then make the change again.
+- **Whole message** on the **Styles** tab takes one Ctrl+Z for each stretch of your own text between quotes;
+  the panel says how many.
 - **Fix all that need no measuring** takes one Ctrl+Z for each stretch of your own text between quotes.
 - The source window refuses a change that takes out and puts in more than 40,000 elements together. In a
   quote, a forwarded message or a signature it also refuses a change in more than 50 places, and there each

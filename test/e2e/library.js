@@ -755,6 +755,28 @@ async function suite() {
     t.ok("every block of the suite comes out of the second sanitising unchanged", got.length === used.length && got.length > 15 && changed.length === 0, changed);
   });
 
+  await step("F3 while an input method composes, and 300 % text", async () => {
+    await closeLib().catch(() => {});
+    await library(block("s2", "Sign", "<i>Regards</i>", { shortName: "sg" }));
+    const win = await freshWin();
+    await fixture(win, "<p>sg</p>");
+    await caret(win, "sg", 2);
+    const prevented = await csEval(win, "const e = new window.KeyboardEvent('keydown', {key: 'F3', isComposing: true, bubbles: true, cancelable: true}); "
+      + "document.body.dispatchEvent(e); await new Promise((r) => setTimeout(r, 400)); return e.defaultPrevented;");
+    t.ok("F3 while composing passes and changes nothing", !prevented && html(win).includes("<p>sg</p>"), [prevented, html(win)]);
+    const view = await openLib(win);
+    view.xulBrowser.browsingContext.textZoom = 3;
+    await sleep(800);
+    const seen = await inView(view, "const stops = [...d.querySelectorAll('button, input, select, [tabindex=\"0\"]')]"
+      + ".filter((e) => !e.disabled && e.tabIndex >= 0 && e.getClientRects().length); const out = []; "
+      + "for (const e of stops) { e.focus(); await new Promise((r) => content.setTimeout(r, 40)); const b = e.getBoundingClientRect(); "
+      + "const top = d.elementFromPoint(Math.max(1, Math.min(content.innerWidth - 2, b.left + Math.min(b.width, 20) / 2)), Math.max(1, Math.min(content.innerHeight - 2, b.top + Math.min(b.height, 20) / 2))); "
+      + "if (b.top > content.innerHeight - 8 || b.bottom < 8 || !(top && (e === top || e.contains(top) || top.contains(e)))) out.push((e.id || e.localName) + ' ' + Math.round(b.top)); } "
+      + "return {out, stops: stops.length, view: content.innerHeight, page: d.documentElement.scrollHeight};");
+    view.xulBrowser.browsingContext.textZoom = 1;
+    t.ok("300 % text: the window scrolls and every stop comes into view", seen.stops > 4 && seen.out.length === 0, seen);
+  });
+
   await closeLib().catch(() => {});
   closeAll();
   return t.result({ eml });

@@ -16,14 +16,28 @@ All of it changes a message only by `{cs: "run", id, args}` to the compose tab, 
 
 ## Panel
 
-Five tabs: **Format text**, **Insert**, **Picture**, **Styles** and **Lists**; the last two have sections of their own
-below. **Picture** (active when a picture is meant, see `docs/pictures.md`): border and saved
-borders, shadow, corners, size in px or cm. **Format text**: font, size (typed or from the list), grow, shrink, bold, italic, underline,
-strikethrough, subscript, superscript, clear, clear all, change case, font colour, highlight, alignment, indents,
-line spacing (multiple or exact), space before and after, horizontal line, the format painter, and the format of the whole
-message. **Insert**: says where the mail program's own features are (link, symbols, plain underline,
-page colour). Above that the group **Paste**: the mode of the next paste, and the last paste again in another
-mode (`docs/paste.md`).
+Five tabs, in this order: the Home tabs, then Insert, then the tab of the picture at the caret.
+`ui/panel/layout.js` puts the groups that the pages build into these places; a control keeps its id and what
+it does. A move whose control is missing is left out, and a tab the order does not name goes last.
+
+| Tab | Groups, from top to bottom |
+|---|---|
+| **Format text** | **Clipboard** (the format painter; next paste; last paste again, `docs/paste.md`), **Font**, **Paragraph**, and one row without a heading: **Check for Outlook**, **Edit HTML source** |
+| **Styles** | the gallery, the style menu, a new style, **Borders and shading**, **Whole message** |
+| **Lists** | bullets and numbering, **Multi-level scheme**, **Legal numbering** |
+| **Insert** | **Table**, **Quick Parts**, what the mail program does itself (link, symbols, plain underline, page colour) |
+| **Picture** | **Border** and saved borders, **Effects**, **Size** (px or cm), "Edit picture" (`docs/pictures.md`) |
+
+**Picture** is active when a picture is meant. **Font** holds font, size (typed or from the list), grow,
+shrink, bold, italic, underline, strikethrough, subscript, superscript, clear, clear all, change case, font
+colour, the recent colours (up to eight, in one row) and highlight. **Paragraph** holds alignment, indents,
+line spacing (multiple or exact), space before and after and the horizontal line. Mentions have no control:
+`@` in the text of the message lists names (`docs/mentions.md`).
+
+The popup is at most 600 px high. The line for what an answer has to say has a height limit of its own and
+scrolls inside itself. With the longest sentence shown and eight recent colours the Format text tab is 567 px
+in English and 570 px in Greek, the Styles tab 540 px and 567 px. A new row on either tab, and a longer
+sentence, has to be measured in Greek.
 
 - The panel asks for `{cs: "state"}` every 400 ms. A value that differs within the selection is shown
   empty; a toggle then has `aria-pressed="mixed"`.
@@ -36,8 +50,8 @@ mode (`docs/paste.md`).
   message and when it gets the keyboard.
 - Numbers are shown with the decimal mark of the language; both marks can be typed.
 - What an answer has to say (`notice`, `error`) is one or two sentences above the controls.
-- One sentence at a time: a notice stands in the place of what is said about a quote, until the next
-  command or the next such place. So the popup stays within the 600 px it can have.
+- A notice stands in the place of what is said about a quote, until the next command or the next such
+  place.
 - In a plain-text message the controls are disabled. In a quote, a forwarded message or a signature a
   sentence says that these are not changed.
 - Space before and after are one command and need both numbers. Each of the two that is filled in by
@@ -67,6 +81,11 @@ group (border, no border, shadow, corners, original size), Paste (next paste and
 modes), Styles, Lists (inside a list only), and opening the pinned window. The entries act on the
 selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden
 (`menus.onShown`). The entries do not show which formats are on.
+
+The entries under the add-on's name stand in the order of the panel (`ui/shared/menu-order.js`): Paste, Copy formatting,
+Paste formatting; Font, Text highlight colour, Clear formatting, Clear all formatting; Alignment,
+Line spacing, Decrease indent, Increase indent, Lists; Styles; the table window (two entries), Horizontal line,
+Quick Parts (three entries); Picture; "Open the panel in its own window".
 
 ## Shortcuts
 
@@ -159,7 +178,7 @@ setting is `storage.local` `mention`. There is nothing in the panel.
 
 ## Styles
 
-The third tab of the panel, the group "Styles" of the context menu and the shortcuts below run the
+The second tab of the panel, the group "Styles" of the context menu and the shortcuts below run the
 `style.*` and `box.*` commands (`compose/styles.js`; what a style is: `docs/styles.md`).
 
 - The gallery shows every style with its own look; the styles at the selection are marked, none when
@@ -274,46 +293,7 @@ file with a preview before anything is written. See `docs/settings-io.md`.
 ## HTML source window
 
 Described in [source-window.md](source-window.md). It is reached by the button **Edit HTML source** of the
-panel's **Insert** tab and by Alt+Shift+U, in a message written as HTML.
-
-## Layout: tabs and groups
-
-This section says where everything is. Where a section above names another tab or group for a command, this
-one holds. `ui/panel/layout.js` puts the groups that the pages build into these places; a control keeps its
-id and what it does.
-
-Tabs, in this order: the Home tabs, then Insert, then the tab of the picture at the caret.
-
-| Tab | Groups, from top to bottom |
-|---|---|
-| **Format text** | **Clipboard** (the format painter; next paste; last paste again), **Font**, **Paragraph**, and one row without a heading: **Check for Outlook**, **Edit HTML source** |
-| **Styles** | the gallery, the style menu, a new style, **Borders and shading**, **Whole message** |
-| **Lists** | bullets and numbering, **Multi-level scheme**, **Legal numbering** |
-| **Insert** | **Table**, **Quick Parts**, what the mail program does itself (link, symbols, plain underline, page colour) |
-| **Picture** | **Border**, **Effects**, **Size**, "Edit picture" |
-
-Mentions have no control: `@` in the text of the message lists names (`docs/mentions.md`).
-
-The popup is at most 600 px high. With the longest sentence shown (`errorHiddenStyle`) the Format text tab, the
-highest, is 582 px in English and 598 px in Greek; the Styles tab, whose gallery is then lower, is 554 px and
-594 px. A new row on either tab, and a longer sentence, has to be measured in Greek.
-
-The context menu, under the add-on's name, in the same order (`ui/shared/menu-order.js`): Paste, Copy formatting,
-Paste formatting; Font, Text highlight colour, Clear formatting, Clear all formatting; Alignment,
-Line spacing, Decrease indent, Increase indent, Lists; Styles; the table window (two entries), Horizontal line,
-Quick Parts (three entries); Picture; "Open the panel in its own window".
-
-Moved from where an earlier build had them:
-
-| What | From | To |
-|---|---|---|
-| the two rows of paste | Insert, group "Paste" | Format text, group "Clipboard" |
-| format painter | Format text, group "Font" | Format text, group "Clipboard" |
-| Check for Outlook | Format text, a row at the foot | the same place, in one row with Edit HTML source |
-| Edit HTML source | Insert, group "HTML source" | Format text, the row at the foot |
-| group "Whole message" | Format text | Styles, at the foot |
-| group "Table" | Insert, at the foot | Insert, at the top |
-| tabs "Styles" and "Lists" | after Insert and Picture | after Format text |
+foot of the panel's **Format text** tab and by Alt+Shift+U, in a message written as HTML.
 
 ## Colours
 

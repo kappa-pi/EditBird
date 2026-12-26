@@ -166,13 +166,15 @@ window is converted like any other clip.
 Commands (`CS.commands.run`):
 
 - `paste.next {mode}`: the mode of the next paste or drop outside quote and signature, once. It is used up
-  by that paste also when the paste stays with the mail program. `default` takes the choice back. The panel shows the
+  by that paste also when the paste stays with the mail program, except when the paste is too large to
+  clean: the choice then stays for the next one. `default` takes the choice back. The panel shows the
   chosen mode as a pressed button; a second click on it takes it back.
 - `paste.again {mode}`: the last paste once more in another mode. It takes the paste back and makes it
   anew, so that one undo step still removes it. The clip is kept in the memory of the compose script
   until the next edit of the message (undo and redo are edits); after that the answer is `no-clip`.
   A paste that was left to the mail program can be done again too. When the other mode has nothing to
-  give, the paste and the clip stay, with the notice `empty`.
+  give, the paste and the clip stay, with the notice `empty`. When the clip is too large to clean in the
+  other mode, nothing changes, with the notice `paste-large-again`.
 
 What the engine warns about reaches the panel as a notice. The button gets a mark only when something
 failed or is visibly missing, such as a picture. When a step fails, the fragment is inserted in the
@@ -181,15 +183,61 @@ engine's own reduced form (`CS.paste.fallback`), else the text of the clip.
 A table above 2,000 cells is inserted at once like any other, without a question; the notice `html-size`
 reports the size of the result.
 
-A paste is one run of the script, from the event to the end of the insertion. Measured in Betterbird 153
-with cells as Excel writes them: 1,000 cells 0.3 to 0.4 s, 2,200 cells 0.8 to 0.9 s, 5,000 cells 1.1 to
-1.2 s, 10,000 cells 1.5 to 2.1 s, 15,000 cells 2.7 s, 20,000 cells 3.6 s, 30,000 cells 5.5 s, 40,000 cells
-9 s; 4,000 paragraphs of Word 1.2 s. The mail program asks about a script of an add-on that runs for 5
-seconds (`dom.max_ext_content_script_run_time`); the question came at 40,000 cells and not at 30,000. After
-"Continue" the paste is finished and everything goes on. After "Stop script" the message is as it was, and
-the compose scripts of the add-on answer nothing more in that window: no command, no paste, and the message
-did not go out in 45 s, since the check before sending gets no answer. Saving as a draft goes on, and a new
-window has the add-on again. `test/e2e/paste.js` fails when 2,011 cells take more than half of the limit.
+### The size from which a paste is left alone
+
+A paste is one run of the script, from the event to the end of the insertion. The mail program asks
+about a script of an add-on that runs for 5 seconds (`dom.max_ext_content_script_run_time`); after
+"Stop script" the compose scripts of the add-on answer nothing more in that window, and the message
+goes out unchecked after 10 s (`src/background.js`). So a paste whose cleaning would take more than
+about 1.5 s is left to the mail program, which pastes it as it is, with the notice `paste-large`.
+
+The time follows the number of elements, not the number of characters, and a table cell with a look of
+its own costs about twice as much as another element. So the HTML is counted before the cleaning, in
+one pass over the text, what stands in comments left out (`CS.paste.countElements`):
+
+| Left to the mail program | above |
+|---|---|
+| elements (start tags) | 14,000 |
+| table cells | 8,000 |
+| characters without what `data:` addresses carry (a last bound) | 5,000,000 |
+
+In plain-text mode nothing is cleaned and there is no limit.
+
+Measured in Betterbird 153 on the development machine, from the paste event to the end of the
+insertion, one run for each size (elements, or for tables the cells, then seconds):
+
+| Kind of clip | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Word, plain paragraphs | 4,000: 0.2 | 8,000: 0.4 | 16,000: 1.0 | 32,000: 2.3 |
+| Word, paragraphs with two formatted runs | 4,000: 0.2 | 8,000: 0.4 | 16,000: 0.8 | 32,000: 1.6 |
+| Word table with borders (elements) | 1,500: 0.1 | 3,000: 0.2 | 6,000: 0.5 | 12,000: 1.1 |
+| web paragraphs with bold text and a link | 4,000: 0.2 | 8,000: 0.4 | 16,000: 0.6 | |
+| web table with a style block, short cells | 7,300 cells: 0.6 | 14,500 cells: 1.1 | 29,100 cells: 2.5 | 43,600 cells: 4.0 |
+| web table with class rules | 3,600 cells: 0.4 | 7,300 cells: 1.0 | 14,500 cells: 1.7 | 29,100 cells: 3.8 |
+| Excel, short cells | 2,800 cells: 0.5 | 5,700 cells: 0.9 | 9,500 cells: 1.6 | 14,300 cells: 2.3 |
+| Excel, cells of the sample clip | 1,700 cells: 0.3 | 3,300 cells: 0.5 | 5,000 cells: 0.9 | |
+| one long paragraph (characters) | 150,000: 0.02 | 1,000,000: 0.03 | 2,500,000: 0.06 | 5,000,000: 0.14 |
+
+The same just under the limit, three runs each, with redo of the paste (undo took 0.6 s at most):
+
+| Kind of clip | size | paste, s | redo, s |
+|---|---|---|---|
+| Word, plain paragraphs | 14,000 elements | 0.6, 0.7, 0.8 | 0.6, 0.6, 0.6 |
+| Word, two formatted runs | 14,000 elements | 0.6, 0.6, 0.7 | 0.3, 0.4, 0.3 |
+| Word table with borders | 14,000 elements (3,800 cells) | 1.0, 1.2, 0.9 | 0.04, 0.03, 0.04 |
+| web paragraphs, plain | 14,000 elements | 0.8, 0.7, 0.7 | 2.8, 2.4, 2.7 |
+| web paragraphs with bold text and a link | 14,000 elements | 0.4, 0.5, 0.5 | 0.6, 0.5, 0.5 |
+| web table with a style block | 8,000 cells | 0.6, 0.8, 0.6 | under 0.01 |
+| web table with class rules | 8,000 cells | 1.1, 0.9, 0.9 | under 0.01 |
+| Excel, short cells | 8,000 cells | 1.4, 1.2, 1.4 | under 0.01 |
+| Excel, cells of the sample clip | 8,000 cells | 1.2, 1.1, 1.1 | under 0.01 |
+| one long paragraph | 5,000,000 characters | 0.12, 0.14, 0.17 | under 0.01 |
+
+One limit on elements alone would have to be about 8,400 for the slowest kind, less than half of what
+paragraphs can have; hence the two numbers. A long style block costs little (100 rows with a style
+block of 100,000, 500,000 and 2,000,000 characters: 0.07, 0.19 and 0.64 s) and is not counted by
+itself. `test/e2e/paste.js` has a case just under and just over for each of these kinds, and fails when
+a paste just under takes 4 s or 2,011 cells take more than half of the limit of the mail program.
 
 ### Pictures
 

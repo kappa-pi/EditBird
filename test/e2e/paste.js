@@ -680,6 +680,8 @@ async function suite() {
     || win.document.querySelector("[id*='composeAction']");
   const click = (view, id) => inView(view, "const e = d.getElementById(arg); if (!e || e.disabled) throw new Error('no usable control ' + arg); e.click(); return true;", id);
 
+  // 8,010 cells: above the size a paste is cleaned at
+  const LARGE = "<style>td{color:#333333}</style><table>" + ("<tr>" + "<td>1</td>".repeat(10) + "</tr>").repeat(801) + "</table>";
   await step("panel, context menu, options", async () => {
     closeAll();
     const win = await freshWin();
@@ -708,6 +710,26 @@ async function suite() {
       t.note("panel " + lang + ": " + JSON.stringify(m));
       t.ok(lang + ": the panel has the Paste group, the notice of the paste, and fits the popup", m.there.length === 6 && !!m.notice
         && m.height <= m.view && m.view <= 600 && m.wide, m);
+      await close();
+      // a clip above the size, pasted as text: "paste again" with its formatting is not made, and says so
+      fixture(win, SOURCE);
+      caret(win);
+      await csEval(win, "return CS.commands.run('paste.next', {mode: 'text'})");
+      await fire(win, { html: LARGE, plain: "as text" });
+      await changed(win, SOURCE);
+      const asText = html(win);
+      const again = await panel();
+      await click(again, "tab-insert");
+      await sleep(400);
+      await click(again, "paste-again-keep");
+      const sentence = lang === "el" ? "Πολύ μεγάλη για να επικολληθεί ξανά" : "Too large to paste again in another form";
+      let said = "";
+      for (let i = 0; i < 40 && !said.includes(sentence); i += 1) {
+        await sleep(100);
+        said = await inView(again, "return d.getElementById('notice').textContent;");
+      }
+      t.ok(lang + ": paste again of a clip above the size: nothing changes, and the sentence says that",
+        asText !== SOURCE && said.includes(sentence) && html(win) === asText, { said, changed: html(win) !== asText });
       await close();
     }
     fixture(win, SOURCE);
@@ -777,6 +799,128 @@ async function suite() {
     t.ok("options: the chosen mode is used for a Word clip", !/<table|<h1/i.test(h1) && h1.includes("Heading One Test"), h1.slice(0, 300));
     options.xulBrowser.ownerDocument.defaultView.top.close();
     await csEval(win, "await browser.storage.local.clear(); return true;");
+  });
+
+  // ---- the size from which a paste is left to the mail program ----
+  // Counted in elements and table cells, which the time of the cleaning follows (docs/paste.md). Per
+  // kind of clip: just under the limit it is cleaned, in one undo step that gives the message back,
+  // within a time that a loaded machine keeps too; just over it is left to the mail program.
+  await step("sizes", async () => {
+    const MOST = { elements: 14000, cells: 8000, chars: 5000000 };
+    const excel = clips.excel.html, word = clips.word.html;
+    const line = /<tr height=19[\s\S]*?<\/tr>/.exec(excel)[0];
+    const around = (text, unit) => ({ before: text.slice(0, text.indexOf(unit)), after: text.slice(text.indexOf(unit) + unit.length) });
+    const wordAt = word.indexOf("<p class=MsoNormal>Between lists.");
+    const inWord = { before: word.slice(0, wordAt), after: word.slice(wordAt) };
+    const wordRow = /<tr style='mso-yfti-irow:1'>[\s\S]*?<\/tr>/.exec(word)[0];
+    const shortRow = "<tr height=19>" + "<td class=xl65 align=right>12</td>".repeat(20) + "</tr>\n";
+    const webRow = "<tr>" + "<td>1</td>".repeat(10) + "</tr>";
+    const richRules = "<style>td{padding:1px 6px;color:black;font-size:11.0pt;font-family:\"Aptos Narrow\", sans-serif;"
+      + "vertical-align:bottom;white-space:nowrap}.c1{text-align:center;border:.5pt solid windowtext;background:#FFE5CC}</style><table>";
+    const kinds = {
+      "Word paragraphs": { ...inWord, unit: "<p class=MsoNormal>The quick brown fox jumps over the lazy dog.<o:p></o:p></p>\n" },
+      "Word paragraphs with two formatted runs": { ...inWord,
+        unit: "<p class=MsoNormal><b><span style='color:red'>a</span></b><i><span style='font-size:14.0pt'>b</span></i><o:p></o:p></p>\n" },
+      "a Word table": { ...around(word, wordRow), unit: wordRow + "\n" },
+      "a web table with a style block, short cells": { before: "<style>td{color:#333333}</style><table>", unit: webRow, after: "</table>" },
+      "a web table with class rules": { before: richRules, unit: "<tr>" + "<td class=c1>1</td>".repeat(10) + "</tr>", after: "</table>" },
+      "web paragraphs": { before: "<style>p{color:#333333}</style>", unit: "<p>The quick brown fox jumps over the lazy dog.</p>\n", after: "" },
+      "Excel, short cells": { ...around(excel, line), unit: shortRow },
+      "Excel, cells as in the fixture": { ...around(excel, line), unit: line + "\n" },
+      // no elements to count: under, the size at which it was once left alone; over, the last bound
+      "one long paragraph": { before: "<style>p{color:#333333}</style><p>", unit: "lorem ipsum ", after: "</p>", chars: [600002, 5000100] },
+    };
+    const counted = (text) => {
+      const bare = text.replace(/<!--[\s\S]*?-->/g, "");
+      return [(bare.match(/<[a-z]/gi) || []).length, (bare.match(/<t[dh](?=[\s>/])/gi) || []).length];
+    };
+    // What the compose script tells the background page is noted where it is said: the panel cases above
+    // read it from the panel.
+    const listen = (win) => csEval(win, `
+      const real = browser.runtime.sendMessage;
+      browser.runtime.sendMessage = (message) => {
+        if (message.cs === "report") window.csSaid = message.result.notice;
+        return real.call(browser.runtime, message);
+      };
+      window.csSaid = null;
+      return browser.runtime.sendMessage !== real;`);
+    const said = (win) => csEval(win, "const notice = window.csSaid; window.csSaid = null; return notice;");
+    const win = await freshWin();
+    const timed = (text) => csEval(win, `
+      const event = new window.ClipboardEvent("paste", {bubbles: true, cancelable: true});
+      event.clipboardData.setData("text/html", arg);
+      event.clipboardData.setData("text/plain", "x");
+      const node = getSelection().anchorNode, t0 = performance.now();
+      (node.nodeType === 1 ? node : node.parentNode).dispatchEvent(event);
+      return {taken: event.defaultPrevented, ms: Math.round(performance.now() - t0)};`, text);
+    t.ok("what the compose script says can be listened to", await listen(win));
+    for (const [name, kind] of Object.entries(kinds)) {
+      let under, over;
+      if (kind.chars) {
+        [under, over] = kind.chars.map((chars) => Math.ceil((chars - kind.before.length - kind.after.length) / kind.unit.length));
+      } else {
+        const [e0, c0] = counted(kind.before + kind.after), [e1, c1] = counted(kind.unit);
+        under = Math.min(Math.floor((MOST.elements - e0) / e1), c1 ? Math.floor((MOST.cells - c0) / c1) : Infinity);
+        over = under + 1;
+      }
+      const clip = (n) => kind.before + kind.unit.repeat(n) + kind.after;
+      fixture(win, SOURCE);
+      caret(win);
+      const source = html(win);
+      const got = await timed(clip(under));
+      await sleep(300);
+      const body = editorDoc(win).body.innerHTML, ed = editorOf(win);
+      let steps = 0;
+      while (ed.canUndo && steps < 5) {
+        ed.undo(1);
+        steps += 1;
+      }
+      const [elements, cells] = counted(clip(under));
+      t.note(`${name}, under: ${elements} elements, ${cells} cells, ${clip(under).length} characters, ${got.ms} ms`);
+      t.ok(name + ", just under the size: cleaned, one undo step, the message back exactly, under 4 s", got.taken && steps === 1
+        && html(win) === source && body.length > source.length + 1000 && !/class="?(Mso|xl|c1)|<o:p|<style/.test(body) && got.ms < 4000,
+      { ...got, steps, elements, cells, length: body.length });
+      fixture(win, SOURCE);
+      caret(win);
+      await said(win);
+      const left = await timed(clip(over));
+      const notice = await said(win);
+      t.ok(name + ", just over the size: left to the mail program, with the notice", !left.taken && html(win) === source && notice === "paste-large",
+        { ...left, notice, counted: counted(clip(over)), chars: clip(over).length });
+    }
+    fixture(win, SOURCE);
+  });
+
+  await step("a clip above the size and the mode of the next paste", async () => {
+    closeAll();
+    const win = await freshWin();
+    const next = () => csEval(win, "return CS.pasteHook.next();");
+    for (const how of ["paste", "drop"]) {
+      fixture(win, "<p>first</p><p>alpha beta</p>");
+      caretAt(editorDoc(win), "beta", 0);
+      await csEval(win, "return CS.commands.run('paste.next', {mode: 'merge'})");
+      const taken = await csEval(win, `
+        const data = new window.DataTransfer();
+        data.setData("text/html", arg.html);
+        data.setData("text/plain", "x");
+        const text = [...document.querySelectorAll("p")][1].firstChild;
+        const range = document.createRange();
+        range.setStart(text, 7); range.setEnd(text, 8);
+        const box = range.getBoundingClientRect();
+        const event = arg.how === "paste" ? new window.ClipboardEvent("paste", {bubbles: true, cancelable: true})
+          : new window.DragEvent("drop", {bubbles: true, cancelable: true, dataTransfer: data,
+            clientX: box.left + 1, clientY: box.top + box.height / 2});
+        if (arg.how === "paste") for (const type of ["text/html", "text/plain"]) event.clipboardData.setData(type, data.getData(type));
+        text.parentNode.dispatchEvent(event);
+        return event.defaultPrevented;`, { html: LARGE, how });
+      const kept = await next();
+      t.ok(`a ${how} above the size does not use up the chosen mode`, !taken && kept === "merge", { taken, kept });
+      const before = html(win);
+      await fire(win, { html: "<p style='color: red'>small</p>", plain: "small" });
+      await changed(win, before);
+      t.ok(`after that ${how}, the next paste uses the mode up`, (await next()) === null && html(win).includes("small"),
+        { next: await next(), html: html(win) });
+    }
   });
 
   // ---- no stored message holds a local address ----

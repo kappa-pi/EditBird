@@ -8,7 +8,9 @@
 
 // Home first (Format text, Styles, Lists), then Insert, then the tab of the picture at the caret.
 const ORDER = ["text", "styles", "lists", "insert", "picture"];
-export const orderTabs = (tabs) => tabs.sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b));
+// A tab that is not named goes last.
+const rank = (name) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length);
+export const orderTabs = (tabs) => tabs.sort(([a], [b]) => rank(a) - rank(b));
 
 export function arrange({ h, row }) {
   const $ = (id) => document.getElementById(id);
@@ -16,29 +18,37 @@ export function arrange({ h, row }) {
   const group = (name, legend, ...children) => h("fieldset", { "data-group": name },
     h("legend", { "data-i18n": legend }), ...children);
 
+  // Each move is left out when what it moves is not there: the panel still comes up with its texts.
   // Clipboard, first on Format text: the painter beside the two rows of paste.
-  const paste = $("paste-next-keep").closest("fieldset");
+  const paste = $("paste-next-keep")?.closest("fieldset");
   const painter = $("painter");
-  painter.tabIndex = 0; // it leaves its row of buttons, and with it that row's one tab stop
-  text.prepend(group("clipboard", "groupClipboard",
-    h("div", { class: "clip" }, painter, ...paste.querySelectorAll(":scope > .row"))));
-  paste.remove();
+  if (text && paste && painter) {
+    painter.tabIndex = 0; // it leaves its row of buttons, and with it that row's one tab stop
+    text.prepend(group("clipboard", "groupClipboard",
+      h("div", { class: "clip" }, painter, ...paste.querySelectorAll(":scope > .row"))));
+    paste.remove();
+  }
 
   // Review, last on Format text: what looks over the message as a whole.
   const check = $("check-window"), source = $("source-window");
-  const old = [check.closest("[data-group=check]"), source.closest("fieldset")];
-  // One row under a line, without a heading: with one the tab and a notice do not fit the popup.
-  text.append(h("div", { "data-group": "review" }, row("groupReview", check, source)));
-  for (const element of old) element.remove();
+  if (text && check && source) {
+    const old = [check.closest("[data-group=check]"), source.closest("fieldset")];
+    // One row under a line, without a heading: with one the tab and a notice do not fit the popup.
+    text.append(h("div", { "data-group": "review" }, row("groupReview", check, source)));
+    for (const element of old) element?.remove();
+  }
 
   // The formatting of the whole message goes with the styles.
-  $("page-styles").append($("all-apply").closest("fieldset"));
+  const all = $("all-apply")?.closest("fieldset");
+  if (all) $("page-styles")?.append(all);
 
   // Table first on Insert.
-  $("page-insert").prepend($("table-window").closest("fieldset"));
+  const table = $("table-window")?.closest("fieldset");
+  if (table) $("page-insert")?.prepend(table);
 
   // The row of tabs has a name for a screen reader.
-  document.querySelector("[role=tablist]").dataset.i18nLabel = "panelTabs";
+  const tabs = document.querySelector("[role=tablist]");
+  if (tabs) tabs.dataset.i18nLabel = "panelTabs";
 
   if (document.body.dataset.pinned !== undefined) closeOnEscape();
 }
@@ -50,9 +60,10 @@ function closeOnEscape() {
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.isComposing) return;
     const at = event.target;
-    const putsBack = at.dataset.typed || (at.matches("select") && at.dataset.state !== undefined && at.value !== at.dataset.state);
+    const putsBack = at.dataset.typed || (at.matches("select") && at.dataset.state !== undefined && at.value !== at.dataset.state)
+      || (at.id === "style-name" && at.value !== ""); // a typed name is emptied first
     const nearer = putsBack || at.closest("[role=menu], [role=dialog], [role=alertdialog]")
-      || document.getElementById("painter").getAttribute("aria-pressed") === "true";
+      || document.getElementById("painter")?.getAttribute("aria-pressed") === "true";
     if (!nearer) window.close();
   }, true);
 }

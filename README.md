@@ -24,7 +24,7 @@ Thunderbird itself. The guides name what else has not been tried and what the ad
    "Install Add-on From File".
 3. Choose the file. The **Format** button appears on the formatting toolbar of the compose window.
 
-The version in this repository is 0.1.0. The identifier of the add-on and the update address are still
+The version in this repository is 1.0.0. The identifier of the add-on and the update address are still
 placeholders, so an installed package does not update itself yet.
 
 ## Permissions
@@ -70,6 +70,8 @@ The suites in `test/e2e/` run inside a real mail program with a throw-away profi
 
 - `compose-studio-<version>-github.xpi` carries an update address, for the releases of this repository.
 - `compose-studio-<version>-atn.xpi` has no update address, for addons.thunderbird.net.
+
+Both hold the licence (`LICENSE`) and the list of third-party code (`THIRD_PARTY.md`).
 
 The same source gives the same bytes on every build.
 

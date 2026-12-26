@@ -7,6 +7,7 @@
 
 import { ACTIONS, MENU, PIN, TITLES } from "./ui/shared/actions.js";
 import { inOrder } from "./ui/shared/menu-order.js";
+import { inTime } from "./ui/shared/in-time.js";
 import { msg, useLanguage } from "./ui/shared/i18n.js";
 import { validBounds, validSettings } from "./ui/shared/settings.js";
 import { needsMark, sentences } from "./ui/shared/view.js";
@@ -53,7 +54,7 @@ async function offerSave(info, plain) {
 async function fitMenu(info, tab) {
   if (!tab || !info.contexts.includes("compose_body")) return;
   await ready;
-  const plain = (await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false)) === true;
+  const plain = (await inTime(browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false), false)) === true;
   const onPicture = info.mediaType === "image";
   await offerSave(info, plain);
   if (plain === hidden && onPicture === pictured) return fitLists(tab, plain);
@@ -68,7 +69,7 @@ async function fitMenu(info, tab) {
 
 // The entries for lists show inside a list only.
 async function fitLists(tab, plain) {
-  const state = plain ? null : await browser.tabs.sendMessage(tab.id, { cs: "lists" }).catch(() => null);
+  const state = plain ? null : await inTime(browser.tabs.sendMessage(tab.id, { cs: "lists" }).catch(() => null));
   await browser.menus.update("menu-groupLists", { visible: state?.inList === true });
   await browser.menus.refresh();
   await fitTables(tab, plain);
@@ -81,8 +82,9 @@ async function reachOpen() {
   await browser.storage.session.set({ reached: true });
   const [{ js }] = browser.runtime.getManifest().compose_scripts;
   for (const tab of (await browser.tabs.query({})).filter((x) => x.type === "messageCompose")) {
-    const there = await browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => null);
-    if (typeof there === "boolean") continue;
+    const there = await inTime(browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => null), "no answer");
+    // a window that does not answer is left alone: its scripts are there and stopped
+    if (typeof there === "boolean" || there === "no answer") continue;
     await browser.scripting.executeScript({ target: { tabId: tab.id }, files: js }).catch((e) => console.error(e));
   }
 }
@@ -138,8 +140,15 @@ async function act(name, tab, typed = false) {
   }
   if (!Object.hasOwn(ACTIONS, name)) return;
   const [id, args] = ACTIONS[name];
-  const result = await browser.tabs.sendMessage(found.id, { cs: "run", id, args, typed })
-    .catch(() => ({ ok: false, steps: 0, error: "not-ready" }));
+  const notReady = { ok: false, steps: 0, error: "not-ready" }, late = {};
+  const asked = browser.tabs.sendMessage(found.id, { cs: "run", id, args, typed }).catch(() => notReady);
+  let result = await inTime(asked, late);
+  if (result === late) {
+    await report(found.id, notReady);
+    // an answer that comes after all is said when it comes
+    result = await asked;
+    if (result === notReady) return;
+  }
   if (result) await report(found.id, result);
 }
 // A panel that has the keyboard runs the shortcut itself, for the message it serves.
@@ -184,7 +193,8 @@ browser.runtime.onMessage.addListener((message, sender) => {
 // pictures. What it finds stops the send (option "sendCheck"); a message that lacks a picture of a paste
 // is never sent. The message itself is not changed here: a new body would take the undo history with it.
 browser.compose.onBeforeSend.addListener(async (tab) => {
-  const answer = await browser.tabs.sendMessage(tab.id, { cs: "presend" }).catch(() => null);
+  // no answer in time: the message goes as it is, or it could never be sent from this window
+  const answer = await inTime(browser.tabs.sendMessage(tab.id, { cs: "presend" }).catch(() => null));
   if (!answer) return {};
   let stop = answer.late > 0;
   if (answer.stop && !answer.passed) {

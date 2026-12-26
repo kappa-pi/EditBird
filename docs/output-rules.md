@@ -35,6 +35,7 @@ data. They have not all been confirmed by eye in current mail programs.
 | `color-hex` | error | colours as `#rrggbb` (`transparent` and `inherit` are allowed) | uniform parsing |
 | `html-size` | warning | HTML above 90 kB, pictures not counted | Gmail cuts long messages at about 102 kB |
 | `address-local` | error | no `file:` or `blob:` address, also not in `srcset` | the recipient cannot open it, and it can show a local user name |
+| `address-mail` | error | no picture with a `mailbox:` or `imap:` address | it points into the writer's own mail folders: the recipient cannot open it |
 | `data-cs` | error | no `data-cs-*` attribute other than `data-cs-style`, `data-cs-table-style` and `data-cs-num` | working state must not be sent |
 | `mso-only` | error | no `mso-*` property other than `mso-line-height-rule` | Office leftovers |
 | `ui-markup` | error | no script, form control, frame, event handler, `contenteditable` or add-on address | user interface markup must not be sent |

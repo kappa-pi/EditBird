@@ -72,3 +72,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   .column.middle { flex: 2 1 14rem; max-height: 11rem; }
   .column.wide { flex: 1 1 100%; min-height: 14rem; }
 }
+
+/* The lists keep a height of their own: with large text the window scrolls as a page, so every stop
+   comes into view. */
+main { flex: 1 0 14rem; }
