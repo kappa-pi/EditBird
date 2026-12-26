@@ -399,6 +399,22 @@ async function suite() {
     await fire(win, { html: "<style>td {color: #000000}</style>" + big, plain: "x\ty" });
     const h1 = await changed(win, SOURCE);
     t.ok("2,200 cells: inserted in one step", editorDoc(win).body.querySelectorAll("td").length === 2200 && countUndo(win).n === 1, h1.length);
+    // A paste is one run of the script. The mail program asks whether to stop a script of an add-on that
+    // runs for so many seconds; after "Stop script" the add-on is gone from that window.
+    const half = (Services.prefs.getIntPref("dom.max_ext_content_script_run_time", 5) || 5) * 1000 / 2;
+    const line = /<tr height=19[\s\S]*?<\/tr>/.exec(clips.excel.html)[0];
+    fixture(win, SOURCE);
+    caret(win);
+    const ms = await csEval(win, `
+      const event = new window.ClipboardEvent("paste", {bubbles: true, cancelable: true});
+      event.clipboardData.setData("text/html", arg);
+      event.clipboardData.setData("text/plain", "x");
+      const node = getSelection().anchorNode, t0 = performance.now();
+      (node.nodeType === 1 ? node : node.parentNode).dispatchEvent(event);
+      return Math.round(performance.now() - t0);`, clips.excel.html.replace(line, () => line.repeat(400)));
+    t.note(`2,011 cells of Excel: ${ms} ms in one run, half the limit is ${half} ms`);
+    t.ok("2,011 cells of Excel: one run takes less than half of what the mail program allows",
+      editorDoc(win).body.querySelectorAll("td").length === 2011 && countUndo(win).n === 1 && ms < half, { ms, half });
     fixture(win, SOURCE);
     caret(win);
     await csEval(win, "window.__run = CS.paste.run; CS.paste.run = () => { throw new Error('broken on purpose'); }; return true;");
