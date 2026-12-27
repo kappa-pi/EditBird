@@ -1,4 +1,4 @@
-# Compose Studio: guide
+# EditBird: guide
 
 For Thunderbird and Betterbird 153 or newer. Words in bold are the words on the screen. A way through
 the panel is written as tab > group > button. The guide in Greek is [el.md](el.md).
@@ -10,7 +10,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   open while you work in it.
 - The panel has the tabs **Format text**, **Styles**, **Lists**, **Insert** and **Picture**.
 - **Pin**, or Alt+Shift+W, opens the panel in a window of its own beside the message.
-- A right click in the message has many of the commands under **Compose Studio**.
+- A right click in the message has many of the commands under **EditBird**.
 - Ctrl+Z takes back one action of the add-on in one step.
 - Font, size, colour, highlight, alignment, indents, line spacing and space before and after are under
   **Format text**. **Whole message** on the **Styles** tab sets font, size and spacing for all your own text
@@ -275,7 +275,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 
 ## Which add-ons this replaces <!-- replaces -->
 
-Keep an old add-on until you have seen that Compose Studio does what you used it for.
+Keep an old add-on until you have seen that EditBird does what you used it for.
 
 - Font Size px/pt: covered are size in pt, line spacing and both for the whole message. Not covered: a size
   or a line spacing typed in px.

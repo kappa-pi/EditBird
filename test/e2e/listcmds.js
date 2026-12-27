@@ -504,7 +504,7 @@ async function suite() {
       rightClick(d, d.querySelector(selector));
       await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
       await sleep(400);
-      const ours = [...menu.querySelectorAll("menu, menuitem")].filter((e) => /^compose-?studio/.test(e.id) && !e.hidden);
+      const ours = [...menu.querySelectorAll("menu, menuitem")].filter((e) => /^editbird/.test(e.id) && !e.hidden);
       return ours;
     };
     load(ul(items("abc", "def")) + p("x"));

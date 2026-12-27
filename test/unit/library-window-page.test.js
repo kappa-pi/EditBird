@@ -606,7 +606,7 @@ test("a library of a newer version is not changed", async () => {
   await until(() => page.view() === "ask", "question");
   page.click("ask-discard");
   await until(() => page.view() === "view-main", "list");
-  const text = JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks: [BLOCKS[2]] });
+  const text = JSON.stringify({ format: "editbird-blocks", version: 1, blocks: [BLOCKS[2]] });
   await page.file({ size: text.length, text: async () => text });
   await until(() => page.view() === "view-import", "file");
   page.click("import-apply");
@@ -618,7 +618,7 @@ test("a library of a newer version is not changed", async () => {
 test("an older block of a file comes in beside the other one only", async () => {
   const page = await openPage();
   const file = async (blocks) => {
-    const text = JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks });
+    const text = JSON.stringify({ format: "editbird-blocks", version: 1, blocks });
     await page.file({ size: text.length, text: async () => text });
   };
   await file([]);

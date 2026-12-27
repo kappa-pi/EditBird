@@ -498,7 +498,7 @@ async function suite() {
     await closeLib().catch(() => {});
     await library();
     const file = await writeText("import.json", JSON.stringify({
-      format: "compose-studio-blocks", version: 1,
+      format: "editbird-blocks", version: 1,
       blocks: [{ id: "r1", name: "Remote", shortName: "", key: "", category: "", text: "", pictures: [],
         html: '<p>logo <img src="https://example.test/logo.png" width="20" height="10"></p>' }],
     }));
@@ -606,7 +606,7 @@ async function suite() {
 
   // ---- the context menu, a plain-text message, an address that stays in the sanitised HTML ----
   const ours = (menu) => [...menu.querySelectorAll("menu, menuitem")]
-    .filter((e) => (e.id.startsWith("compose-studio") || e.id.startsWith("composestudio")) && !e.hidden && !e.closest("[hidden]"));
+    .filter((e) => e.id.startsWith("editbird") && !e.hidden && !e.closest("[hidden]"));
   const focusEditor = (win) => { win.focus(); win.document.getElementById("messageEditor").focus(); };
   const openMenu = async (win, el) => {
     const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");

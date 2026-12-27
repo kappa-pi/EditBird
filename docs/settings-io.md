@@ -24,7 +24,7 @@ Window places and recently used colours are not written.
 
 ## File
 
-`{ "format": "compose-studio-settings", "version": 1, "parts": { ... } }`
+`{ "format": "editbird-settings", "version": 1, "parts": { ... } }`
 
 A file with a higher version is refused. So is a part of blocks with a higher version than the
 add-on has.
@@ -139,7 +139,7 @@ argument has a default:
 ### Export
 
 The writer ticks the parts, each with its count; a part without entries cannot be ticked. The file
-is called `compose-studio-settings-YYYY-MM-DD.json`. Entries that do not pass their check are left
+is called `editbird-settings-YYYY-MM-DD.json`. Entries that do not pass their check are left
 out and counted.
 
 ### Import

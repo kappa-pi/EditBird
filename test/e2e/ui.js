@@ -46,7 +46,7 @@ async function suite() {
   const actionButton = (win) => win.document.querySelector("toolbarbutton[id*='composeAction'], button[id*='composeAction']")
     || win.document.querySelector("[id*='composeAction']");
   // the add-on's entries in a context menu
-  const ours = (menu) => [...menu.querySelectorAll("menu, menuitem")].filter((e) => e.id.startsWith("compose-studio") || e.id.startsWith("composestudio"));
+  const ours = (menu) => [...menu.querySelectorAll("menu, menuitem")].filter((e) => e.id.startsWith("editbird"));
   async function openPopup(win) {
     if (!panelView(false)) actionButton(win).click();
     const view = await waitFor(() => panelView(false), "the popup", 15000, 100);
@@ -743,7 +743,7 @@ async function suite() {
     await inView(pin, "d.getElementById('italic').focus();");
     await sleep(500);
     const title = await inView(pin, "return [d.title, d.getElementById('serves').textContent];");
-    t.ok("the pinned window names the message", title[0] === "Offer 12 - Compose Studio" && title[1] === "Offer 12", title);
+    t.ok("the pinned window names the message", title[0] === "Offer 12 - EditBird" && title[1] === "Offer 12", title);
     keyInto(top, "S", { Alt: true, Shift: true });
     const h1 = await changed(win, h0);
     t.ok("a shortcut in the pinned window acts on its message, the keyboard stays", /line-through/.test(h1) && countUndo(win).n === 1 && !inMessage(win)
@@ -814,7 +814,7 @@ async function suite() {
     await act(options, ["pick", "language", "el"]);
     await sleep(800);
     const title = await inView(options, "return [d.querySelector('h1').textContent, d.documentElement.lang];");
-    t.ok("options: Greek is shown at once", title[0] === "Επιλογές του Compose Studio" && title[1] === "el", title);
+    t.ok("options: Greek is shown at once", title[0] === "Επιλογές του EditBird" && title[1] === "el", title);
     await act(options, ["pick", "open", "window"]);
     await sleep(800);
     const stored = await background("return (await b.storage.local.get(clone('settings'))).settings;");
@@ -964,7 +964,7 @@ async function suite() {
     closeAll();
     win = await freshWin();
     const folder = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-    folder.initWithPath(ENV.addonDir);
+    folder.initWithPath(ENV.addonFile);
     const CTRL_B = "<p>alpha <b>beta</b> gamma</p>";
     const WAYS = [["installed again", () => AddonManager.installTemporaryAddon(folder)], ["switched off and on", async () => {
       const addon = await AddonManager.getAddonByID(ENV.addonId);

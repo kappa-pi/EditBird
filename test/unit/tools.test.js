@@ -132,6 +132,16 @@ test("the scrub check accepts example addresses", () => {
   assert.deepEqual(findProblems("https://example.com/a cid:a/b"), []);
 });
 
+test("the scrub check accepts the id of the add-on and no address beside it", () => {
+  // Built from pieces so that this file stays clean itself.
+  const address = (domain) => "editbird" + "@" + domain;
+  assert.deepEqual(findProblems(`${address("kappa-pi.github.io")} https://github.com/kappa-pi/EditBird`), []);
+  for (const other of ["x.kappa-pi.github.io", "kappa-pi.github.io.test", "other.github.io", "kappa-pi.com"]) {
+    assert.ok(findProblems(address(other)).length > 0, other);
+  }
+  assert.ok(findProblems("someone" + "@" + "kappa-pi.github.io").length > 0, "another local part");
+});
+
 test("the scrub check lets a clipboard sample name the folder of the user called user", () => {
   const problems = (line) => findProblems(withoutSampleFolder(line)).length;
   const folder = ["Us", "ers"].join("");
@@ -159,7 +169,7 @@ test("the scrub check finds a given word without printing it", async () => {
 });
 
 test("the scrub check reads the whole repository", async () => {
-  const { found } = await scrubCheck(root, ["compose-studio"]);
+  const { found } = await scrubCheck(root, ["editbird"]);
   const files = new Set(found.map((f) => f.file));
   for (const file of ["package.json", "package-lock.json", "tools/build.mjs", "src/manifest.json"]) {
     assert.ok(files.has(file), file);

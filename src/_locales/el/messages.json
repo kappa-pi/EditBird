@@ -1,6 +1,6 @@
 {
   "extensionName": {
-    "message": "Compose Studio"
+    "message": "EditBird"
   },
   "extensionDescription": {
     "message": "Πλουσιότερη μορφοποίηση στο παράθυρο σύνταξης: κείμενο, παράγραφοι, πίνακες, εικόνες και επικόλληση."
@@ -360,7 +360,7 @@
     "message": "Κάτι πήγε στραβά στο πρόσθετο. Ελέγξτε το μήνυμα· με Ctrl+Z αναιρείται η τελευταία αλλαγή."
   },
   "optionsTitle": {
-    "message": "Επιλογές του Compose Studio"
+    "message": "Επιλογές του EditBird"
   },
   "optionsLanguage": {
     "message": "Γλώσσα του προσθέτου"
@@ -2901,16 +2901,16 @@
     "message": "Το αρχείο είναι κατεστραμμένο ή δεν είναι αρχείο ρυθμίσεων."
   },
   "settingsIoNotSettings": {
-    "message": "Αυτό δεν είναι αρχείο ρυθμίσεων του Compose Studio."
+    "message": "Αυτό δεν είναι αρχείο ρυθμίσεων του EditBird."
   },
   "settingsIoNewerVersion": {
-    "message": "Το αρχείο γράφτηκε από νεότερη έκδοση του Compose Studio. Ενημερώστε το πρόσθετο και μετά εισαγάγετέ το."
+    "message": "Το αρχείο γράφτηκε από νεότερη έκδοση του EditBird. Ενημερώστε το πρόσθετο και μετά εισαγάγετέ το."
   },
   "settingsIoBadPart": {
     "message": "Αυτό το μέρος του αρχείου είναι κατεστραμμένο και παραλείφθηκε."
   },
   "settingsIoNewerPart": {
-    "message": "Αυτό το μέρος γράφτηκε από νεότερη έκδοση του Compose Studio και παραλείφθηκε."
+    "message": "Αυτό το μέρος γράφτηκε από νεότερη έκδοση του EditBird και παραλείφθηκε."
   },
   "settingsIoNothingUsable": {
     "message": "Τίποτα από αυτό το μέρος δεν μπορούσε να χρησιμοποιηθεί. Όσα έχετε δεν άλλαξαν."

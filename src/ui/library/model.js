@@ -264,7 +264,7 @@ export function duplicate(store, id, name, opts, block = store.blocks.find((b) =
   return engine().blocks.add(store, { ...block, name: name.slice(0, max), shortName: "", key: "" }, opts);
 }
 
-const fileOf = (blocks) => JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks });
+const fileOf = (blocks) => JSON.stringify({ format: "editbird-blocks", version: 1, blocks });
 
 // Puts a removed block back as it was. Its short name or shortcut is gone when another block
 // has it meanwhile; lost says so.

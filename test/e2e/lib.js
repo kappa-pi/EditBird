@@ -3,7 +3,7 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Helpers of the end-to-end suites. run.py puts this file in front of a suite; the whole text
-// runs in the chrome context of a test mail program. ENV = {addonDir, addonId, fixtures, outDir}.
+// runs in the chrome context of a test mail program. ENV = {addonDir, addonFile, addonId, fixtures, outDir}.
 /* eslint-disable no-undef, no-unused-vars */
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +23,7 @@ async function waitFor(fn, what = "condition", ms = 30000, step = 200) {
 async function installAddon() {
   const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
   const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-  f.initWithPath(ENV.addonDir);
+  f.initWithPath(ENV.addonFile);
   for (const w of composeWindows()) closeNoSave(w);
   Services.obs.notifyObservers(null, "startupcache-invalidate");
   const a = await AddonManager.installTemporaryAddon(f);

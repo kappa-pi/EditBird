@@ -81,7 +81,7 @@ function transfer(area, content = fileOf(theirs()), more = {}) {
 const keys = (lines) => lines.map(([key]) => key);
 
 test("the file name has the local date", () => {
-  assert.equal(IO.fileName(new Date(2026, 11, 3, 23, 59)), "compose-studio-settings-2026-12-03.json");
+  assert.equal(IO.fileName(new Date(2026, 11, 3, 23, 59)), "editbird-settings-2026-12-03.json");
 });
 
 test("export: the chosen parts, their counts, the file handed to download", async () => {
@@ -90,7 +90,7 @@ test("export: the chosen parts, their counts, the file handed to download", asyn
   await session.refresh();
   assert.deepEqual(session.state.counts, { dropped: 0, settings: 1, styles: 2, borderStyles: 1, blocks: 1 });
   await session.exportNow({ blocks: false, settings: false });
-  assert.equal(saved[0][0], "compose-studio-settings-2026-01-05.json");
+  assert.equal(saved[0][0], "editbird-settings-2026-01-05.json");
   assert.deepEqual(Object.keys(JSON.parse(saved[0][1]).parts), ["styles", "borderStyles"]);
   assert.deepEqual(session.state.status.slice(1), [["optionsIoCount", { key: "settingsIoPartStyles" }, 2],
     ["optionsIoCount", { key: "settingsIoPartBorderStyles" }, 1]]);
@@ -202,8 +202,8 @@ test("a part that does not fit is not written, the others are, and the choice st
 
 test("a refused file says why and nothing is offered", async () => {
   for (const [content, key] of [["{", "settingsIoNotJson"], ["{}", "settingsIoNotSettings"],
-    [JSON.stringify({ format: "compose-studio-settings", version: 2, parts: {} }), "settingsIoNewerVersion"],
-    [JSON.stringify({ format: "compose-studio-settings", version: 1, parts: { other: 1 } }), "optionsIoEmptyFile"]]) {
+    [JSON.stringify({ format: "editbird-settings", version: 2, parts: {} }), "settingsIoNewerVersion"],
+    [JSON.stringify({ format: "editbird-settings", version: 1, parts: { other: 1 } }), "optionsIoEmptyFile"]]) {
     const area = memory(mine());
     const { session } = transfer(area, content);
     await session.choose();
@@ -366,13 +366,13 @@ test("the section: export with its counts, the preview, the import and its resul
   assert.equal(page.$("h2").textContent, en.optionsIoTitle.message);
   assert.deepEqual(page.$$(".export .count").map((c) => c.textContent), ["", "(2)", "(0)", "(0)", "(1)", "(1)"]);
   assert.deepEqual(page.$$(".export input").map((i) => i.disabled), [false, false, true, true, false, false]);
-  assert.match(page.$(".file-name").textContent, /compose-studio-settings-2026-01-05\.json/);
+  assert.match(page.$(".file-name").textContent, /editbird-settings-2026-01-05\.json/);
   checkControls(page);
   page.$(".export input[data-part=blocks]").checked = false;
   page.press(page.$(".export input[data-part=styles]"), "Enter");
   await page.settle();
   assert.deepEqual(Object.keys(JSON.parse(page.saved[0][1]).parts), ["settings", "styles", "borderStyles"]);
-  assert.match(page.$(".status").textContent, /compose-studio-settings-2026-01-05\.json.*Text styles: 2/);
+  assert.match(page.$(".status").textContent, /editbird-settings-2026-01-05\.json.*Text styles: 2/);
 
   page.$("[data-do=choose]").click();
   await page.settle();
@@ -485,7 +485,7 @@ test("the section without what it is handed: the browser's own download and file
   await mounted.ready;
   await mounted.session.exportNow({});
   await mounted.session.choose();
-  assert.match(clicked[0], /^compose-studio-settings-\d{4}-\d\d-\d\d\.json$/);
+  assert.match(clicked[0], /^editbird-settings-\d{4}-\d\d-\d\d\.json$/);
   assert.equal(clicked[1], "file");
 });
 

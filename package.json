@@ -1,5 +1,5 @@
 {
-  "name": "compose-studio",
+  "name": "editbird",
   "version": "1.0.0",
   "description": "Compose add-on for Thunderbird and Betterbird with richer formatting",
   "private": true,
@@ -8,8 +8,8 @@
   "engines": {
     "node": ">=24.15"
   },
-  "composeStudio": {
-    "updateUrl": "https://example.invalid/compose-studio/updates.json"
+  "editbird": {
+    "updateUrl": "https://raw.githubusercontent.com/kappa-pi/EditBird/main/updates.json"
   },
   "scripts": {
     "test": "node --test \"test/unit/*.test.js\"",

@@ -1,6 +1,6 @@
 # Privacy
 
-Compose Studio collects no data.
+EditBird collects no data.
 
 - Nothing leaves your machine. The add-on sends nothing to its authors or to anyone else: no
   statistics, no error reports, no remote code, no remote resources of its own.
@@ -19,4 +19,5 @@ Compose Studio collects no data.
 - What you write is sent by Thunderbird or Betterbird as usual. The add-on adds no tracking to it.
 
 The package from GitHub Releases is updated by the mail program itself, which asks the update
-address for new versions. The package from addons.thunderbird.net is updated from there.
+address for new versions. A package installed from another source is updated by that source, not by
+this address.

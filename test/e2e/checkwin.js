@@ -487,8 +487,8 @@ async function suite() {
     await sleep(1000);
     const mbox = readBinary(drafts.filePath.path);
     const draft = mbox.slice(mbox.lastIndexOf("Subject: " + subject));
-    t.ok("draft saved while the window is open holds no trace of it", draft.includes("Start.") && !/moz-extension|checkWin|check-window|data-cs|compose-studio/i.test(draft),
-      { start: draft.includes("Start."), trace: draft.match(/.{0,80}(moz-extension|checkWin|check-window|data-cs|compose-studio).{0,80}/i)?.[0] ?? null, body: draft.slice(draft.search(/\r?\n\r?\n/), 1200) });
+    t.ok("draft saved while the window is open holds no trace of it", draft.includes("Start.") && !/moz-extension|checkWin|check-window|data-cs|editbird/i.test(draft),
+      { start: draft.includes("Start."), trace: draft.match(/.{0,80}(moz-extension|checkWin|check-window|data-cs|editbird).{0,80}/i)?.[0] ?? null, body: draft.slice(draft.search(/\r?\n\r?\n/), 1200) });
     await press(view, "#again");
     await press(view, "#fix-plain");
     t.ok("stored: nothing with a fix that needs no measuring is left", (await report(win)).every((i) => !i.fix), (await report(win)).map((i) => i.id));

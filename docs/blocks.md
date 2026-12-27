@@ -54,7 +54,7 @@ a change does not lose the rest: `validateStore()` comes first. No store is an e
 
 ## Import
 
-The file is `{ "format": "compose-studio-blocks", "version": 1, "blocks": [...] }`. Errors that
+The file is `{ "format": "editbird-blocks", "version": 1, "blocks": [...] }`. Errors that
 stop the whole import: `not-text`, `too-large`, `not-json`, `not-blocks`, `unknown-version`,
 `bad-store`, and `nothing-usable` (no block of the file can be read). `too-large` is also a file with
 more than 200,000 texts, lists and objects, or with more than 50 of them inside each other.

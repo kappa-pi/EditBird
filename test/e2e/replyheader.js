@@ -386,7 +386,7 @@ async function suite() {
     await csEval(win, "await browser.storage.local.set({ replyHeader: arg }); return true;", ON);
     const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
     const folder = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-    folder.initWithPath(ENV.addonDir);
+    folder.initWithPath(ENV.addonFile);
     await AddonManager.installTemporaryAddon(folder);
     await sleep(4000);
     t.ok("a window open when the add-on starts is not changed", editorDoc(win).body.innerHTML === untouched,

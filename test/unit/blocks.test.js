@@ -142,8 +142,8 @@ test("export and import give the same store", () => {
 test("import refuses what is not an exported file and keeps the store", () => {
   const store = storeOf(block());
   const cases = [[5, "not-text"], ["{", "not-json"], ["[]", "not-blocks"], ["{\"blocks\":[]}", "not-blocks"],
-    [JSON.stringify({ format: "compose-studio-blocks", version: 2, blocks: [] }), "unknown-version"],
-    [JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks: [null, 1] }), "nothing-usable"],
+    [JSON.stringify({ format: "editbird-blocks", version: 2, blocks: [] }), "unknown-version"],
+    [JSON.stringify({ format: "editbird-blocks", version: 1, blocks: [null, 1] }), "nothing-usable"],
     [" ".repeat(B.LIMITS.file + 1), "too-large"]];
   for (const [input, error] of cases) {
     const result = B.importJson(input, { store });
@@ -156,7 +156,7 @@ test("import refuses what is not an exported file and keeps the store", () => {
 test("replace: newer replaces, older stays, taken short names are cleared", () => {
   const store = storeOf(block({ shortName: "a", key: "Alt+1" }), block({ name: "Keep" }));
   const file = JSON.stringify({
-    format: "compose-studio-blocks",
+    format: "editbird-blocks",
     version: 1,
     blocks: [
       { ...store.blocks[0], name: "Newer", changed: 5000 },
@@ -182,7 +182,7 @@ test("replace: newer replaces, older stays, taken short names are cleared", () =
 });
 
 test("a __proto__ entry of a file changes no prototype", () => {
-  const text = "{\"format\":\"compose-studio-blocks\",\"version\":1,\"blocks\":[{\"id\":\"p\",\"name\":\"n\","
+  const text = "{\"format\":\"editbird-blocks\",\"version\":1,\"blocks\":[{\"id\":\"p\",\"name\":\"n\","
     + "\"text\":\"t\",\"__proto__\":{\"polluted\":1}}]}";
   const result = B.importJson(text);
   assert.equal(result.ok, true);
@@ -248,7 +248,7 @@ test("a shortcut needs a modifier and must not be one of the editor", () => {
 
 test("a stored or imported block with a bad shortcut comes in without it", () => {
   const blocks = [{ ...block(), id: "a", key: "Ctrl+V" }, { ...block(), id: "b", key: 5 }, { ...block(), id: "c", key: "A", name: "" }];
-  const file = JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks });
+  const file = JSON.stringify({ format: "editbird-blocks", version: 1, blocks });
   for (const result of [B.validateStore({ version: 1, blocks }), B.importJson(file)]) {
     assert.deepEqual(result.store.blocks.map((b) => [b.id, b.key]), [["a", ""], ["b", ""]]);
     assert.deepEqual(result.changed.map((s) => `${s.index}:${s.field}:${s.reason}`), ["0:key:bad-key", "1:key:not-text"]);
@@ -257,7 +257,7 @@ test("a stored or imported block with a bad shortcut comes in without it", () =>
 });
 
 test("the report of a hostile file has a limit", () => {
-  const many = `{"format":"compose-studio-blocks","version":1,"blocks":[${"0,".repeat(1000000)}${JSON.stringify({ ...block(), id: "a" })}]}`;
+  const many = `{"format":"editbird-blocks","version":1,"blocks":[${"0,".repeat(1000000)}${JSON.stringify({ ...block(), id: "a" })}]}`;
   const result = B.importJson(many);
   assert.equal(result.error, "nothing-usable");
   assert.equal(result.skipped.length, B.LIMITS.report);
@@ -267,7 +267,7 @@ test("the report of a hostile file has a limit", () => {
   // Nested or cut into pieces so that reading it takes the memory.
   assert.equal(B.importJson("[".repeat(1000000)).error, "too-large");
   assert.equal(B.importJson(`[${"{},".repeat(200000)}0]`).error, "too-large");
-  assert.equal(B.importJson(JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks: [{ ...block(), id: "a", text: "[{\\\"".repeat(9000) }] })).added, 1);
+  assert.equal(B.importJson(JSON.stringify({ format: "editbird-blocks", version: 1, blocks: [{ ...block(), id: "a", text: "[{\\\"".repeat(9000) }] })).added, 1);
 });
 
 test("a short name matches without accents and in any form of them", () => {

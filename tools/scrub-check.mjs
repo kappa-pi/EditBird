@@ -26,6 +26,8 @@ const SAMPLES = /^test\/clips\//;
 const SAMPLE_FOLDER = /(?<![A-Za-z0-9])[A-Za-z](?::|%3A)(?:\\|\/|%5C|%2F)+Users(?:\\|\/|%5C|%2F)+user(?=\\|\/|%5C|%2F)/gi;
 const MAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})/g;
 const EXAMPLE_DOMAIN = /(^|\.)example\.[a-z]+$/i;
+// The id of this add-on has the form of an address. This id alone, no other address at its domain.
+const ADDON_ID = "editbird@kappa-pi.github.io";
 
 export function findProblems(text, words = []) {
   const problems = [];
@@ -38,7 +40,7 @@ export function findProblems(text, words = []) {
       problems.push({ line: index + 1, what: "text given with --word" });
     }
     for (const m of line.matchAll(MAIL)) {
-      if (!EXAMPLE_DOMAIN.test(m[1])) problems.push({ line: index + 1, what: "mail address" });
+      if (!EXAMPLE_DOMAIN.test(m[1]) && m[0] !== ADDON_ID) problems.push({ line: index + 1, what: "mail address" });
     }
   });
   return problems;

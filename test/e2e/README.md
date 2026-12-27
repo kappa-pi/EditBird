@@ -34,6 +34,7 @@ The runner needs only the Python standard library. It prints one line per check 
 |---|---|
 | `CS_E2E_OUT` | folder for the results (`<suite>.json`) and the stored messages; `commands.js`, `text.js` and `para.js` need it |
 | `CS_E2E_TIMEOUT` | seconds a suite may take (default 1800) |
+| `CS_E2E_XPI` | a built package (`dist/*.xpi`) to install as the temporary add-on instead of `src/`; its add-on id must be the one in `src/manifest.json`, and `listcmds` still evaluates the compose scripts from `src/` |
 
 Stored messages that a suite returns are checked with `node tools/lint-output.mjs`; each file counts
 as one check.

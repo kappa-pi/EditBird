@@ -12,7 +12,7 @@
   "use strict";
 
   const VERSION = 1;
-  const FORMAT = "compose-studio-blocks";
+  const FORMAT = "editbird-blocks";
   const LIMITS = Object.freeze({
     blocks: 500,
     name: 100,

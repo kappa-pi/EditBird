@@ -57,8 +57,8 @@ export async function buildPackages({ srcDir, updateUrl, version }) {
   hosted.browser_specific_settings.gecko.update_url = updateUrl;
   const github = { ...files, "manifest.json": strToU8(`${JSON.stringify(hosted, null, 2)}\n`) };
   return [
-    { name: `compose-studio-${version}-github.xpi`, bytes: zip(github) },
-    { name: `compose-studio-${version}-atn.xpi`, bytes: zip(files) },
+    { name: `editbird-${version}-github.xpi`, bytes: zip(github) },
+    { name: `editbird-${version}-atn.xpi`, bytes: zip(files) },
   ];
 }
 
@@ -66,7 +66,7 @@ async function main() {
   const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const packages = await buildPackages({
     srcDir: join(root, "src"),
-    updateUrl: pkg.composeStudio.updateUrl,
+    updateUrl: pkg.editbird.updateUrl,
     version: pkg.version,
   });
   const dist = join(root, "dist");

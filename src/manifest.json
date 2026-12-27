@@ -6,7 +6,7 @@
   "default_locale": "en",
   "browser_specific_settings": {
     "gecko": {
-      "id": "compose-studio@example.invalid",
+      "id": "editbird@kappa-pi.github.io",
       "strict_min_version": "153.0"
     }
   },

@@ -13,7 +13,7 @@ import { buildPackages, sha256 } from "../../tools/build.mjs";
 const srcDir = fileURLToPath(new URL("../../src", import.meta.url));
 const pkg = JSON.parse(await readFile(new URL("../../package.json", import.meta.url), "utf8"));
 const build = () =>
-  buildPackages({ srcDir, updateUrl: pkg.composeStudio.updateUrl, version: pkg.version });
+  buildPackages({ srcDir, updateUrl: pkg.editbird.updateUrl, version: pkg.version });
 const text = (bytes) => new TextDecoder().decode(bytes);
 
 test("two builds give the same bytes", async () => {
@@ -26,8 +26,8 @@ test("two builds give the same bytes", async () => {
 
 test("there is one package for GitHub and one for the add-on site", async () => {
   assert.deepEqual((await build()).map((p) => p.name), [
-    `compose-studio-${pkg.version}-github.xpi`,
-    `compose-studio-${pkg.version}-atn.xpi`,
+    `editbird-${pkg.version}-github.xpi`,
+    `editbird-${pkg.version}-atn.xpi`,
   ]);
 });
 
@@ -37,7 +37,7 @@ test("the two packages differ only in manifest.json, by update_url", async () =>
   const different = Object.keys(github).filter((n) => sha256(github[n]) !== sha256(atn[n]));
   assert.deepEqual(different, ["manifest.json"]);
   const hosted = JSON.parse(text(github["manifest.json"]));
-  assert.equal(hosted.browser_specific_settings.gecko.update_url, pkg.composeStudio.updateUrl);
+  assert.equal(hosted.browser_specific_settings.gecko.update_url, pkg.editbird.updateUrl);
   delete hosted.browser_specific_settings.gecko.update_url;
   assert.deepEqual(hosted, JSON.parse(text(atn["manifest.json"])));
 });

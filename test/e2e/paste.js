@@ -779,7 +779,7 @@ async function suite() {
     rightClick(editorDoc(win), editorDoc(win).querySelector("p"));
     await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
     await sleep(400);
-    const entries = [...menu.querySelectorAll("menu, menuitem")].filter((e) => /compose-?studio/.test(e.id) && /paste/.test(e.id));
+    const entries = [...menu.querySelectorAll("menu, menuitem")].filter((e) => /editbird/.test(e.id) && /paste/.test(e.id));
     t.ok("context menu: six paste entries", entries.filter((e) => e.localName === "menuitem").length === 6, entries.map((e) => e.id));
     menu.hidePopup();
 

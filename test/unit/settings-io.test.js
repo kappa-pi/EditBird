@@ -60,7 +60,7 @@ function storage() {
 const exportOf = (snapshot, opts) => IO.exportAll(snapshot, { ...VALIDATORS, ...opts });
 const importOf = (text, current = {}, opts = {}) => IO.importAll(text, current, { ...VALIDATORS, ...opts });
 const file = (parts, more = {}) =>
-  JSON.stringify({ format: "compose-studio-settings", version: 1, parts, ...more });
+  JSON.stringify({ format: "editbird-settings", version: 1, parts, ...more });
 
 // Whatever an import answers as `next` passes the check of the engine that reads it. An entry that
 // was stored before is held to no check: it has to come back as it was, which other tests see to.

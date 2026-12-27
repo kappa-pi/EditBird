@@ -106,7 +106,7 @@ async function suite() {
   const clearParts = (view) => inView(view, "await local.remove(X(arg));", PARTS);
   const put = (view, values) => inView(view, "await local.set(w.JSON.parse(arg));", JSON.stringify(values));
   const same = (a, b) => PARTS.filter((part) => JSON.stringify(a[part]) !== JSON.stringify(b[part]));
-  const fileOf = (parts, more = {}) => JSON.stringify({ format: "compose-studio-settings", version: 1, parts, ...more });
+  const fileOf = (parts, more = {}) => JSON.stringify({ format: "editbird-settings", version: 1, parts, ...more });
   const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+P+/HgAFhAJ/wlseKgAAAABJRU5ErkJggg==";
 
   // One entry or more of every part, made by the engines of the page.
@@ -142,7 +142,7 @@ async function suite() {
     first = Object.fromEntries(PARTS.map((part) => [part, part === "settings" ? full.settings : data[part]]));
     exported = await exportFile(view);
     const parts = JSON.parse(exported.text).parts;
-    t.ok("export: the file is named by the date and holds every part", /^compose-studio-settings-\d{4}-\d\d-\d\d\.json$/.test(exported.name)
+    t.ok("export: the file is named by the date and holds every part", /^editbird-settings-\d{4}-\d\d-\d\d\.json$/.test(exported.name)
       && PARTS.every((part) => parts[part]), { name: exported.name, parts: Object.keys(parts) });
 
     await clearParts(view);
@@ -262,7 +262,7 @@ async function suite() {
     const data = await seed(view);
     const evil = "<img src=x onerror=\"window.csHostile=1\">";
     const block = (id, name, html) => ({ id, name, html, created: 1, changed: 2 });
-    const hostile = `{"format":"compose-studio-settings","version":1,"__proto__":{"polluted":1},"${evil.replace(/"/g, "\\\"")}":1,"parts":{`
+    const hostile = `{"format":"editbird-settings","version":1,"__proto__":{"polluted":1},"${evil.replace(/"/g, "\\\"")}":1,"parts":{`
       + `"settings":{"language":"<script>window.csHostile=2</script>","__proto__":{"polluted":2},"extra":"x","pasteWord":"merge"},`
       + `"styles":${JSON.stringify([{ ...data.styles[0], name: evil, fontFamily: "x\"; background: url(https://invented.invalid/t)" }, { ...data.styles[1], basedOn: "__proto__" }])},`
       + `"borderStyles":${JSON.stringify([{ name: evil, border: { width: 1, style: "solid", color: "url(javascript:window.csHostile=3)" } }])},`

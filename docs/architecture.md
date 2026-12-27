@@ -1,6 +1,6 @@
 # Architecture
 
-Compose Studio is one Manifest V3 MailExtension without Experiment code. The native editor of
+EditBird is one Manifest V3 MailExtension without Experiment code. The native editor of
 Thunderbird is the only editing surface. No editor and no user interface element is ever put into
 the message document; everything with fields lives in extension pages.
 

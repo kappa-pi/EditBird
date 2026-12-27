@@ -102,7 +102,7 @@ test("pictures go into the list of the block; unsafe and lost ones do not come",
 
 test("the text of a block is made from its HTML, whatever a file says", () => {
   const block = { id: "t", name: "t", html: "<p>Pay to account 12</p>", text: "Good morning", changed: 5 };
-  const file = JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks: [block, { id: "u", name: "u", text: "only text" }] });
+  const file = JSON.stringify({ format: "editbird-blocks", version: 1, blocks: [block, { id: "u", name: "u", text: "only text" }] });
   const { items } = model.readImport(file, CS.blocks.emptyStore(), window);
   const { store } = model.applyImport(CS.blocks.emptyStore(), items, () => "skip");
   assert.deepEqual(store.blocks.map((b) => b.text), ["Pay to account 12", "only text"]);
@@ -217,7 +217,7 @@ test("a replaced content comes back, beside the block when that was changed agai
 
 test("import: new, the same, same short name, newer, older", () => {
   const store = library();
-  const file = (...blocks) => JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks });
+  const file = (...blocks) => JSON.stringify({ format: "editbird-blocks", version: 1, blocks });
   const [a, b, c] = store.blocks;
   const read = model.readImport(file(a, { ...b, html: "<p>later</p>", text: "later", changed: 5000 },
     { ...c, html: "<p>older</p>", changed: 1 },
@@ -241,7 +241,7 @@ test("import: new, the same, same short name, newer, older", () => {
 test("import: replace, keep both or leave out", () => {
   const store = library();
   const incoming = { ...store.blocks[0], id: "other", name: "Theirs", html: "<p>theirs</p>", text: "theirs", changed: 7 };
-  const text = JSON.stringify({ format: "compose-studio-blocks", version: 1, blocks: [incoming] });
+  const text = JSON.stringify({ format: "editbird-blocks", version: 1, blocks: [incoming] });
   const { items } = model.readImport(text, store, window);
   assert.deepEqual([items[0].status, items[0].target, items[0].shortName], ["ask", "a", true]);
   const run = (choice) => model.applyImport(store, items, () => choice);
@@ -267,8 +267,8 @@ test("a file that cannot be used is refused with one sentence", () => {
   const store = library();
   for (const [text, key] of [
     ["", "libraryWinFileNotJson"], ["{", "libraryWinFileNotJson"], ["[]", "libraryWinFileNotBlocks"],
-    ["{\"format\":\"compose-studio-blocks\",\"version\":2,\"blocks\":[]}", "libraryWinFileVersion"],
-    ["{\"format\":\"compose-studio-blocks\",\"version\":1,\"blocks\":[1]}", "libraryWinFileNothing"],
+    ["{\"format\":\"editbird-blocks\",\"version\":2,\"blocks\":[]}", "libraryWinFileVersion"],
+    ["{\"format\":\"editbird-blocks\",\"version\":1,\"blocks\":[1]}", "libraryWinFileNothing"],
     [" ".repeat(CS.blocks.LIMITS.file + 1), "libraryWinFileTooLarge"],
   ]) {
     const read = model.readImport(text, store, window);

@@ -177,7 +177,7 @@
 
   function meetingIcs(m, stamp) {
     const lines = [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Compose Studio//Reading//EN",
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EditBird//Reading//EN",
       `METHOD:${m.method}`, "BEGIN:VEVENT", `UID:${escapeValue(m.uid)}`, `DTSTAMP:${stamp}`,
     ];
     if (m.allDay && m.start) {
@@ -253,7 +253,7 @@
     // same message gives the same text. A local time is no DTSTAMP: that is UTC.
     const stamp = time(...[0x3007, 0x0039, 0x0e06, 0x3008].map((id) => r.time(id)))
       || (start.endsWith("Z") ? start : "1970-01-01T00:00:00Z");
-    data.uid = data.uid || `${icsTime(stamp)}-${icsTime(start || stamp)}@compose-studio.invalid`;
+    data.uid = data.uid || `${icsTime(stamp)}-${icsTime(start || stamp)}@editbird.invalid`;
     data.ics = method ? meetingIcs(data, icsTime(stamp)) : null;
     return data;
   }

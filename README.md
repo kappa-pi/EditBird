@@ -1,4 +1,4 @@
-# Compose Studio
+# EditBird
 
 One add-on for the compose window of Thunderbird and Betterbird, with the formatting that people know
 from Outlook: fonts and sizes in pt, paragraph spacing, lists and contract numbering, styles, tables,
@@ -7,7 +7,7 @@ Outlook reply header, reading of winmail.dat, an HTML source window and a check 
 it is sent. The message editor of the mail program stays the place where you type. The add-on is an
 ordinary MailExtension with no Experiment code.
 
-Compose Studio is a working name. The interface is in English and Greek.
+The interface is in English and Greek.
 
 - [Guide in English](docs/guide/en.md)
 - [Οδηγός στα ελληνικά](docs/guide/el.md)
@@ -19,13 +19,15 @@ Thunderbird itself. The guides name what else has not been tried and what the ad
 
 ## Install
 
-1. Download `compose-studio-<version>-github.xpi` from the releases of this repository.
+1. Download `editbird-<version>-github.xpi` from the
+   [Releases page](https://github.com/kappa-pi/EditBird/releases) of this repository.
 2. In the mail program open the Add-ons Manager, press the gear button and choose
    "Install Add-on From File".
 3. Choose the file. The **Format** button appears on the formatting toolbar of the compose window.
 
-The version in this repository is 1.0.0. The identifier of the add-on and the update address are still
-placeholders, so an installed package does not update itself yet.
+The version in this repository is 1.0.0. The package from GitHub looks for new versions in
+[`updates.json`](updates.json) of <https://github.com/kappa-pi/EditBird>, which lists no release
+yet.
 
 ## Permissions
 
@@ -68,12 +70,30 @@ The suites in `test/e2e/` run inside a real mail program with a throw-away profi
 
 `npm run build` writes two packages from the same source. They differ in one line of the manifest.
 
-- `compose-studio-<version>-github.xpi` carries an update address, for the releases of this repository.
-- `compose-studio-<version>-atn.xpi` has no update address, for addons.thunderbird.net.
+- `editbird-<version>-github.xpi` carries an update address, for the releases of this repository.
+- `editbird-<version>-atn.xpi` has no update address, for addons.thunderbird.net.
 
 Both hold the licence (`LICENSE`) and the list of third-party code (`THIRD_PARTY.md`).
 
 The same source gives the same bytes on every build.
+
+## Releasing
+
+A release adds one entry to the `updates` list of [`updates.json`](updates.json) in the main branch.
+
+1. Set the version in `package.json`, `package-lock.json` and `src/manifest.json`, then run
+   `npm run build`. It prints the sha256 of each package.
+2. Publish a release tagged `v<version>` with `dist/editbird-<version>-github.xpi`.
+3. Add the entry and push it. `strict_min_version` is the one of `src/manifest.json`.
+
+```json
+{
+  "version": "<version>",
+  "update_link": "https://github.com/kappa-pi/EditBird/releases/download/v<version>/editbird-<version>-github.xpi",
+  "update_hash": "sha256:<sha256 of that package>",
+  "applications": { "gecko": { "strict_min_version": "<strict_min_version of src/manifest.json>" } }
+}
+```
 
 ## Documents
 
@@ -85,7 +105,7 @@ The same source gives the same bytes on every build.
 
 ## Licence
 
-Compose Studio is under the [Mozilla Public License 2.0](LICENSE). Files of others that it ships:
+EditBird is under the [Mozilla Public License 2.0](LICENSE). Files of others that it ships:
 
 - DOMPurify, `src/vendor/purify.min.js`: MPL-2.0 or Apache-2.0, used here under MPL-2.0 ([VENDOR.md](VENDOR.md)).
 - RTF reading in `src/reading/rtf.js`, adapted from TNEF (winmail.dat) Viewer for Thunderbird: MIT, with

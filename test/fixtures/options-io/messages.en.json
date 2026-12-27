@@ -9,16 +9,16 @@
     "message": "The file is damaged or is not a settings file."
   },
   "settingsIoNotSettings": {
-    "message": "This is not a Compose Studio settings file."
+    "message": "This is not an EditBird settings file."
   },
   "settingsIoNewerVersion": {
-    "message": "The file was written by a newer version of Compose Studio. Update the add-on, then import it."
+    "message": "The file was written by a newer version of EditBird. Update the add-on, then import it."
   },
   "settingsIoBadPart": {
     "message": "This part of the file is damaged and was left out."
   },
   "settingsIoNewerPart": {
-    "message": "This part was written by a newer version of Compose Studio and was left out."
+    "message": "This part was written by a newer version of EditBird and was left out."
   },
   "settingsIoNothingUsable": {
     "message": "Nothing in this part could be used. What you have was not changed."

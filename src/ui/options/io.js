@@ -33,10 +33,10 @@ const HEAVY_CHARS = 1000000;
 
 // ---- what is decided -----------------------------------------------------------
 
-// compose-studio-settings-2026-12-24.json, by the local date.
+// editbird-settings-2026-12-24.json, by the local date.
 function fileName(date) {
   const two = (n) => String(n).padStart(2, "0");
-  return `compose-studio-settings-${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}.json`;
+  return `editbird-settings-${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}.json`;
 }
 
 // The file of the chosen parts, what is in it and what could be in it.

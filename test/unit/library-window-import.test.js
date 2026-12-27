@@ -115,7 +115,7 @@ function makeFile(r, i) {
   if (kind < 0.04) return Array.from({ length: r.below(200) }, () => String.fromCharCode(r.below(r.chance(0.5) ? 128 : 65536))).join("");
   if (kind < 0.07) return r.pick(["", "null", "0", "\"\"", "[]", "{}", "[".repeat(50000), "{\"a\":".repeat(5000), "<html></html>", "PK\u0003\u0004"]);
   const file = {
-    format: r.chance(0.04) ? r.pick(JUNK) : "compose-studio-blocks",
+    format: r.chance(0.04) ? r.pick(JUNK) : "editbird-blocks",
     version: r.chance(0.04) ? r.pick([2, "1", 0, null]) : 1,
     blocks: r.chance(0.03) ? r.pick(JUNK) : Array.from({ length: r.chance(0.6) ? 1 : r.below(4) }, (_, n) => fileBlock(r, `${i}-${n}`)),
   };

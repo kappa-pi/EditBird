@@ -7,11 +7,14 @@
 
 PORT is the Marionette port of the test program. TEST.js declares `async function suite()`;
 lib.js is in scope and `arg` holds the JSON argument. The add-on is installed from src/ as a
-temporary add-on before the suite starts.
+temporary add-on before the suite starts, unless CS_E2E_XPI names a built package.
 
 Environment:
   CS_E2E_OUT      folder for results (<suite>.json, stored messages). Without it nothing is written.
   CS_E2E_TIMEOUT  seconds for one suite (default 1800).
+  CS_E2E_XPI      a built package (dist/*.xpi) to install as the temporary add-on instead of
+                  src/. A suite that reads files of the add-on still reads them in src/.
+                  A package with another add-on id than src/manifest.json is refused (exit 2).
 
 A suite that returns {"eml": [paths]} has each stored message checked with
 tools/lint-output.mjs (needs node on PATH); every message counts as one case.
@@ -25,6 +28,7 @@ import re
 import socket
 import subprocess
 import sys
+import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
@@ -88,6 +92,15 @@ def read(path):
         return f.read()
 
 
+def package_id(path):
+    """The add-on id in a built package, or None when it has none to read."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return json.loads(z.read("manifest.json"))["browser_specific_settings"]["gecko"]["id"]
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        return None
+
+
 def main():
     # a page can hold half of a surrogate pair, which UTF-8 has no bytes for
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
@@ -100,13 +113,27 @@ def main():
         text = sys.argv[3]
         arg = json.loads(read(text[1:]) if text.startswith("@") else text)
     manifest = json.loads(read(os.path.join(REPO, "src", "manifest.json")))
+    addon_id = manifest["browser_specific_settings"]["gecko"]["id"]
     out_dir = os.environ.get("CS_E2E_OUT")
     if out_dir:
         out_dir = os.path.abspath(out_dir)
         os.makedirs(out_dir, exist_ok=True)
+    source = os.path.join(REPO, "src")
+    package = os.environ.get("CS_E2E_XPI")
+    if package:
+        package = os.path.abspath(package)
+        if not os.path.isfile(package):
+            print("CS_E2E_XPI: no such file:", package)
+            return 2
+        found = package_id(package)
+        if found != addon_id:
+            print("CS_E2E_XPI: the package has the add-on id", found, "and src/manifest.json has", addon_id)
+            return 2
+        print("add-on installed from the package", os.path.basename(package))
     env = {
-        "addonDir": os.path.join(REPO, "src"),
-        "addonId": manifest["browser_specific_settings"]["gecko"]["id"],
+        "addonDir": source,
+        "addonFile": package or source,
+        "addonId": addon_id,
         "fixtures": os.path.join(REPO, "test", "fixtures"),
         "outDir": out_dir,
     }

@@ -95,7 +95,7 @@ test("an all-day meeting that was cancelled", () => {
   assert.match(meeting.ics, /DTSTART;VALUE=DATE:20260112\r\n/);
   assert.match(meeting.ics, /DTEND;VALUE=DATE:20260113\r\n/);
   assert.match(meeting.ics, /STATUS:CANCELLED\r\n/);
-  assert.match(meeting.ics, /UID:\d{8}T\d{6}Z-\d{8}T\d{6}Z@compose-studio\.invalid\r\n/);
+  assert.match(meeting.ics, /UID:\d{8}T\d{6}Z-\d{8}T\d{6}Z@editbird\.invalid\r\n/);
 });
 
 test("an answer names the sender as the attendee", () => {

@@ -11,7 +11,7 @@
 (function (CS) {
   "use strict";
 
-  const FORMAT = "compose-studio-settings";
+  const FORMAT = "editbird-settings";
   const VERSION = 1;
   // The parts of a file, and the keys of storage.local they are read from and written to.
   const PARTS = ["settings", "styles", "tableStyles", "tables", "borderStyles", "blocks"];
