@@ -448,7 +448,7 @@
         next.rows[1].cells[0].replaceWith(old);
       }
       table.replaceWith(next);
-      CS.table.seat(next);
+      CS.table.seat(next, { isMoved: true });
       return true;
     }
     if (caption.text === null) return false;
@@ -465,7 +465,7 @@
       else if (p.nodeName === "P" || /^H[1-6]$/.test(p.nodeName) || p.nodeName === "PRE") p.replaceWith(block);
       else p.prepend(block);
     }
-    CS.table.seat(block);
+    CS.table.seat(block, { isMoved: true });
     return true;
   }
   // Nothing is left in the block the picture was taken out of.

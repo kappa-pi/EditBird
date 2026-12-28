@@ -50,7 +50,7 @@ The other properties of the old style stay (rounded corners, shadow); float, mar
 border are written again. The `border` attribute is taken away.
 
 `drawnBorder(img, { dataUrl, width, height })` puts a picture that has its border drawn in, in place of one with a
-border round it: "Check for Outlook" does so. `isEven(img)` says whether the style gives no side a border of its
+border round it: "Check for Outlook" does so. Rounded corners go with the border, they would cut the drawn one. `isEven(img)` says whether the style gives no side a border of its
 own.
 
 ## Reading

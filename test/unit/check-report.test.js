@@ -148,11 +148,20 @@ test("a fix takes its finding away: what Word shows in another way", () => {
 test("the fix of a line spacing leaves what is written, and takes away a value that belongs to nothing", () => {
   for (const [css, want] of [["font: 11pt/1.5 Arial, sans-serif", "font: 11pt/1.5 Arial, sans-serif; mso-line-height-alt: 150%"],
     ["line-height: 1.5; mso-line-height-alt: 120%", "line-height: 1.5; mso-line-height-alt: 150%"],
+    ["line-height: 1.5; mso-line-height-rule: exactly; mso-line-height-alt: 150%", "line-height: 1.5; mso-line-height-rule: exactly"],
     ["color: #ff0000; mso-line-height-alt: 150%", "color: #ff0000"], ["mso-line-height-alt: 150%", null]]) {
     const { body, left } = fixAll(`<p style="${css}">a</p>`);
     assert.equal(body.firstChild.getAttribute("style"), want);
     assert.deepEqual(left, []);
   }
+});
+
+test("no fix where there is nothing to fix: exact spacing, a border that is not seen", () => {
+  const html = '<p style="line-height: 1.5; mso-line-height-rule: exactly">a</p><p><img src="cid:a@example.com" width="9" height="9" border="3" style="border-color: transparent">'
+    + '<img src="cid:a@example.com" width="9" height="9" style="border: 1pt solid transparent"></p>';
+  const { report, body } = fixAll(html);
+  assert.deepEqual(report.items, []);
+  assert.equal(body.innerHTML, html);
 });
 
 test("the fix of a cell font keeps a size that is not the one shown round the table", () => {

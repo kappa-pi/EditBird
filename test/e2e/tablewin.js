@@ -256,6 +256,35 @@ async function suite() {
     oneStep("typing beside", win, before);
   });
 
+  await step("a right-aligned line that is not of the window", async () => {
+    // what the mail program and others write; the table itself says nothing of its place
+    const side = (win) => csEval(win, "const t = document.querySelector('table').getBoundingClientRect(), p = document.querySelector('p').getBoundingClientRect(); "
+      + "return Math.abs(t.right - p.right) < 2 ? 'right' : Math.abs(t.left - p.left) < 2 ? 'left' : Math.abs(t.left + t.right - p.left - p.right) < 4 ? 'center' : 'between';");
+    const ZERO = TABLE.replace("width: 300px;", "width: 300px; margin: 0pt;");
+    const inside = (html) => `<p>before</p><div align="right">${html}</div><p>after</p>`;
+    const ROW = "pick(0); tab('layout'); click('tableWinInsertBelow');", TO = (key) => `tab('size'); click('tableWinAlign${key}');`;
+    for (const [name, message, code, want, words] of [
+      ["the table alone, a row added", inside(TABLE), ROW, "right", ""],
+      ["the table alone, margins of 0, a row added", inside(ZERO), ROW, "right", ""],
+      ["words and a table, a row added", inside(`Regards ${TABLE}the end<br>`), ROW, "right", "Regards |the end"],
+      ["the table alone, moved to the left", inside(TABLE), TO("Left"), "left", ""],
+      ["words and a table, moved to the centre", inside(`Regards ${TABLE}the end<br>`), TO("Center"), "center", "Regards |the end"],
+    ]) {
+      const win = await fixture(message), before = body(win), was = await side(win);
+      const view = await openWindow(win);
+      await press(view, code);
+      await okay(view);
+      await sleep(200);
+      const table = editorDoc(win).querySelector("table"), now = await side(win);
+      t.ok(`right-aligned line, ${name}: from the right to the ${want}`, was === "right" && now === want && table.rows.length === (code === ROW ? 3 : 2)
+        && (table.parentNode === editorDoc(win).body) === (want !== "right"), { was, now, html: body(win) });
+      t.ok(`right-aligned line, ${name}: the words stay on the right`, [...editorDoc(win).querySelectorAll('div[align="right"]')].filter((e) => !e.querySelector("table"))
+        .map((e) => e.textContent).join("|") === words, body(win));
+      oneStep("right-aligned line, " + name, win, before);
+      await closeEverything();
+    }
+  });
+
   await step("new-table takes a font the message names", async () => {
     const win = await freshWin(), d = editorDoc(win);
     d.body.innerHTML = "<p>before</p><p style=\"font-family: Georgia, serif; font-size: 10pt\"><br></p><p>after</p>";

@@ -92,7 +92,7 @@
     for (const element of [...body.querySelectorAll(`[${marker}]`)]) {
       const map = styles.of(element);
       const span = element.ownerDocument.createElement("span");
-      const text = new Map([...map].filter(([name]) => /^(font-|color$|text-decoration|line-height)/.test(name)));
+      const text = new Map([...map].filter(([name]) => /^(font-|color$|text-decoration|line-height|mso-line-height-alt$)/.test(name)));
       styles.set(span, text);
       styles.set(element, new Map());
       span.append(...element.childNodes);

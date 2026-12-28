@@ -261,6 +261,31 @@ async function suite() {
     t.ok("a copy from a quote is none of them", await fire(win, { html: "<p>quoted</p>", plain: quoted }), html(win));
   });
 
+  // ---- text with a line spacing of this add-on ----
+  await step("own line spacing", async () => {
+    const win = await freshWin();
+    const written = await csEval(win, "return CS.cssText.setProps('', CS.para.lineSpacing({multiple: 1.5}));");
+    const named = () => csEval(win, "return CS.checkReport.build(document.body).items.filter((i) => i.id === 'line-height-word').length;");
+    // with no mode chosen it is the one of the source
+    for (const mode of [null, "keep", "merge"]) {
+      fixture(win, SOURCE);
+      caret(win);
+      if (mode) await run(win, "paste.next", { mode });
+      const prevented = await fire(win, { html: `<p style="${written}">spaced one</p><p style="${written}">spaced two</p>`, plain: "spaced one\r\n\r\nspaced two" });
+      const h1 = await changed(win, SOURCE);
+      const lines = [...editorDoc(win).querySelectorAll("p")].filter((p) => /spaced/.test(p.textContent)).map((p) => p.getAttribute("style") ?? "");
+      t.ok(`own line spacing, ${mode ?? "no mode chosen"}: both forms arrive`, prevented && written === "line-height: 1.5; mso-line-height-alt: 150%" && lines.length === 2
+        && lines.every((style) => style.includes(written)), h1);
+      t.ok(`own line spacing, ${mode ?? "no mode chosen"}: "Check for Outlook" does not name it`, await named() === 0, h1);
+    }
+    fixture(win, SOURCE);
+    caret(win);
+    await run(win, "paste.next", { mode: "keep" });
+    await fire(win, { html: "<p class=MsoNormal style=\"line-height:150%;mso-line-height-alt:0pt\">from Word</p>", plain: "from Word" });
+    const h2 = await changed(win, SOURCE);
+    t.ok("the value that Word writes there does not arrive", /line-height: 150%/.test(h2) && !/mso-line-height-alt/.test(h2) && await named() === 0, h2);
+  });
+
   // ---- places ----
   await step("over a selection", async () => {
     const win = await freshWin();

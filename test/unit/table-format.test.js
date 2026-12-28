@@ -328,6 +328,27 @@ test("only a block that is nothing but the place of a table counts as one", () =
   }
 });
 
+test("a table that only the block round it puts on the right stays there until it is moved", () => {
+  const read = (holder) => holder.innerHTML.replace(/<table.*?<\/table>/g, "[]");
+  for (const css of ["", "margin: 0pt", "margin-top: 6pt; margin-bottom: 0pt", "margin-left: 5.4pt"]) {
+    for (const [inner, want] of [["[]", ["[]"]], ["Regards []the end<br>", ["Regards ", "[]", "the end<br>"]]]) {
+      const right = (x) => `<div align="right">${x}</div>`;
+      const make = () => tableOf(`<section>${right(inner.replace("[]", ONE.replace("<table>", `<table style="${css}">`)))}</section>`).closest("section");
+      let holder = make(), table = holder.querySelector("table");
+      assert.equal(T.insertRow(table, sel(0, 0), "below").ok, true);
+      T.seat(table);
+      assert.equal(table.rows.length, 2);
+      assert.equal(read(holder), want.map(right).join(""), `${css} | ${inner}`);
+      for (const move of [(t) => { T.position(t, "left"); T.seat(t); }, (t) => { T.position(t, "center"); T.seat(t); }, (t) => T.seat(t, { isMoved: true })]) {
+        holder = make();
+        table = holder.querySelector("table");
+        move(table);
+        assert.equal(read(holder), want.map((x) => (x === "[]" ? x : right(x))).join(""), `moved: ${css} | ${inner}`);
+      }
+    }
+  }
+});
+
 test("what was typed beside a table on the right gets a block of its own", () => {
   const right = (inner) => `<div align="right">${inner}</div>`;
   for (const [inner, want] of [

@@ -554,6 +554,9 @@
     } else {
       map.delete("mso-line-height-rule");
     }
+    // Beside a multiple the per cent that this add-on writes stays. Word writes other values there.
+    const alt = map.get("mso-line-height-alt");
+    if (alt !== undefined && alt !== CS.cssText.wordLine(map.get("line-height"))) map.delete("mso-line-height-alt");
 
     // A first line that hangs out needs room on the left, or it starts outside the text.
     const indent = CS.cssText.toPt(map.get("text-indent") ?? "");

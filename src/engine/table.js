@@ -946,8 +946,10 @@
     }
   }
   // Gives a table what Word needs for the place its margins say, and takes the <div> away from one
-  // that is not on the right. Returns seatOf(table).
-  function seat(table) {
+  // that they put in the centre or on the left. One without automatic margins stands where the <div> puts
+  // it, and stays there; isMoved: its margins are new, so without automatic ones it is on the left.
+  // Returns seatOf(table).
+  function seat(table, { isMoved = false } = {}) {
     clearSeat(table);
     const auto = (side) => /^auto$/i.test(CS.para.marginOf(table, side) ?? "");
     const isBeside = /^(left|right)$/i.test(table.getAttribute("align") ?? "") || /^(left|right)$/i.test(M.getStyle(table, "float") ?? "");
@@ -960,7 +962,7 @@
       div.append(table);
       // the cells would take the side over
       if (M.getStyle(table, "text-align") === null) M.setStyle(table, { "text-align": table.closest('[dir="rtl" i]') ? "right" : "left" });
-    } else if (!isRight && held !== table) held.replaceWith(table);
+    } else if (!isRight && held !== table && (isBeside || isMoved || auto("right"))) held.replaceWith(table);
     return seatOf(table);
   }
 

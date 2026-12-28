@@ -517,6 +517,26 @@ test("a cid: picture of another message becomes the placeholder, one of this mes
   assert.doesNotMatch(result.html, /one@x/);
 });
 
+test("a line spacing in the form of this add-on stays whole, another value for Word goes", () => {
+  const full = "line-height: 1.5; mso-line-height-alt: 150%";
+  const target = { fontFamily: "Georgia, serif", sizePt: 13 };
+  const styleOf = (html, what, mode) => bodyOf(paste(html, { mode, target }).html).querySelector(what).getAttribute("style") ?? "";
+  for (const mode of ["keep", "merge"]) {
+    for (const [html, what] of [[`<p style="${full}">x</p>`, "p"], [`<ul><li style="${full}">x</li></ul>`, "li"], [`<h2 style="${full}">x</h2>`, "h2"],
+      [`<table><tr><td style="${full}">x</td></tr></table>`, "td"], [`<style>.a {${full}}</style><p class="a">x</p>`, "p"],
+      [`<p class="MsoNormal" style="${full}">x</p>`, "p"], [`<p style="${full}"><!--StartFragment-->x<!--EndFragment--></p>`, "span"]]) {
+      assert.ok(styleOf(html, what, mode).includes(full), `${mode} ${html}`);
+      assert.deepEqual(CS.out.lintHtml(paste(html, { mode, target }).html, { window }).filter((f) => f.rule === "line-height-word"), []);
+    }
+    for (const [css, line] of [["line-height: 150%; mso-line-height-alt: 0pt", "150%"], ["line-height: 1.5; mso-line-height-alt: 0pt", "1.5"], ["line-height: 1.5; mso-line-height-alt: 120%", "1.5"],
+      ["line-height: 14pt; mso-line-height-alt: 0pt; mso-line-height-rule: exactly", "14pt"], ["mso-line-height-alt: 150%", null]]) {
+      const style = styleOf(`<p class="MsoNormal" style="${css}">x</p>`, "p", mode);
+      assert.doesNotMatch(style, /mso-line-height-alt/, css);
+      assert.equal(CS.cssText.getProp(style, "line-height"), line, css);
+    }
+  }
+});
+
 test("an item outside a list gets one, a list without items gets an item", () => {
   const shape = (html) => [...bodyOf(paste(html).html).querySelectorAll("*")].map((e) => `${e.localName}:${e.textContent}`);
   assert.deepEqual(shape("<p>one</p><li>a</li> <li>b</li><p>two</p><li>c</li>"),

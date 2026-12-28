@@ -68,7 +68,8 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    fill of the clip keeps the colour it has there. `text` uses `text/plain` only (Excel columns are
    tabs), drops one line end at the end, and skips steps 2 to 9.
 8. **Clean** (`clean.js`). Comments, Office elements and attributes, classes, `mso-*` properties
-   except `mso-line-height-rule` and empty spans are removed. Only the elements of a closed list stay
+   except `mso-line-height-rule` and empty spans are removed; `mso-line-height-alt` stays where it is the per cent of
+   a line height without a unit, the form that this add-on writes. Only the elements of a closed list stay
    (see below). A quote of the clip loses `type` and `cite`: it is an indented block of the message,
    not a quote of the mail program. Tables get `cellspacing`,
    `cellpadding`, `bgcolor` and cell widths, borders and padding are written in the shortest form,

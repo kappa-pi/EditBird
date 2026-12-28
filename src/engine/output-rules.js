@@ -294,6 +294,25 @@
     return tokens.some((t) => BORDER_STYLES.test(t) && !/^(none|hidden)$/i.test(t)) && !tokens.some((t) => ZERO.test(t));
   });
 
+  const CLEAR = /^(transparent|rgba\((?:[^(),]+,){3}\s*0*\.?0+%?\s*\))$/i;
+  // Whether a border of a picture is seen on one side at least: a transparent one is not. isOn: its
+  // attribute draws one on every side.
+  function showsBorder(decls, isOn) {
+    const drawn = [isOn, isOn, isOn, isOn], clear = [false, false, false, false];
+    for (const decl of decls) {
+      const m = /^border(?:-(top|right|bottom|left))?(?:-(style|color))?$/.exec(decl.name);
+      if (!m) continue;
+      const tokens = CS.cssText.splitValue(decl.value), [t, r = t, b = t, l = r] = tokens;
+      ["top", "right", "bottom", "left"].forEach((side, i) => {
+        if (m[1] && m[1] !== side) return;
+        if (drawsBorder([decl])) drawn[i] = true;
+        if (m[2] === "color") clear[i] = CLEAR.test(m[1] ? t : [t, r, b, l][i]);
+        else if (!m[2]) clear[i] = tokens.some((token) => CLEAR.test(token));
+      });
+    }
+    return drawn.some((is, i) => is && !clear[i]);
+  }
+
   // The mark that a list or an item of one names, also in the short form; "" for none of its own.
   function markOf(decls) {
     let mark = "";
@@ -307,7 +326,7 @@
   // What Word does with the line height of a block, as a text; null when it shows it. A whole number it
   // reads as it is.
   function lineFault(style, alt) {
-    const line = CS.cssText.lineHeightOf(style), wants = CS.cssText.wordLine(line);
+    const line = CS.cssText.lineHeightOf(style), wants = CS.cssText.wordLineOf(style);
     if (alt === undefined) return wants && Number(line) % 1 !== 0 ? `line-height ${line} without a unit: Word shows single lines` : null;
     return alt === (wants ?? line) ? null : `mso-line-height-alt ${alt} beside line-height ${line ?? "normal"}: Word shows another line spacing`;
   }
@@ -416,7 +435,7 @@
       }
     }
     if (tag === "img") {
-      if (drawsBorder(decls) || (/^\s*\+?0*[1-9]/.test(attr("border") ?? "") && !CS.cssText.dropsBorder(attr("style") || ""))) {
+      if (showsBorder(decls, /^\s*\+?0*[1-9]/.test(attr("border") ?? "") && !CS.cssText.dropsBorder(attr("style") || ""))) {
         add("picture-border", "warn", "Word does not show a border round a picture");
       }
       if (!/^\d+$/.test(attr("width") || "") || !/^\d+$/.test(attr("height") || "")) {

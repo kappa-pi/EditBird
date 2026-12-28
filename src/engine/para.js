@@ -188,8 +188,7 @@
   function completeSpacing(el) {
     const style = el.getAttribute("style") || "", line = CS.cssText.lineHeightOf(style);
     if (/%$/.test(line ?? "")) return;
-    const isExact = /^exactly$/i.test(CS.cssText.getProp(style, "mso-line-height-rule") ?? "");
-    const wants = isExact ? null : CS.cssText.wordLine(line);
+    const wants = CS.cssText.wordLineOf(style);
     if (CS.cssText.getProp(style, "mso-line-height-alt") !== wants) setStyle(el, { "mso-line-height-alt": wants });
   }
 

@@ -208,11 +208,11 @@
   const isEven = (img) => !CS.cssText.parseDecls(img.getAttribute("style") || "").some(({ name }) => /^border-(top|right|bottom|left)(-(width|style|color))?$/.test(name));
 
   // Puts a picture that has its border drawn in, { dataUrl, width, height }, in place of one with a
-  // border round it.
+  // border round it. Rounded corners go: they would cut the drawn ones.
   function drawnBorder(img, { dataUrl, width, height }) {
     const changes = {};
     for (const { name } of CS.cssText.parseDecls(img.getAttribute("style") || "")) {
-      if (/^border(-(width|style|color))?$/.test(name)) changes[name] = null;
+      if (/^border(-(width|style|color|((top|bottom)-(left|right)-)?radius))?$/.test(name)) changes[name] = null;
       else if (name === "width") changes[name] = `${width}px`;
       else if (name === "height") changes[name] = `${height}px`;
     }

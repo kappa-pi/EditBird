@@ -113,7 +113,9 @@ went through it before, is not changed. Nested tables are left alone.
   With `align="left"` or `"right"` the following text would flow beside the table.
 - `seat(table)`: for a table that stands on the right by its margins, which Word does not read, puts a
   `<div align="right">` without any other attribute round it that holds only the table (the table gets `text-align: left`, so that its
-  text does not move), and takes that block away when the table no longer stands there. A table that
+  text does not move), and takes that block away when its margins put the table in the centre or on the left. A table
+  without automatic margins stands where the block puts it, as in a right-aligned line of another program, and stays there;
+  with `{ isMoved: true }` (the picture window, which writes the margins anew) it is taken out. A table that
   margins put in the centre gets `align="center"`. `seatOf(table)` is that block, or the table: what the
   message replaces when the table changes. The table window works on the table alone; the compose side
   calls `seat`. Text that was typed beside the table stands in that block too: `clearSeat(table)`, which `seat`

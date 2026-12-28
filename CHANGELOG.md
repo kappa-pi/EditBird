@@ -18,6 +18,8 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
 - Classic Outlook shows more of what is written as it was written: a line spacing such as 1.5 is written
   in a second form for it (`mso-line-height-alt`), a table or caption on the right stands on the right there too,
   and tables, boxes and captions no longer name a font of their own when the message names none.
+- A table in a right-aligned line that another program wrote stays on the right when it is changed in the table window.
+- Pasted text keeps a line spacing of this add-on in both forms, so classic Outlook shows it too.
 - "Check for Outlook" names six more things that classic Outlook shows in another way, in old and pasted text
   too: a line spacing without that second form, a table placed by margins alone, table cells with a font of their own, a
   picture border, list marks such as dashes and Greek letters, and the style sheet of a quoted message. The

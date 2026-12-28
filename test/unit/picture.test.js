@@ -120,6 +120,13 @@ test("the rest of the style stays, what is written again goes", () => {
   assert.equal(made.style, "border-radius: 4px; box-shadow: 1px 1px #000");
 });
 
+test("a picture with its border drawn in has no rounded corners that would cut it", () => {
+  const img = imgOf({ attrs: { border: "3" }, style: "margin: 2pt; border-radius: 4px; border-top-left-radius: 9px; box-shadow: 1px 1px #000; border: 2pt solid #c00000; width: 20px", paragraph: null });
+  P.drawnBorder(img, { dataUrl: "data:image/png;base64,AA==", width: 28, height: 26 });
+  assert.equal(img.getAttribute("style"), "margin: 2pt; box-shadow: 1px 1px #000; width: 28px");
+  assert.equal(img.hasAttribute("border"), false);
+});
+
 test("hostile settings", () => {
   const made = P.attributes({
     widthPx: 1e9, heightPx: 1e300, align: "toString", wrap: true,

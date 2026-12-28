@@ -269,6 +269,8 @@
   // Word shows a line height without a unit as single lines and reads this property for it, which others
   // do not know. The value that goes with a line height: "1.5" gives "150%"; null for one with a unit.
   const wordLine = (value) => (/^\d*\.?\d+$/.test(value ?? "") ? `${Math.round(Number(value) * 100)}%` : null);
+  // The same for a whole style: with the rule "exactly" nothing belongs beside the line height.
+  const wordLineOf = (text) => (/^exactly$/i.test(getProp(text, "mso-line-height-rule") ?? "") ? null : wordLine(lineHeightOf(text)));
 
   const FONT_SIZE = /^((\d*\.?\d+)(px|pt|em|rem|%|in|cm|mm|pc)|xx?x?-(small|large)|small|medium|large|smaller|larger)(\/.*)?$/i;
   // The longhands of a font shorthand, by name. A system font ("font: menu") says nothing here.
@@ -396,6 +398,7 @@
     toPt,
     fmtPt,
     wordLine,
+    wordLineOf,
     fontParts,
     lineHeightOf,
     dropsBorder,

@@ -168,7 +168,7 @@
     if (id === "table-side") return CS.table ? fix("CS.table.seat", element, found) : null;
     if (id === "cell-own-font") return CS.table ? fix("CS.table.plainFont", element.closest("table"), found, [sizeOf?.(element.closest("table")) ?? null]) : null;
     if (id === "line-height-word") {
-      return styleFix(found, { "mso-line-height-alt": CS.cssText.wordLine(CS.cssText.lineHeightOf(element.getAttribute("style") || "")) });
+      return styleFix(found, { "mso-line-height-alt": CS.cssText.wordLineOf(element.getAttribute("style") || "") });
     }
     if (id === "line-height-exact") return styleFix(found, { "mso-line-height-rule": "exactly" });
     return Object.hasOwn(REWRITES, id) ? rewriteFix(id, found) : null;
