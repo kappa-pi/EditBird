@@ -23,12 +23,18 @@ data. They have not all been confirmed by eye in current mail programs.
 | `boxes-as-tables` | error | a box (quote bar, note) is a one-cell table, not a border on a block | borders on `p` and `div` are unreliable in Word |
 | `table-attrs` | error | `cellspacing="0"`, `cellpadding`, `border-collapse: collapse` | attributes are the safe path |
 | `cell-width` | error | every cell has its width as attribute and as CSS | same |
-| `cell-font` | warning | a cell with text repeats font and size | cells may not inherit |
+| `cell-font` | warning | a cell with text repeats the font and the size that an element round it names | Word cells do not inherit |
+| `cell-own-font` | warning | no cell with a font that is only a kind (`sans-serif`) when nothing round it names a font | Word shows the cell in another font than the text round the table |
 | `cell-bgcolor` | error | `bgcolor` and `background-color` both, and equal | same |
 | `img-size` | error | pictures have `width` and `height` attributes | Word ignores CSS width on `img` |
 | `img-wrap` | error | a floated picture also has `align`, and a picture with `align` left or right has `hspace` or `vspace` | Word ignores `float` |
 | `list-start` | error | a list that starts at another number than 1 has `start` on `ol` and `value` on its first `li` | `start` is not in Microsoft's list |
 | `line-height-exact` | error | line height in pt comes with `mso-line-height-rule: exactly` | Word reads line height badly without it |
+| `line-height-word` | warning | a line height that is a multiple, also in a `font` shorthand, has the same value in per cent as `mso-line-height-alt`, except on inline elements and for whole numbers; that property never stands with another value or without a multiple | Word 16 shows `1.15` and `1.5` as single lines, reads `mso-line-height-alt: 115%`, and shows `2` as it is. `line-height: 115%` is read too, but larger letters in the paragraph get its fixed height |
+| `table-side` | warning | a table on the right by its margins stands in a `<div align="right">`, one in the centre has `align="center"` | Word shows it on the left |
+| `picture-border` | warning | no border round a picture, by its style or by its attribute `border` | Word does not show it |
+| `list-marker` | warning | on `ul`, `ol` and `li`, as `list-style-type` or in `list-style`, only the marks disc, circle, square, numbers, Latin letters and Roman numbers | Word shows others as dots or as 1, 2, 3 |
+| `quote-style` | warning | no style sheet with `@scope` in a quote; reported also where quotes are left out | the mail program writes it so when it quotes, and Word drops it |
 | `word-ignored` | warning | `box-shadow`, `border-radius`, `background-image`, flex, grid, counters, `max-width` carry no meaning | ignored by Word; Gmail drops `box-shadow` |
 | `border-max` | error | borders up to 6 pt (8 px) | Outlook's limit |
 | `font-stack` | error | font stacks end in a generic family; names with spaces are quoted | the recipient may lack the font |
@@ -37,7 +43,7 @@ data. They have not all been confirmed by eye in current mail programs.
 | `address-local` | error | no `file:` or `blob:` address, also not in `srcset` | the recipient cannot open it, and it can show a local user name |
 | `address-mail` | error | no picture with a `mailbox:` or `imap:` address | it points into the writer's own mail folders: the recipient cannot open it |
 | `data-cs` | error | no `data-cs-*` attribute other than `data-cs-style`, `data-cs-table-style` and `data-cs-num` | working state must not be sent |
-| `mso-only` | error | no `mso-*` property other than `mso-line-height-rule` | Office leftovers |
+| `mso-only` | error | no `mso-*` property other than `mso-line-height-rule` and `mso-line-height-alt` | Office leftovers |
 | `ui-markup` | error | no script, form control, frame, event handler, `contenteditable` or add-on address | user interface markup must not be sent |
 
 ## Margin on a floated picture

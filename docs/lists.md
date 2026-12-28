@@ -10,8 +10,9 @@ elements of a detached copy and changes them in place. Load order: `css-text.js`
   `list-style-type` inline and the matching `type` attribute (classic Outlook reads `type`):
   bullets `disc`, `circle`, `square`; numbers `1`, `a`, `A`, `i`, `I` for `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman`.
 - Two further styles have no `type` of their own: `dash` (`list-style-type: '– '`, `type="disc"`) and
-  `lower-greek` (no `type`). A program that reads `type` only shows a disc, or the numbers `1`, `2`, `3`
-  (not tried in classic Outlook).
+  `lower-greek` (no `type`). A program that reads `type` only shows a disc, or the numbers `1`, `2`, `3`;
+  so does Word 16, which classic Outlook shows mail with. No form was found that both show, so the choice
+  stays as it is and "Check for Outlook" names it (`list-marker`).
 - A list that does not start at 1 has `start`, and `value` on its first item, because Outlook for
   Windows keeps no `start`. Another item has a `value` only where the list skips to a number.
 - Every item has a top and a bottom margin in `pt`; margins are never negative. A list has

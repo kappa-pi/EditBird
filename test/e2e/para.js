@@ -13,6 +13,7 @@ async function suite() {
   const style = (re) => new RegExp("<p style=\"[^\"]*" + re);
   const indented = (x) => "<p style=\"margin-top: 0pt; margin-bottom: 0pt; margin-left: 36pt\">" + x + "</p>";
   const centred = (x) => "<p style=\"text-align: center\">" + x + "</p>";
+  const HALF = "line-height: 1.5; mso-line-height-alt: 150%";
   const FORMAT = { fontName: "Georgia", sizePt: 13, lineSpacing: 1.5 };
   const HR = "<hr size=\"1\" color=\"#a0a0a0\" noshade=\"\" style=\"border: none; border-top: 1pt solid #a0a0a0\">";
 
@@ -21,13 +22,13 @@ async function suite() {
     { name: "align right", id: "para.align", args: { value: "right" }, out: style("text-align: right"), state: ["align", "right"] },
     { name: "align justify", id: "para.align", args: { value: "justify" }, out: style("text-align: justify"), state: ["align", "justify"] },
     { name: "align left", id: "para.align", args: { value: "left" }, prepare: [["para.align", { value: "center" }]], word: centred, from: "text-align: center", to: "text-align: left", out: style("text-align: left"), state: ["align", "left"] },
-    { name: "line multiple", id: "para.lineSpacing", args: { multiple: 1.5 }, out: style("line-height: 1.5"), state: (b, a) => a.lineHeight.multiple === 1.5 && a.lineRule === "auto" },
+    { name: "line multiple", id: "para.lineSpacing", args: { multiple: 1.5 }, out: style(HALF), state: (b, a) => a.lineHeight.multiple === 1.5 && a.lineRule === "auto" },
     { name: "line exact", id: "para.lineSpacing", args: { exactPt: 18 }, out: style("line-height: 18pt; mso-line-height-rule: exactly"), state: (b, a) => a.lineHeight.exactPt === 18 && a.lineRule === "exactly" },
     { name: "indent", id: "para.indent", args: { leftPt: 36, rightPt: 9, firstLinePt: -18 }, out: style("margin-right: 9pt; margin-bottom: [0-9.]+pt; margin-left: 36pt; text-indent: -18pt"), state: (b, a) => a.indentLeftPt === 36 && a.indentRightPt === 9 && a.firstLinePt === -18 },
     { name: "indent more", id: "para.indentMore", args: {}, out: style("margin-left: 18pt"), state: ["indentLeftPt", 18] },
     { name: "indent less", id: "para.indentLess", args: {}, prepare: [["para.indent", { leftPt: 36 }]], word: indented, from: "margin-left: 36pt", to: "margin-left: 18pt", out: style("margin-left: 18pt"), state: ["indentLeftPt", 18] },
     { name: "hr", id: "insert.hr", args: {}, once: true, out: new RegExp(HR), picked: null },
-    { name: "message format", id: "message.format", args: FORMAT, whole: true, out: style("font-family: Georgia, 'Times New Roman', serif; font-size: 13pt; line-height: 1.5"),
+    { name: "message format", id: "message.format", args: FORMAT, whole: true, out: style("font-family: Georgia, 'Times New Roman', serif; font-size: 13pt; " + HALF),
       state: (b, a) => a.fontName === "Georgia" && a.sizePt === 13 && a.lineHeight.multiple === 1.5 },
   ];
   // the words of the cell and reply fixtures are paragraphs where the command needs a format to start from
@@ -95,7 +96,7 @@ async function suite() {
     caretAt(d, "Is the shed", 3); // the selection does not matter, also in the quote
     const r = await run(win, "message.format", FORMAT);
     await sleep(80);
-    const SET = "font-family: Georgia, 'Times New Roman', serif; font-size: 13pt; line-height: 1.5";
+    const SET = "font-family: Georgia, 'Times New Roman', serif; font-size: 13pt; " + HALF;
     t.ok("message format: one step a run", r.ok && r.steps === 2 && steps(win) === 2 && r.notice === "fence" && r.warnings?.join() === "format-steps", [r, steps(win)]);
     const p = (x, m = "") => "<p style=\"" + m + SET + "\">" + x + "</p>";
     const Z = "margin-top: 0pt; margin-bottom: 0pt; ";
@@ -142,7 +143,13 @@ async function suite() {
   await exact("align a loose line, no new margins", "one<br>two<br>", at_("one", 1), "para.align", { value: "center" },
     "<p style=\"text-align: center; margin-top: 0pt; margin-bottom: 0pt\">one</p>two<br>");
   await exact("multiple spacing takes the exact rule away", "<p style=\"line-height: 18pt; mso-line-height-rule: exactly; color: #ff0000\">abc</p>", at_("abc", 1),
-    "para.lineSpacing", { multiple: 1.15 }, "<p style=\"line-height: 1.15; color: #ff0000\">abc</p>");
+    "para.lineSpacing", { multiple: 1.15 }, "<p style=\"line-height: 1.15; color: #ff0000; mso-line-height-alt: 115%\">abc</p>");
+  await exact("a multiple written without a unit is written again", "<p style=\"line-height: 1.5\">abc</p>", at_("abc", 1),
+    "para.lineSpacing", { multiple: 1.5 }, "<p style=\"" + HALF + "\">abc</p>");
+  await exact("larger letters say nothing of the multiple", "<p>a <span style=\"font-size: 24pt\">bcd</span></p>", at_("bcd", 1),
+    "para.lineSpacing", { multiple: 1.5 }, "<p style=\"" + HALF + "\">a <span style=\"font-size: 24pt\">bcd</span></p>");
+  await exact("a multiple is taken away with both parts", "<p style=\"" + HALF + "\">a <span style=\"font-size: 24pt\">bcd</span></p>",
+    at_("bcd", 1), "para.lineSpacing", { clear: true }, "<p>a <span style=\"font-size: 24pt\">bcd</span></p>");
   await exact("indent splits a margin shorthand", "<p style=\"margin: 6pt 1pt 3pt 2pt\">abc</p>", at_("abc", 1), "para.indent", { leftPt: 18 },
     "<p style=\"margin-top: 6pt; margin-right: 1pt; margin-bottom: 3pt; margin-left: 18pt\">abc</p>");
   await exact("indent more in a loose line", "abc<br>", at_("abc", 1), "para.indentMore", {}, "<p style=\"" + Z + "margin-left: 18pt\">abc</p>");
@@ -204,10 +211,52 @@ async function suite() {
       const got = (await state(win))[key];
       t.ok("state: " + fixture.replace(/</g, "[").replace(/>/g, "]"), JSON.stringify(got) === JSON.stringify(want), got);
     }
-    d.body.innerHTML = "<p style=\"line-height: 1.5\">abc</p><p style=\"line-height: 150%\">def</p>";
-    selText(d, "abc", "def");
+    d.body.innerHTML = "<p style=\"line-height: 1.5\">abc</p><p style=\"line-height: 150%\">def</p><p style=\"" + HALF + "\">ghi</p>";
+    selText(d, "abc", "ghi");
     const both = (await state(win)).lineHeight;
-    t.ok("state: one line spacing in two paragraphs", both && both.multiple === 1.5, both);
+    t.ok("state: one line spacing in three forms", both && both.multiple === 1.5, both);
+  });
+
+  await step("letters made larger by the mail program have room in the lines", async () => {
+    const LONG = "small words here and then more words to fill the line so that it wraps around twice at least, ".repeat(3);
+    const lines = (d, el) => {
+      const tops = [...new Set([...el.getClientRects()].map((x) => Math.round(x.top)))].sort((a, b) => a - b);
+      return { font: parseFloat(d.defaultView.getComputedStyle(el).fontSize), step: tops.length > 1 ? tops[1] - tops[0] : null, lines: tops.length };
+    };
+    for (const [name, before, after, pick] of [["paragraph", "<p>", "</p>", "p"], ["list item", "<ul><li>", "</li></ul>", "li"]]) {
+      const win = await freshWin(), d = editorDoc(win);
+      d.body.innerHTML = before + LONG + after;
+      clearUndo(win);
+      const el = d.body.querySelector(pick);
+      d.defaultView.getSelection().selectAllChildren(el);
+      const r = await run(win, "para.lineSpacing", { multiple: 1.5 });
+      const style = el.isConnected ? el : d.body.querySelector(pick), own = style.getAttribute("style");
+      d.defaultView.getSelection().selectAllChildren(style);
+      d.execCommand("fontSize", false, "7");
+      await sleep(120);
+      const seen = lines(d, d.body.querySelector("font, big, " + pick + " span"));
+      t.note("line step, " + name + ": " + JSON.stringify(seen));
+      t.ok("native size, " + name + ": the lines stand clear of each other", r.ok && seen.lines > 1 && seen.step >= seen.font * 1.4, [seen, html(win).slice(0, 300)]);
+      if (pick !== "p") continue;
+      for (const id of ["justifyCenter", "justifyLeft"]) d.execCommand(id, false, null);
+      const kept = d.body.querySelector("p").getAttribute("style");
+      t.ok("native alignment leaves the line spacing", own === HALF && kept.replace(/;?\s*text-align: \w+;?\s*/, "") === own, [own, kept]);
+      d.defaultView.getSelection().collapse(d.body.querySelector("p"), d.body.querySelector("p").childNodes.length);
+      cmd(win, "cmd_moveBottom");
+      d.execCommand("insertParagraph", false, null);
+      await sleep(80);
+      const next = d.body.querySelectorAll("p")[1];
+      t.ok("Enter: the next paragraph has the same", !!next && next.getAttribute("style") === kept, html(win).slice(-400));
+    }
+    const win = await freshWin(), d = editorDoc(win);
+    d.body.innerHTML = "<p style=\"" + HALF + "\">ab</p>";
+    clearUndo(win);
+    caretAt(d, "ab", 1);
+    d.execCommand("insertHTML", false, "<span style=\"font-size: 36pt\">" + LONG + "</span>");
+    await sleep(120);
+    const seen = lines(d, d.body.querySelector("span"));
+    t.note("line step, inserted: " + JSON.stringify(seen));
+    t.ok("inserted large letters: the lines stand clear of each other", seen.lines > 1 && seen.step >= seen.font * 1.4, seen);
   });
 
   await step("message format leaves code its font and headings their size", async () => {

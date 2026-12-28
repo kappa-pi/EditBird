@@ -75,7 +75,7 @@ test("the output rules a recipient would notice, and not the harmless ones", () 
 
 test("a fault of every cell is said once for each table", () => {
   const table = "<table width=\"100\"><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>";
-  const found = ids(table + table);
+  const found = ids(`<div style="font-family: Arial, sans-serif; font-size: 11pt">${table + table}</div>`);
   for (const id of ["cell-width", "cell-font", "table-attrs"]) {
     assert.equal(found.filter((f) => f === id).length, 2, id);
   }
@@ -98,6 +98,19 @@ test("lists without the pair type and list-style-type", () => {
   assert.equal(count("<ul style=\"list-style-type: disc\"><li>a</li></ul>"), 1);
   assert.equal(count("<ol type=\"a\" style=\"list-style-type: upper-alpha\"><li>a</li></ol>"), 1);
   assert.equal(count("<ol type=\"A\" style=\"list-style-type: upper-alpha\"><li>a</li></ol>"), 0);
+});
+
+test("a list mark that Word does not know is said once, and not as a list without its type", () => {
+  for (const css of ["'– '", "lower-greek"]) {
+    const found = ids(`<ul style="list-style-type: ${css}"><li>a</li></ul>`).filter((id) => id.startsWith("list-"));
+    assert.deepEqual(found, ["list-marker"], css);
+  }
+});
+
+test("the style sheet of a quote is said once, at the quote, though quotes are left out", () => {
+  const quote = '<blockquote type="cite"><style>@scope { p { color: #ff0000 } }</style><p style="font-size: 9px">x</p>'
+    + '<blockquote type="cite"><style>@scope { b { color: #ff0000 } }</style>y</blockquote></blockquote>';
+  assert.deepEqual(run(`<p>a</p>${quote}`).map((f) => [f.id, f.severity, f.path]), [["quote-style", "warn", [1]]]);
 });
 
 test("fonts outside the safe stacks, each named once", () => {

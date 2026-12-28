@@ -50,6 +50,7 @@
     "table-attrs", "cell-width", "cell-font", "cell-bgcolor", "img-size", "img-wrap",
     "list-start", "line-height-exact", "word-ignored", "border-max", "font-stack", "color-hex",
     "html-size", "address-local", "address-mail", "data-cs", "mso-only", "ui-markup",
+    "line-height-word", "quote-style", "table-side", "cell-own-font", "picture-border", "list-marker",
   ];
 
   const HTML_LIMIT = 90 * 1024;
@@ -75,6 +76,9 @@
   // Our own attributes that may stay in a message; they have no look.
   const MARKERS = new Set(["data-cs-style", "data-cs-num", "data-cs-table-style"]);
   const KEYWORD = /^(auto|inherit|initial|unset)$/i;
+  // The kinds of list mark that Word shows as they are.
+  const WORD_MARKS = /^(disc|circle|square|decimal|(lower|upper)-(alpha|latin|roman)|none|inherit|initial|unset)$/i;
+  const INLINE = /^(a|b|big|code|em|font|i|kbd|s|samp|small|span|strong|sub|sup|tt|u)$/;
   const BORDER_STYLES = /^(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)$/i;
   const ZERO = /^[+-]?(0+(\.0*)?|\.0+)([a-z]+|%)?$/i;
   const PT = /^[+-]?(\d+(\.\d+)?|\.\d+)pt$/i;
@@ -151,7 +155,7 @@
     const value = d.value;
     const tokens = CS.cssText.splitValue(value);
 
-    if (name.startsWith("mso-") && name !== "mso-line-height-rule") {
+    if (name.startsWith("mso-") && !/^mso-line-height-(rule|alt)$/.test(name)) {
       add("mso-only", "error", `Office property ${name} is left in the message`);
       return;
     }
@@ -163,11 +167,10 @@
       add("pt-sizes", "error", `font-size ${value} is not in pt`);
     }
     if (name === "font") {
-      const m = /(?:^|\s)([\d.]+(?:px|pt|em|rem|%|in|cm|mm|pc)|x*-?(?:small|large)|medium|smaller|larger)(?:\s*\/\s*\S+)?\s+(.+)$/i
-        .exec(value);
-      if (m) {
-        if (!PT.test(m[1])) add("pt-sizes", "error", `font size ${m[1]} is not in pt`);
-        checkFontFamily(m[2], add);
+      const { "font-size": size, "font-family": families } = CS.cssText.fontParts(value);
+      if (families) {
+        if (!PT.test(size)) add("pt-sizes", "error", `font size ${size} is not in pt`);
+        checkFontFamily(families, add);
       }
     }
     if (name === "font-family") checkFontFamily(value, add);
@@ -262,6 +265,53 @@
     }
   }
 
+  const isKindOnly = (list) => GENERIC.has(String(list ?? "").trim().toLowerCase());
+
+  // Whether an element round this one names a font family ("family") or a size ("size").
+  function saysFont(element, what) {
+    for (let n = element.parentElement; n; n = n.parentElement) {
+      const style = n.getAttribute("style") || "";
+      if (CS.cssText.getProp(style, "font") !== null || CS.cssText.getProp(style, `font-${what}`) !== null) return true;
+      if (n.localName === "font" && n.hasAttribute(what === "size" ? "size" : "face")) return true;
+    }
+    return false;
+  }
+
+  // A table that its margins alone put in the centre or on the right.
+  function isOffSide(element, props) {
+    const [t, r = t, , l = r] = CS.cssText.splitValue(props.get("margin") || "0");
+    const auto = (side, short) => /^auto$/i.test(props.get(`margin-${side}`) ?? short);
+    const align = (element.getAttribute("align") || "").toLowerCase();
+    if (/^(left|right)$/.test(align) || /^(left|right)$/i.test(props.get("float") || "") || !auto("left", l)) return false;
+    return auto("right", r) ? align !== "center" && !element.closest('center, div[align="center" i]')
+      : !element.parentElement?.closest('div[align="right" i]');
+  }
+
+  // Whether a style draws a line round the element or on one side of it.
+  const drawsBorder = (decls) => decls.some(({ name, value }) => {
+    if (!/^border(-top|-right|-bottom|-left)?(-style)?$/.test(name)) return false;
+    const tokens = CS.cssText.splitValue(value);
+    return tokens.some((t) => BORDER_STYLES.test(t) && !/^(none|hidden)$/i.test(t)) && !tokens.some((t) => ZERO.test(t));
+  });
+
+  // The mark that a list or an item of one names, also in the short form; "" for none of its own.
+  function markOf(decls) {
+    let mark = "";
+    for (const { name, value } of decls) {
+      if (name === "list-style-type") mark = value;
+      else if (name === "list-style") mark = CS.cssText.splitValue(value).find((t) => !/^(inside|outside|none|url\(.*)$/i.test(t)) ?? "";
+    }
+    return mark;
+  }
+
+  // What Word does with the line height of a block, as a text; null when it shows it. A whole number it
+  // reads as it is.
+  function lineFault(style, alt) {
+    const line = CS.cssText.lineHeightOf(style), wants = CS.cssText.wordLine(line);
+    if (alt === undefined) return wants && Number(line) % 1 !== 0 ? `line-height ${line} without a unit: Word shows single lines` : null;
+    return alt === (wants ?? line) ? null : `mso-line-height-alt ${alt} beside line-height ${line ?? "normal"}: Word shows another line spacing`;
+  }
+
   function checkElement(element, classes, add) {
     const tag = element.localName;
     const attr = (name) => element.getAttribute(name);
@@ -311,6 +361,9 @@
       add("line-height-exact", "error", "exact line spacing needs mso-line-height-rule: exactly");
     }
 
+    const fault = INLINE.test(tag) ? null : lineFault(attr("style") || "", props.get("mso-line-height-alt"));
+    if (fault) add("line-height-word", "warn", fault);
+
     if (tag === "font") {
       if (element.hasAttribute("size")) add("pt-sizes", "error", "<font size> is not in pt");
       if (element.hasAttribute("face")) checkFontFamily(attr("face"), add);
@@ -336,14 +389,21 @@
       if (!/^collapse$/i.test(props.get("border-collapse") || "")) {
         add("table-attrs", "error", "table without border-collapse: collapse");
       }
+      if (isOffSide(element, props)) {
+        add("table-side", "warn", "only margins place the table: Word shows it on the left");
+      }
     }
     if (tag === "td" || tag === "th") {
       if (!element.hasAttribute("width") || !props.has("width")) {
         add("cell-width", "error", "cell needs its width as attribute and as CSS");
       }
-      if (element.textContent.trim() !== "" && !props.has("font")
-          && !(props.has("font-family") && props.has("font-size"))) {
-        add("cell-font", "warn", "cell does not repeat font and size");
+      const lacks = (what) => !props.has("font") && !props.has(`font-${what}`) && saysFont(element, what);
+      if (element.textContent.trim() !== "" && (lacks("family") || lacks("size"))) {
+        add("cell-font", "warn", "cell does not repeat the font and size named outside the table");
+      }
+      const family = props.get("font-family") ?? CS.cssText.fontParts(props.get("font"))["font-family"];
+      if (isKindOnly(family) && !saysFont(element, "family")) {
+        add("cell-own-font", "warn", `font-family ${family} on a cell, and none for the message`);
       }
     }
     if (["table", "tr", "td", "th"].includes(tag)) {
@@ -356,6 +416,9 @@
       }
     }
     if (tag === "img") {
+      if (drawsBorder(decls) || (/^\s*\+?0*[1-9]/.test(attr("border") ?? "") && !CS.cssText.dropsBorder(attr("style") || ""))) {
+        add("picture-border", "warn", "Word does not show a border round a picture");
+      }
       if (!/^\d+$/.test(attr("width") || "") || !/^\d+$/.test(attr("height") || "")) {
         add("img-size", "error", "picture without width and height attributes");
       }
@@ -366,6 +429,10 @@
           && !element.hasAttribute("hspace") && !element.hasAttribute("vspace")) {
         add("img-wrap", "error", "align without hspace or vspace: the text touches the picture");
       }
+    }
+    const mark = tag === "ul" || tag === "ol" || tag === "li" ? markOf(decls) : "";
+    if (mark && !WORD_MARKS.test(mark)) {
+      add("list-marker", "warn", `list mark ${mark}: Word shows dots or numbers`);
     }
     // start="1" is where every list starts.
     if (tag === "ol" && element.hasAttribute("start") && attr("start") !== "1") {
@@ -380,6 +447,11 @@
   // message) gets each finding. Nothing is changed.
   function walk(root, classes, skipFenced, report) {
     for (const element of [root, ...root.querySelectorAll("*")]) {
+      // The mail program confines the style sheet of a message it quotes to the quote. This is said
+      // also where quotes are left out: the writer sends the quote, and it was shown to him as it was.
+      if (element.localName === "style" && /@scope\b/i.test(element.textContent) && element.closest(FENCED)) {
+        report(element, "quote-style", "warn", "Word does not read @scope: the quote loses its style sheet");
+      }
       if (skipFenced && element.closest(FENCED)) continue;
       checkElement(element, classes, (rule, severity, message) => {
         report(element, rule, severity, message);
@@ -434,7 +506,7 @@
   }
 
   CS.out = {
-    fontStack, lintHtml, lintTree, messageBytes, utf8Length, isSafeFont,
+    fontStack, lintHtml, lintTree, messageBytes, utf8Length, isSafeFont, isKindOnly,
     rules: () => [...RULES],
     // The selector of what the writer did not write.
     fenced: FENCED,

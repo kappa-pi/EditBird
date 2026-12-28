@@ -426,7 +426,20 @@ test("all paragraph fields are written inline and pass the output rules", () => 
   assert.deepEqual(at(root, "bbb").para, para);
   assert.deepEqual(errors(root), []);
   const single = paint('<p style="line-height: 12pt; mso-line-height-rule: exactly">ccc</p>', "ccc", "ccc", F({}, { lineSpacing: 1.15 }));
-  assert.equal(single.root.firstChild.getAttribute("style"), "line-height: 1.15");
+  assert.equal(single.root.firstChild.getAttribute("style"), "line-height: 1.15; mso-line-height-alt: 115%");
+});
+
+test("a line spacing is written as the command for it writes it", () => {
+  const full = "line-height: 1.5; mso-line-height-alt: 150%";
+  for (const [css, want] of [["", full], ["line-height: 1.5", full], ["line-height: 150%", full], ["line-height: 2; mso-line-height-alt: 200%", full]]) {
+    const { root } = paint(`<p${css && ` style="${css}"`}>aaa</p>`, "aaa", "aaa", F({}, { lineSpacing: 1.5 }));
+    assert.equal(root.firstChild.getAttribute("style"), want, css);
+    const own = make(`<p${css && ` style="${css}"`}>aaa</p>`);
+    CS.para.setLineSpacing([own.firstChild], CS.para.lineSpacing({ multiple: 1.5 }));
+    assert.equal(own.innerHTML, root.innerHTML);
+  }
+  const none = paint(`<p style="${full}">aaa</p>`, "aaa", "aaa", F({}, { lineSpacing: "normal" })).root;
+  assert.doesNotMatch(none.innerHTML, /mso-/);
 });
 
 test("a list item keeps its list indent", () => {

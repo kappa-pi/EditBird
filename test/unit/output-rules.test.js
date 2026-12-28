@@ -43,8 +43,18 @@ const CASES = {
     table(`${SIZED}; border: 1pt solid #000000"`)],
   "table-attrs": ["error", table(`${SIZED}"`, "cellpadding=\"0\""), table(`${SIZED}"`)],
   "cell-width": ["error", table("width=\"10\""), table(`${SIZED}"`)],
-  "cell-font": ["warn", "<table><tbody><tr><td>x</td></tr></tbody></table>",
-    "<table><tbody><tr><td style=\"font-family: serif; font-size: 11pt\">x</td></tr></tbody></table>"],
+  "cell-font": ["warn", "<div style=\"font-family: Arial, sans-serif; font-size: 11pt\"><table><tbody><tr><td>x</td></tr></tbody></table></div>",
+    "<table><tbody><tr><td>x</td></tr></tbody></table>"],
+  "line-height-word": ["warn", "<p style=\"line-height: 1.15\">x</p>", "<p style=\"line-height: 1.15; mso-line-height-alt: 115%\">x</p>"],
+  "quote-style": ["warn", "<blockquote type=\"cite\"><style>@scope { p { color: #ff0000 } }</style><p>x</p></blockquote>",
+    "<blockquote type=\"cite\"><p>@scope</p></blockquote>"],
+  "table-side": ["warn", "<table style=\"margin: 0pt 0pt 0pt auto\"></table>",
+    "<div align=\"right\"><table style=\"margin: 0pt 0pt 0pt auto\"></table></div>"],
+  "cell-own-font": ["warn", "<table><tbody><tr><td style=\"font-family: sans-serif; font-size: 12.75pt\">x</td></tr></tbody></table>",
+    "<font face=\"sans-serif\"><table><tbody><tr><td style=\"font-family: sans-serif\">x</td></tr></tbody></table></font>"],
+  "picture-border": ["warn", "<img width=\"1\" height=\"1\" style=\"border: 1pt solid #000000\">",
+    "<img width=\"1\" height=\"1\" style=\"border: none; border-top: 0pt solid #000000\">"],
+  "list-marker": ["warn", "<ul style=\"list-style-type: '– '\"><li>x</li></ul>", "<ul style=\"list-style-type: square\"><li>x</li></ul>"],
   "cell-bgcolor": ["error", table(`${SIZED}; background-color: #ff0000"`),
     table(`bgcolor="#ff0000" ${SIZED}; background-color: #ff0000"`)],
   "img-size": ["error", "<img src=\"cid:a@example.com\" style=\"width: 10px\">",
@@ -94,7 +104,7 @@ for (const [rule, [severity, bad, good]] of Object.entries(CASES)) {
 
 for (const [name, html] of Object.entries(RULE_SAMPLES)) {
   test(`sample has no errors: ${name}`, () => {
-    const expected = name === "framed picture" ? ["word-ignored", "word-ignored"] : [];
+    const expected = name === "framed picture" ? ["word-ignored", "word-ignored", "picture-border"] : [];
     assert.deepEqual(lint(html).map((f) => f.rule), expected);
   });
 }
@@ -200,4 +210,37 @@ test("a class formatted by a quoted style sheet is still an error on own text", 
   const html = "<p class=\"note\">x</p><blockquote type=\"cite\"><style>.note { color: red }</style>"
     + "<p class=\"note\">y</p></blockquote>";
   assert.deepEqual(lint(html).map((f) => [f.rule, f.severity]), [["class-format", "error"]]);
+});
+
+test("what Word shows of a line spacing, a table, a list and a picture border", () => {
+  const cases = {
+    "line-height-word": [["<p style=\"line-height: 1.5\">x</p>", 1], ["<p style=\"line-height: 2\">x</p>", 0], ["<p style=\"line-height: 1.0\">x</p>", 0],
+      ["<p>a <span style=\"line-height: 1.5\">x</span></p>", 0], ["<ul><li style=\"line-height: .9\">x</li></ul>", 1],
+      ["<p style=\"line-height: 150%\">x</p>", 0], ["<p style=\"line-height: 2; mso-line-height-alt: 200%\">x</p>", 0],
+      ["<p style=\"line-height: 2; mso-line-height-alt: 150%\">x</p>", 1], ["<p style=\"line-height: 1.5; mso-line-height-alt: 120%\">x</p>", 1],
+      ["<p style=\"line-height: 14pt; mso-line-height-rule: exactly; mso-line-height-alt: 150%\">x</p>", 1], ["<p style=\"mso-line-height-alt: 150%\">x</p>", 1],
+      ["<p style=\"font: 11pt/1.5 Arial, sans-serif\">x</p>", 1], ["<p style=\"font: 11pt/2 Arial, sans-serif\">x</p>", 0],
+      ["<p style=\"font: 11pt Arial, sans-serif\">x</p>", 0], ["<p style=\"font: 11pt/1.5 Arial, sans-serif; mso-line-height-alt: 150%\">x</p>", 0],
+      ["<p style=\"line-height: 1.5; font: 11pt Arial, sans-serif\">x</p>", 0]],
+    "mso-only": [["<p style=\"line-height: 1.5; mso-line-height-alt: 150%\">x</p>", 0]],
+    "cell-own-font": [["<table><tbody><tr><td style=\"font: 12.75pt sans-serif\">x</td></tr></tbody></table>", 1],
+      ["<table><tbody><tr><td style=\"font: 12pt Arial, sans-serif\">x</td></tr></tbody></table>", 0]],
+    "table-side": [["<table style=\"margin-left: auto; margin-right: auto\"></table>", 1], ["<table align=\"center\" style=\"margin: 0pt auto\"></table>", 0],
+      ["<center><table style=\"margin: auto\"></table></center>", 0], ["<table style=\"margin: 0pt auto 0pt 0pt\"></table>", 0],
+      ["<table align=\"right\" style=\"margin-left: auto\"></table>", 0]],
+    "list-marker": [["<ol style=\"list-style-type: lower-greek\"><li>x</li></ol>", 1], ["<ol style=\"list-style-type: upper-roman\"><li>x</li></ol>", 0],
+      ["<ul><li>x</li></ul>", 0], ["<ul style=\"list-style: lower-greek\"><li>x</li></ul>", 1], ["<ul style=\"list-style: '– '\"><li>x</li></ul>", 1],
+      ["<ul style=\"list-style: square inside\"><li>x</li></ul>", 0], ["<ul style=\"list-style: none\"><li>x</li></ul>", 0],
+      ["<ul style=\"list-style: lower-greek; list-style-type: disc\"><li>x</li></ul>", 0], ["<ul><li style=\"list-style-type: lower-greek\">x</li></ul>", 1]],
+    "picture-border": [["<img style=\"border-left: 2pt dotted #000000\">", 1], ["<img border=\"0\">", 0], ["<img style=\"border: 0\">", 0],
+      ["<img border=\"3\">", 1], ["<img border=\"1\" style=\"border-color: #c00000\">", 1], ["<a href=\"https://example.com/\"><img border=\"2\"></a>", 1],
+      ["<img border=\"3\" style=\"border: none\">", 0], ["<img border=\"3\" style=\"border-style: none\">", 0], ["<img border=\"3\" style=\"border: 0\">", 0]],
+    "cell-font": [["<table><tbody><tr><td><p style=\"font-size: 9pt\">x</p></td></tr></tbody></table>", 0],
+      ["<div style=\"font-size: 9pt\"><table><tbody><tr><td style=\"font-family: Arial, sans-serif\">x</td></tr></tbody></table></div>", 1],
+      ["<div style=\"font-size: 9pt\"><table><tbody><tr><td style=\"font-size: 9pt\">x</td></tr></tbody></table></div>", 0]],
+    "quote-style": [["<style>@scope { p { color: #ff0000 } }</style>", 0], ["<blockquote type=\"cite\"><style>p { color: #ff0000 }</style></blockquote>", 0]],
+  };
+  for (const [rule, samples] of Object.entries(cases)) {
+    for (const [html, count] of samples) assert.equal(lint(html).filter((f) => f.rule === rule).length, count, `${rule}: ${html}`);
+  }
 });

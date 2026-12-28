@@ -304,7 +304,7 @@ async function suite() {
     t.ok("caption of a picture alone: the block takes the paragraph's place", kinds === "P,TABLE,P", [kinds, short(html(win))]);
     const font = await csEval(win, "const cell = document.querySelector(\"table[data-cs-style='caption']\").rows[1].cells[0]; "
       + "return [cell.style.fontFamily, cell.style.fontSize, CS.out.lintTree(document.body).filter((f) => f.rule === 'cell-font').length];");
-    t.ok("caption of a paragraph without a font: the cell has the font of Normal", !!font[0] && /pt$/.test(font[1]) && font[2] === 0, font);
+    t.ok("caption in a message without a font: the cell names none either", !font[0] && !font[1] && font[2] === 0, font);
     await oneStep("caption of a picture alone", win, from);
   });
 

@@ -7,8 +7,10 @@
 
 ## Call
 
-`CS.checkReport.build(root)` returns `{ items, counts }` and changes nothing. `root` is the
-element whose content will be sent, normally the body of the message.
+`CS.checkReport.build(root, opts)` returns `{ items, counts }` and changes nothing. `root` is the
+element whose content will be sent, normally the body of the message. `opts.sizeOf(table)` gives the size
+in pt of the text round a table as it is shown, or null; without it a fix that would need it keeps the
+size a cell names. `applyFix` and `applyFixes` take the same `opts` last.
 
 An item is `{ id, weight, severity, path, key, subs, fenced, fix }`:
 
@@ -44,10 +46,15 @@ object, so it is run once.
 | `list-type` of a list that names no type | `CS.list.setType` | |
 | other `list-type`, `list-start` | `CS.list.normalize` | |
 | `img-size`, `img-wrap`, `picture-wide` | `CS.picture.attributes` | `size`: natural width and height, when the picture does not say both |
-| `pt-sizes`, `pt-spacing`, `pt-borders`, `px-sizes`, `color-hex`, `font-stack`, `line-height-exact` | `CS.cssText.setProps` | |
+| `pt-sizes`, `pt-spacing`, `pt-borders`, `px-sizes`, `color-hex`, `font-stack`, `line-height-exact`, `line-height-word` | `CS.cssText.setProps` | |
+| `table-side` | `CS.table.seat` | |
+| `cell-own-font` | `CS.table.plainFont`, with the size of the text round the table | |
+| `picture-border` of a border that is the same on all sides | `CS.picture.drawnBorder` | `drawn`: the picture with its border drawn in |
 
 No fix is offered where the engine has no call for it: the size of the message, local addresses,
-fonts, classes, margins, boxes and ignored effects. A rewrite that cannot read a value leaves it,
+fonts, classes, margins, boxes, ignored effects, a picture border with sides of its own, `list-marker` and
+`quote-style`. The fix of `line-height-word` leaves the line height as it is written and adds, corrects or
+takes away `mso-line-height-alt`. A rewrite that cannot read a value leaves it,
 and the finding stays. A table around `root` is not part of what is checked and gets no fix.
 
 A fix is offered for a finding only when running it on a copy lowers the number of findings of that
@@ -77,7 +84,8 @@ takes far less time than one `applyFix` for each.
 
 `measured` is checked: for `size` `{ width, height }`, two numbers from 1 to 100,000; for `columns`
 a list of numbers from 0 to 100,000, one for each column, or nothing. A list that has another
-length or a 0 is not used by the table engine.
+length or a 0 is not used by the table engine. For `drawn` it is `{ dataUrl, width, height }`: a PNG or JPEG
+in base64 of at most 25 MB, and two whole numbers from 1 to 10,000, the size it is shown at.
 
 ## Between the page and the message
 

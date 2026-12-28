@@ -149,8 +149,8 @@
     return fix("CS.list.normalize", top, found);
   }
 
-  // found: the element of a finding and its path.
-  function fixOf(id, found, root) {
+  // found: the element of a finding and its path. sizeOf: as for build().
+  function fixOf(id, found, root, sizeOf) {
     const { element } = found;
     if (TABLE_IDS.has(id)) {
       // A table around root is not part of what is checked.
@@ -161,11 +161,24 @@
     if (id === "img-size" || id === "img-wrap" || id === "picture-wide") {
       return element.localName === "img" ? pictureFix(id, found) : null;
     }
+    if (id === "picture-border") {
+      const isDrawable = CS.picture && CS.picture.isEven(element) && CS.picture.read(element).border;
+      return isDrawable ? fix("CS.picture.drawnBorder", element, found, [], "drawn") : null;
+    }
+    if (id === "table-side") return CS.table ? fix("CS.table.seat", element, found) : null;
+    if (id === "cell-own-font") return CS.table ? fix("CS.table.plainFont", element.closest("table"), found, [sizeOf?.(element.closest("table")) ?? null]) : null;
+    if (id === "line-height-word") {
+      return styleFix(found, { "mso-line-height-alt": CS.cssText.wordLine(CS.cssText.lineHeightOf(element.getAttribute("style") || "")) });
+    }
     if (id === "line-height-exact") return styleFix(found, { "mso-line-height-rule": "exactly" });
     return Object.hasOwn(REWRITES, id) ? rewriteFix(id, found) : null;
   }
 
   const isMeasured = (value, least) => typeof value === "number" && value >= least && value <= MAX_MEASURED;
+
+  // A picture as a canvas writes it.
+  const DRAWN = /^data:image\/(?:png|jpeg);base64,[a-z0-9+/]+={0,2}$/i;
+  const MAX_DRAWN = 25 * 1024 * 1024;
 
   // What the caller measured, checked: { value }, value undefined for nothing measured, or null
   // when it is not what the fix needs.
@@ -174,6 +187,12 @@
     if (needs === "size") {
       const { width, height } = measured ?? {};
       return isMeasured(width, 1) && isMeasured(height, 1) ? { value: { width, height } } : null;
+    }
+    if (needs === "drawn") {
+      const { dataUrl, width, height } = measured ?? {};
+      const isSide = (n) => Number.isInteger(n) && n >= 1 && n <= 10000;
+      return typeof dataUrl === "string" && DRAWN.test(dataUrl) && CS.picture.dataUrlBytes(dataUrl) <= MAX_DRAWN
+        && isSide(width) && isSide(height) ? { value: { dataUrl, width, height } } : null;
     }
     if (measured === undefined || measured === null) return { value: undefined };
     if (!Array.isArray(measured)) return null;
@@ -194,9 +213,19 @@
         const done = CS.list.setType(element, args[0]);
         return { ok: done.ok, reason: done.reason ?? null };
       }
-      case "CS.cssText.setProps":
-        element.setAttribute("style",
-          CS.cssText.setProps(element.getAttribute("style") || "", args[0]));
+      case "CS.table.seat":
+        CS.table.seat(element);
+        return { ok: true, reason: null };
+      case "CS.table.plainFont":
+        return CS.table.plainFont(element, args[0]);
+      case "CS.cssText.setProps": {
+        const style = CS.cssText.setProps(element.getAttribute("style") || "", args[0]);
+        if (style) element.setAttribute("style", style);
+        else element.removeAttribute("style");
+        return { ok: true, reason: null };
+      }
+      case "CS.picture.drawnBorder":
+        CS.picture.drawnBorder(element, measured);
         return { ok: true, reason: null };
       case "CS.picture.attributes": {
         let [settings] = args;
@@ -232,12 +261,13 @@
   // Runs a fix on `root`, a copy of what build() saw, unchanged since. The fix is not trusted: what
   // runs is the fix that build() offers for this content now, and one that it does not offer is
   // refused. measured: for needs "columns" the width of every column of the table in px (may be
-  // left out), for "size" the natural { width, height } of the picture. Answers { ok, reason,
-  // key }. Nothing here throws.
-  function applyFix(root, given, measured) {
+  // left out), for "size" the natural { width, height } of the picture, for "drawn" the picture with its
+  // border drawn in as { dataUrl, width, height }. Answers { ok, reason,
+  // key }. opts: as for build(). Nothing here throws.
+  function applyFix(root, given, measured, opts) {
     try {
       const wanted = sameFix(given);
-      const offered = itemsOf(root).find((item) => item.fix && sameFix(item.fix) === wanted)?.fix;
+      const offered = itemsOf(root, opts).find((item) => item.fix && sameFix(item.fix) === wanted)?.fix;
       if (!offered) return answer(false, "not-offered");
       const checked = measuredFor(offered.needs, measured);
       if (!checked) return answer(false, "needs-measure");
@@ -251,11 +281,12 @@
   // Several fixes in one pass over `root`, for a message that has many: what runs is checked as
   // applyFix checks it, against one reading of the content. A fix on ground that a fix of this
   // pass has rewritten does not run and answers "later": the next pass sees it anew.
-  // measureOf(needs, element) answers what applyFix takes as measured. One answer for each fix.
-  function applyFixes(root, given, measureOf) {
+  // measureOf(needs, element) answers what applyFix takes as measured. opts: as for build(). One answer
+  // for each fix.
+  function applyFixes(root, given, measureOf, opts) {
     let wanted;
     try {
-      const offered = new Map(itemsOf(root).filter((item) => item.fix).map((item) => [sameFix(item.fix), item.fix]));
+      const offered = new Map(itemsOf(root, opts).filter((item) => item.fix).map((item) => [sameFix(item.fix), item.fix]));
       // The elements are found before anything runs: a fix may move what stands after it.
       wanted = given.map((one) => {
         const fix = one ? offered.get(sameFix(one)) : undefined;
@@ -304,7 +335,8 @@
     for (const part of root.querySelectorAll(CS.out.fenced)) {
       if (part.parentElement.closest(CS.out.fenced)) continue;
       // The size is that of the whole message and is said once, above.
-      const found = CS.check.run(part, { skipFenced: false }).filter((f) => !SIZE_IDS.has(f.id));
+      // So is a style sheet of a quote, which is named there.
+      const found = CS.check.run(part, { skipFenced: false }).filter((f) => !SIZE_IDS.has(f.id) && f.id !== "quote-style");
       if (part.matches(SIGNATURE)) {
         const place = pathOf(part);
         for (const f of found) out.signature.push({ ...f, path: [...place, ...f.path] });
@@ -317,10 +349,11 @@
   // that id there. What the caller would measure is stood in for.
   const STAND_IN = {
     size: () => ({ width: 1000, height: 1000 }),
+    drawn: () => ({ dataUrl: "data:image/png;base64,AA==", width: 100, height: 100 }),
     columns: (table) => new Array(CS.tableModel.read(table).colCount).fill(100),
   };
   // These change the element alone, so a copy of it without its content shows what they do.
-  const ALONE = new Set(["CS.cssText.setProps", "CS.picture.attributes"]);
+  const ALONE = new Set(["CS.cssText.setProps", "CS.picture.attributes", "CS.picture.drawnBorder"]);
   const countsOf = (root) => CS.check.run(root, { skipFenced: false })
     .reduce((counts, { id }) => counts.set(id, (counts.get(id) ?? 0) + 1), new Map());
 
@@ -357,14 +390,14 @@
   };
 
   // The findings in what the writer wrote, with their fixes.
-  function itemsOf(root) {
+  function itemsOf(root, opts) {
     // Several findings can share one fix: it is one object, so that it is applied once.
     const fixes = new Map(), trials = new Map(), tried = new Map();
     return CS.check.run(root, { skipFenced: true }).map((finding) => {
       const { id, path } = finding;
       const item = itemOf(finding, false);
       const found = SIZE_IDS.has(id)
-        ? null : fixOf(id, { element: elementAt(root, path), path }, root);
+        ? null : fixOf(id, { element: elementAt(root, path), path }, root, opts?.sizeOf);
       if (found) {
         const same = JSON.stringify(found);
         if (!fixes.has(same)) {
@@ -378,11 +411,12 @@
     });
   }
 
-  // root: the element whose content will be sent, normally the body of the message. Answers
-  // { items, counts }; the items of the signature stand last.
-  function build(root) {
+  // root: the element whose content will be sent, normally the body of the message. opts: { sizeOf },
+  // sizeOf(table) the size in pt of the text round a table as it is shown, null when that is not known.
+  // Answers { items, counts }; the items of the signature stand last.
+  function build(root, opts) {
     const { signature, others } = fencedFindings(root);
-    const items = [...itemsOf(root), ...signature.map((finding) => itemOf(finding, true))];
+    const items = [...itemsOf(root, opts), ...signature.map((finding) => itemOf(finding, true))];
     const whole = root.localName === "body" || root.localName === "html"
       ? root.innerHTML : root.outerHTML;
     const counts = {

@@ -56,6 +56,24 @@
   "checkReportLineHeightExact": {
     "message": "Classic Outlook may not keep this exact line spacing."
   },
+  "checkReportLineHeightWord": {
+    "message": "Classic Outlook shows this line spacing as single."
+  },
+  "checkReportQuoteStyle": {
+    "message": "Classic Outlook shows the quoted message without the colours, fonts and spacing of its style sheet."
+  },
+  "checkReportTableSide": {
+    "message": "Classic Outlook shows this table on the left."
+  },
+  "checkReportCellOwnFont": {
+    "message": "Classic Outlook may show the text of this table in another font than the rest of the message."
+  },
+  "checkReportPictureBorder": {
+    "message": "Classic Outlook shows this picture without its border."
+  },
+  "checkReportListMarker": {
+    "message": "Classic Outlook shows this list with dots or with 1, 2, 3 instead of its own marks."
+  },
   "checkReportWordIgnored": {
     "message": "Classic Outlook ignores an effect used here, such as a shadow or rounded corners."
   },

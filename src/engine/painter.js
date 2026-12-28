@@ -113,28 +113,6 @@
 
   // ---- reading what is declared -------------------------------------------------
 
-  const SIZE_WORD = /^((\d*\.?\d+)(px|pt|em|rem|%|in|cm|mm|pc)|xx?x?-(small|large)|small|medium|large|smaller|larger)(\/.*)?$/i;
-  // The longhands of a font shorthand. A system font ("font: menu") says nothing here.
-  function fontParts(value) {
-    const words = CS.cssText.splitValue(value);
-    const at = words.findIndex((word) => SIZE_WORD.test(word));
-    if (at < 0) return [];
-    const before = words.slice(0, at), after = words.slice(at + 1);
-    let [size, line] = words[at].split("/");
-    if (line === "") line = after.shift();
-    else if (line === undefined && after[0]?.startsWith("/")) {
-      const slash = after.shift();
-      line = slash.length > 1 ? slash.slice(1) : after.shift();
-    }
-    return [
-      ["font-style", before.find((w) => /^(italic|oblique)$/i.test(w)) || "normal"],
-      ["font-weight", before.find((w) => /^(bold|bolder|lighter|\d{3}|1000)$/i.test(w)) || "normal"],
-      ["font-size", size],
-      ["line-height", line || "normal"],
-      ["font-family", after.join(" ")],
-    ];
-  }
-
   // The declarations of a style text, with shorthands for font and background taken apart; "lines"
   // is the last of the two declarations that draw lines. A line height that only stands in a font
   // shorthand is not one. The same texts come again and again in a message: they are kept.
@@ -144,7 +122,7 @@
     const out = new Map();
     for (const { name, value } of CS.cssText.parseDecls(text)) {
       if (name === "font") {
-        for (const [k, v] of fontParts(value)) if (k !== "line-height") out.set(k, v);
+        for (const [k, v] of Object.entries(CS.cssText.fontParts(value))) if (k !== "line-height") out.set(k, v);
       } else if (name === "background") {
         const color = CS.cssText.splitValue(value).find((w) => /^(transparent|none)$/i.test(w) || CS.cssText.normalizeColor(w));
         if (color) out.set("background-color", color);
@@ -683,7 +661,7 @@
   function strip(el, fields, keepMark) {
     const text = el.getAttribute("style") || "", changes = {};
     if (fields.some((field) => IN_SHORTHAND.has(field)) && CS.cssText.getProp(text, "font") !== null) {
-      const parts = Object.fromEntries(fontParts(CS.cssText.getProp(text, "font")));
+      const parts = CS.cssText.fontParts(CS.cssText.getProp(text, "font"));
       if (parts["font-size"]) {
         const css = cssOf(el), pt = CS.cssText.toPt(parts["font-size"]);
         changes.font = null;
@@ -944,7 +922,8 @@
     if (inCell) return;
     if (para.lineSpacing === "normal") {
       if (have.lineSpacing !== null) CS.para.setLineSpacing([el], CS.para.lineSpacing({ clear: true }));
-    } else if (isNew("lineSpacing")) {
+    } else if (isNew("lineSpacing") || (para.lineSpacing !== null && para.lineSpacing !== DEFAULT && declared(el, "line-height") !== undefined)) {
+      // also where it shows already, but is written in another form
       CS.para.setLineSpacing([el], CS.para.lineSpacing(typeof para.lineSpacing === "number" ? { multiple: para.lineSpacing } : para.lineSpacing));
     }
     const sides = { top: "spaceBeforePt", bottom: "spaceAfterPt", ...(isItem(el) ? null : { left: "indentLeftPt", right: "indentRightPt" }) };

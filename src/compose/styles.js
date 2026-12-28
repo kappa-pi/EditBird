@@ -346,15 +346,15 @@
       if (!CS.box.validate(args)) return fail("bad-argument");
       const found = blocksAt(cells ? cells.map(rangeIn) : [range]);
       if (!found.length) return fail("no-block");
-      const { fontName, sizePt } = CS.state.read();
       const units = unitsOf(found), last = units[units.length - 1];
+      const font = CS.state.fontAt(units[0].parentNode);
       // at the very end of the message an empty paragraph follows the box, for the text after it
       const atEnd = last.parentNode === document.body && onlyFiller(last.nextSibling);
       let refused = null;
       const rep = onUnits(found, (view, map) => {
         const before = view.innerHTML;
         const copies = found.map((b) => (Array.isArray(b) ? b.map(map) : map(b)));
-        const result = CS.box.apply(copies, args, { font: { family: fontName, sizePt } });
+        const result = CS.box.apply(copies, args, { font });
         if (!result.ok) {
           refused = result.reason;
           return false;

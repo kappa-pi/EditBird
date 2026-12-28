@@ -44,7 +44,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   **Width**, **Height**, **Keep the ratio** and **Original size**.
 - Under **Border**, keep a border you like with **Name** and **Save border**, and use it again from
   **Saved borders**.
-- Classic Outlook does not show **Shadow** and rounded corners that are written as a style.
+- Classic Outlook does not show **Shadow** and rounded corners that are written as a style, nor a **Border** round
+  a picture. A border shows there when it is drawn into the picture: together with a shadow or corners
+  in the picture window, or alone, see Check for Outlook below.
 - **Picture** > **Edit picture…** opens the picture window: crop, **Rotate left 90°**, **Flip horizontal**,
   **Scale (% of original)**, **Resolution**, **Format** and **JPEG quality (1 to 100)**.
 - There you also set **Alignment**, **Wrap text around the picture**, **Alt text**, **Caption** and **Link**.
@@ -178,8 +180,11 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   **Will look different in classic Outlook** and **For information**.
 - **Show** takes you to the place. **Fix** repairs one finding,
   **Fix all that need no measuring** repairs many at once. **Check again** and **Close** end the round.
+- **Fix** on a picture border draws the border into the picture. A GIF, and a picture that is only linked from the
+  web, stay as they are.
 - Gmail cuts a message above 102 kB; the window shows the size.
-- Quoted and forwarded text is only counted, and the signature gets no **Fix**.
+- Quoted and forwarded text is only counted, and the signature gets no **Fix**. One thing is named for a quote:
+  a style sheet in it, which classic Outlook leaves out, so the quote loses its fonts and colours there.
 - When you send, a message with pictures that would not arrive is held: **The message was not sent**, with
   **Go to the picture**, **Remove it**, **Write the sizes**, **Send anyway** and **Cancel**.
 - The same window names pictures without a size. **Write the sizes** gives them one; when some are left, it

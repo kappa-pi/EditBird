@@ -92,9 +92,9 @@ test("alignment replaces the align attribute", () => {
 });
 
 test("line spacing is a multiple or an exact height, not both", () => {
-  assert.deepEqual(CS.para.lineSpacing({ multiple: 1.5 }), { "line-height": "1.5", "mso-line-height-rule": null });
-  assert.deepEqual(CS.para.lineSpacing({ exactPt: 18 }), { "line-height": "18pt", "mso-line-height-rule": "exactly" });
-  assert.deepEqual(CS.para.lineSpacing({ clear: true }), { "line-height": null, "mso-line-height-rule": null });
+  assert.deepEqual(CS.para.lineSpacing({ multiple: 1.5 }), { "line-height": "1.5", "mso-line-height-alt": "150%", "mso-line-height-rule": null });
+  assert.deepEqual(CS.para.lineSpacing({ exactPt: 18 }), { "line-height": "18pt", "mso-line-height-alt": null, "mso-line-height-rule": "exactly" });
+  assert.deepEqual(CS.para.lineSpacing({ clear: true }), { "line-height": null, "mso-line-height-alt": null, "mso-line-height-rule": null });
   for (const bad of [{}, { clear: false }, { clear: true, multiple: 1 }, { multiple: 1, exactPt: 12 }, { multiple: 0 }, { exactPt: -1 }, { multiple: NaN }]) {
     assert.equal(CS.para.lineSpacing(bad), null);
   }
@@ -128,7 +128,46 @@ test("the whole message gets one font, size and spacing; loose lines become para
   const el = body('<p>a <span style="font-size: 20pt; color: #ff0000">b</span> <font face="Arial" size="5">c</font></p>'
     + "<table><tbody><tr><td>d</td></tr></tbody></table>e<br>");
   CS.para.formatAll(el, { family: "Georgia", size: "13pt", spacing: CS.para.lineSpacing({ multiple: 1.5 }) });
-  const set = "font-family: Georgia; font-size: 13pt; line-height: 1.5";
+  const set = "font-family: Georgia; font-size: 13pt; line-height: 1.5; mso-line-height-alt: 150%";
   assert.equal(el.innerHTML, `<p style="${set}">a <span style="color: #ff0000">b</span> c</p>`
     + `<table><tbody><tr><td style="${set}">d</td></tr></tbody></table><p style="margin-top: 0pt; margin-bottom: 0pt; ${set}">e</p>`);
+});
+
+test("a multiple is written as a number with the whole per cent for Word", () => {
+  const written = [1, 1.15, 1.08, 1.5, 2, 0.5, 10].map((multiple) => {
+    const made = CS.para.lineSpacing({ multiple });
+    return `${made["line-height"]} ${made["mso-line-height-alt"]}`;
+  });
+  assert.deepEqual(written, ["1 100%", "1.15 115%", "1.08 108%", "1.5 150%", "2 200%", "0.5 50%", "10 1000%"]);
+});
+
+test("a line height without a unit gets the per cent for Word, and a per cent that belongs to nothing goes", () => {
+  const cases = [
+    ["line-height: 1.5", "line-height: 1.5; mso-line-height-alt: 150%"],
+    ["line-height: 1.5; mso-line-height-alt: 120%", "line-height: 1.5; mso-line-height-alt: 150%"],
+    ["font: 11pt/1.15 Arial, sans-serif", "font: 11pt/1.15 Arial, sans-serif; mso-line-height-alt: 115%"],
+    ["line-height: 150%", "line-height: 150%"],
+    ["line-height: 14pt; mso-line-height-rule: exactly", "line-height: 14pt; mso-line-height-rule: exactly"],
+    ["line-height: 14pt; mso-line-height-rule: exactly; mso-line-height-alt: 150%", "line-height: 14pt; mso-line-height-rule: exactly"],
+    ["color: #ff0000; mso-line-height-alt: 150%", "color: #ff0000"],
+    ["line-height: normal; mso-line-height-alt: 150%", "line-height: normal"],
+  ];
+  for (const [css, want] of cases) {
+    const el = body(`<p style="${css}">a</p>`).firstChild;
+    CS.para.completeSpacing(el);
+    assert.equal(el.getAttribute("style"), want);
+    CS.para.setAlign([el], "center");
+    assert.equal(CS.cssText.setProps(el.getAttribute("style"), { "text-align": null }), want, "also with an alignment");
+  }
+});
+
+test("a multiple comes and goes with both parts, also with the paragraph format and in the whole message", () => {
+  const el = body('<p>a <span style="font-size: 24pt">b</span></p>'), before = el.innerHTML;
+  CS.para.setLineSpacing([el.firstChild], CS.para.lineSpacing({ multiple: 1.5 }));
+  assert.equal(el.innerHTML, '<p style="line-height: 1.5; mso-line-height-alt: 150%">a <span style="font-size: 24pt">b</span></p>');
+  CS.para.setLineSpacing([el.firstChild], CS.para.lineSpacing({ clear: true }));
+  assert.equal(el.innerHTML, before);
+  CS.para.setLineSpacing([el.firstChild], CS.para.lineSpacing({ multiple: 1.5 }));
+  CS.para.formatAll(el, { family: null, size: null, spacing: CS.para.lineSpacing({ exactPt: 18 }) });
+  assert.equal(el.firstChild.getAttribute("style"), "line-height: 18pt; mso-line-height-rule: exactly");
 });

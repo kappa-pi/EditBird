@@ -189,7 +189,7 @@ async function suite() {
   // A new table of two columns on a line of this many px: whole px that add up to the line, so
   // the two columns of an odd line differ by one.
   const newTable = (line) => {
-    const cell = (width) => `<td style="padding: 3pt; font-family: sans-serif; font-size: 12.75pt; width: ${width}px; border: 0.5pt solid #000000" width="${width}"><br></td>`;
+    const cell = (width) => `<td style="padding: 3pt; width: ${width}px; border: 0.5pt solid #000000" width="${width}"><br></td>`;
     const row = `<tr>${cell(Math.round(line / 2))}${cell(line - Math.round(line / 2))}</tr>`;
     return `<p>before</p><table cellspacing="0" cellpadding="4" style="border-collapse: collapse; width: ${line}px" width="${line}">`
       + `<tbody>${row}${row}</tbody></table><p><br></p><p>after</p>`;
@@ -213,6 +213,60 @@ async function suite() {
       eml.push(await sendLaterTo(win, "tablewin-" + name));
     });
   }
+
+  await step("place on the right", async () => {
+    let win = await fixture(MESSAGE), before = body(win);
+    let view = await openWindow(win);
+    await press(view, "tab('size'); click('tableWinAlignRight');");
+    await okay(view);
+    await sleep(200);
+    const table = () => editorDoc(win).querySelector("table"), seat = () => table().parentNode;
+    t.ok("place on the right: a block of its own holds the table", seat().outerHTML.startsWith('<div align="right"><table ') && seat().childNodes.length === 1
+      && seat().previousElementSibling.textContent === "before" && seat().nextElementSibling.textContent === "after", body(win));
+    t.ok("place on the right: the table stands there, its text on the left", await csEval(win, "const t = document.querySelector('table'), r = t.getBoundingClientRect(); "
+      + "const p = document.querySelector('p').getBoundingClientRect(); return Math.abs(r.right - p.right) < 2 && getComputedStyle(t.rows[0].cells[0]).textAlign === 'left'"), body(win));
+    oneStep("place on the right", win, before);
+    const held = body(win);
+    eml.push(await sendLaterTo(win, "tablewin-right"));
+    win = await fixture(held);
+    view = await openWindow(win);
+    await press(view, "tab('size'); click('tableWinAlignLeft');");
+    await okay(view);
+    await sleep(200);
+    t.ok("place on the left again: the block goes", seat() === editorDoc(win).body && !body(win).includes("align=\"right\""), body(win));
+    oneStep("place on the left again", win, held);
+  });
+
+  await step("typing beside a table on the right", async () => {
+    const win = await fixture(MESSAGE.replace("<table", '<div align="right"><table').replace("</table>", "</table></div>"));
+    const d = editorDoc(win), div = () => [...d.querySelectorAll("div[align]")];
+    d.defaultView.getSelection().collapse(div()[0], 1);
+    typeText(win, "typed");
+    await sleep(120);
+    clearUndo(win);
+    const before = body(win);
+    t.ok("typing beside: the mail program puts it into the block", div().length === 1 && div()[0].textContent.endsWith("typed"), before);
+    d.defaultView.getSelection().collapse(d.querySelector("td").firstChild, 0);
+    const view = await openWindow(win);
+    await press(view, "tab('size'); click('tableWinAlignRight');");
+    await okay(view);
+    await sleep(200);
+    t.ok("typing beside: a block for the table and one for the text", div().length === 2 && div()[0].children.length === 1 && div()[0].firstChild.nodeName === "TABLE"
+      && div()[1].textContent === "typed" && !d.querySelector("div[align] div[align]"), body(win));
+    oneStep("typing beside", win, before);
+  });
+
+  await step("new-table takes a font the message names", async () => {
+    const win = await freshWin(), d = editorDoc(win);
+    d.body.innerHTML = "<p>before</p><p style=\"font-family: Georgia, serif; font-size: 10pt\"><br></p><p>after</p>";
+    clearUndo(win);
+    d.defaultView.getSelection().collapse(d.querySelectorAll("p")[1], 0);
+    const { font } = await csEval(win, "return CS.tableWin.send({cs: 'tableWin.read', fresh: true})");
+    t.ok("the font of the place is read as it is named", /^Georgia/.test(font.family) && font.sizePt === 10, font);
+    d.defaultView.getSelection().collapse(d.querySelector("p").firstChild, 0);
+    const other = await csEval(win, "return CS.tableWin.send({cs: 'tableWin.read', fresh: true})");
+    t.ok("no font named: none is read", other.font.family === null && other.font.sizePt === null, other.font);
+  });
 
   await step("saved-table", async () => {
     const win = await fixture(MESSAGE);

@@ -7,6 +7,8 @@
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
 import { validSettings } from "../shared/settings.js";
+import { canvasAdapter } from "../picture/draw.js";
+import { drawBorder } from "./border.js";
 import { createSession, groupsOf, plainFixes, sameKind, sentenceOf, summaryOf } from "./model.js";
 
 const WORKING_MS = 300;
@@ -159,6 +161,7 @@ async function start() {
   session = createSession({
     send: (message) => (Number.isInteger(tab)
       ? messenger.tabs.sendMessage(tab, message) : Promise.reject(new Error("no tab"))),
+    draw: (picture) => drawBorder(canvasAdapter(document), picture),
     onChange: show,
   });
   for (const row of document.querySelectorAll("[role=toolbar]")) wire(row);

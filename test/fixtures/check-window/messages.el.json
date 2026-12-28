@@ -56,6 +56,24 @@
   "checkReportLineHeightExact": {
     "message": "Το κλασικό Outlook μπορεί να μην διατηρήσει το ακριβές διάστιχο."
   },
+  "checkReportLineHeightWord": {
+    "message": "Το κλασικό Outlook δείχνει αυτό το διάστιχο ως μονό."
+  },
+  "checkReportQuoteStyle": {
+    "message": "Το κλασικό Outlook δείχνει το μήνυμα που παρατίθεται χωρίς τα χρώματα, τις γραμματοσειρές και τα διαστήματα του φύλλου στυλ του."
+  },
+  "checkReportTableSide": {
+    "message": "Το κλασικό Outlook δείχνει αυτόν τον πίνακα αριστερά."
+  },
+  "checkReportCellOwnFont": {
+    "message": "Το κλασικό Outlook μπορεί να δείξει το κείμενο αυτού του πίνακα με άλλη γραμματοσειρά από το υπόλοιπο μήνυμα."
+  },
+  "checkReportPictureBorder": {
+    "message": "Το κλασικό Outlook δείχνει αυτήν την εικόνα χωρίς το περίγραμμά της."
+  },
+  "checkReportListMarker": {
+    "message": "Το κλασικό Outlook δείχνει αυτήν τη λίστα με τελείες ή με 1, 2, 3 αντί για τα δικά της σημάδια."
+  },
   "checkReportWordIgnored": {
     "message": "Το κλασικό Outlook αγνοεί ένα εφέ που χρησιμοποιείται εδώ, όπως σκιά ή στρογγυλεμένες γωνίες."
   },

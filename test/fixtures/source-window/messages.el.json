@@ -368,6 +368,24 @@
   "sourceWinRuleLineHeightExact": {
     "message": "Από ένα ακριβές διάστιχο λείπει ο κανόνας που χρειάζεται το Outlook."
   },
+  "sourceWinRuleLineHeightWord": {
+    "message": "Το Outlook δεν διαβάζει αυτό το διάστιχο χωρίς τη δική του τιμή."
+  },
+  "sourceWinRuleQuoteStyle": {
+    "message": "Το φύλλο στυλ ενός μηνύματος που παρατίθεται δεν το διαβάζει το Outlook."
+  },
+  "sourceWinRuleTableSide": {
+    "message": "Η θέση ενός πίνακα δεν έχει οριστεί εκεί που τη διαβάζει το Outlook."
+  },
+  "sourceWinRuleCellOwnFont": {
+    "message": "Ένα κελί πίνακα ορίζει μόνο είδος γραμματοσειράς, και το μήνυμα δεν ορίζει καμία."
+  },
+  "sourceWinRulePictureBorder": {
+    "message": "Το περίγραμμα μιας εικόνας δεν το δείχνει το Outlook."
+  },
+  "sourceWinRuleListMarker": {
+    "message": "Το Outlook δεν γνωρίζει αυτό το είδος σημαδιού λίστας."
+  },
   "sourceWinRuleWordIgnored": {
     "message": "Το Outlook αγνοεί αυτή την ιδιότητα."
   },

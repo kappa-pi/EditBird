@@ -56,7 +56,7 @@ spacing of its own).
 | `font.case` | `{mode}` | `upper`, `lower`, `sentence`, `title`, `toggle`: changes the text only; at a caret the word there |
 | `para.space` | `{beforePt, afterPt}` | `margin-top`, `margin-bottom` |
 | `para.align` | `{value}` | `text-align`; the `align` attribute goes |
-| `para.lineSpacing` | `{multiple}`, `{exactPt}` or `{clear: true}` | `line-height`; exact adds `mso-line-height-rule: exactly`; clear takes both away |
+| `para.lineSpacing` | `{multiple}`, `{exactPt}` or `{clear: true}` | `line-height`; a multiple as a number, with the per cent Word reads beside it (`line-height: 1.5; mso-line-height-alt: 150%`: of `1.5` alone Word makes single lines, and `line-height: 150%` hands a fixed height down to larger letters); exact adds `mso-line-height-rule: exactly`; clear takes all of it away. Alignment, indent and margins complete a number that stands alone (`CS.para.completeSpacing`) |
 | `para.indent` | `{leftPt, rightPt, firstLinePt}` | side margins and `text-indent`, with both other margins |
 | `para.indentMore`, `para.indentLess` | - | 18 pt steps of the left margin |
 | `insert.hr` | - | a horizontal line behind the paragraph or list, in front of it from its start; the same in attributes and style |

@@ -23,7 +23,7 @@ async function suite() {
   const PARA = {
     // Normal once the writer has changed it
     "normal": ["p", "font-family: Georgia, 'Times New Roman', serif; font-size: 10pt; ", "", "", "0pt", "0pt", "0pt"],
-    "no-spacing": ["p", SANS + "font-size: 12pt; line-height: 1; ", "", "", "0pt", "0pt", "0pt"],
+    "no-spacing": ["p", SANS + "font-size: 12pt; line-height: 1; mso-line-height-alt: 100%; ", "", "", "0pt", "0pt", "0pt"],
     "title": ["p", DISPLAY + "font-size: 28pt; ", "", "", "0pt", "4pt", "0pt"],
     "subtitle": ["p", SANS + "font-size: 14pt; color: #595959; ", "", "", "0pt", "8pt", "0pt"],
     "heading1": ["h1", DISPLAY + "font-size: 20pt; ", PLAIN, BLUE, "18pt", "4pt", "0pt"],
@@ -217,10 +217,9 @@ async function suite() {
   await step("boxes", async () => {
     load("<p>abc</p>");
     caretAt(d, "abc");
-    const [family, size] = await csEval(win, "const s = CS.state.read(); return [CS.out.fontStack(s.fontName), s.sizePt]");
-    const box = (fill, inner, { border = "; border: 1pt solid #000000", pad = "3.75pt", cellpadding = 5 } = {}) =>
+    const box = (fill, inner, { border = "; border: 1pt solid #000000", pad = "3.75pt", cellpadding = 5, font = "" } = {}) =>
       `<table cellspacing="0" style="border-collapse: collapse; width: 100%" cellpadding="${cellpadding}" width="100%" data-cs-style="box"><tbody><tr>`
-      + `<td style="font-family: ${family}; font-size: ${size}pt; padding: ${pad}; width: 100%; background-color: ${fill}${border}" width="100%" bgcolor="${fill}">${inner}</td></tr></tbody></table>`;
+      + `<td style="${font}padding: ${pad}; width: 100%; background-color: ${fill}${border}" width="100%" bgcolor="${fill}">${inner}</td></tr></tbody></table>`;
     const shade = { border: "", pad: "3pt", cellpadding: 4 };
     const two = box("#ffff00", "<p>abc</p><p>def</p>") + "<p>x</p>";
     await exact("box on two paragraphs", "<p>abc</p><p>def</p><p>x</p>", range("abc", "def"), "box.apply", BOX, two);
@@ -228,6 +227,9 @@ async function suite() {
     await exact("box removed", two, caret("abc"), "box.clear", null, "<p>abc</p><p>def</p><p>x</p>");
     await exact("box at the end of the message", "<p>abc</p>", caret("abc"), "box.apply", { fill: "#eeeeee" },
       box("#eeeeee", "<p>abc</p>", shade) + "<p><br></p>");
+    await exact("box in a part with a font: the cell repeats it", "<div style=\"font-family: Georgia, serif; font-size: 10pt\"><p>abc</p><p>x</p></div>", caret("abc"), "box.apply",
+      { fill: "#eeeeee" }, "<div style=\"font-family: Georgia, serif; font-size: 10pt\">"
+      + box("#eeeeee", "<p>abc</p>", { ...shade, font: "font-family: Georgia, 'Times New Roman', serif; font-size: 10pt; " }) + "<p>x</p></div>");
     await exact("box on a list item", "<ul><li>a</li><li>b</li></ul>", caret("a"), "box.apply", { fill: "#eeeeee" },
       "<ul><li>" + box("#eeeeee", "a", shade) + "</li><li>b</li></ul>");
     await exact("box in a cell", table("cc") + "<p>z</p>", caret("cc"), "box.apply", { fill: "#eeeeee" },

@@ -77,18 +77,18 @@ test("findings in quotes and forwarded messages are counted, those of the signat
 });
 
 // Applies every fix a report offers, with a new report after each, and checks again.
-function fixAll(html, measured) {
+function fixAll(html, measured, opts) {
   const body = bodyOf(html);
-  const report = R.build(body);
+  const report = R.build(body, opts);
   const seen = new Set();
   for (;;) {
-    const item = R.build(body).items.find((i) => i.fix && !seen.has(JSON.stringify(i.fix)));
+    const item = R.build(body, opts).items.find((i) => i.fix && !seen.has(JSON.stringify(i.fix)));
     if (!item) break;
     seen.add(JSON.stringify(item.fix));
     const copy = JSON.parse(JSON.stringify(item.fix));
-    assert.deepEqual(R.applyFix(body, copy, measured?.[copy.needs]), { ok: true, reason: null, key: null }, item.id);
+    assert.deepEqual(R.applyFix(body, copy, measured?.[copy.needs], opts), { ok: true, reason: null, key: null }, item.id);
   }
-  return { report, body, left: idsOf(R.build(body)) };
+  return { report, body, left: idsOf(R.build(body, opts)) };
 }
 
 test("a fix takes its finding away: declarations", () => {
@@ -114,18 +114,83 @@ test("a fix takes its finding away: the colours of borders", () => {
 });
 
 test("a fix takes its finding away: tables and lists", () => {
-  const table = fixAll('<table bgcolor="#ff0000"><tbody><tr><td bgcolor="#eeeeee">a</td><td>b</td></tr></tbody></table>',
+  const table = fixAll('<div style="font-size: 9pt"><table bgcolor="#ff0000"><tbody><tr><td bgcolor="#eeeeee">a</td><td>b</td></tr></tbody></table></div>',
     { columns: [100, 120] });
   assert.ok(table.report.items.length >= 4);
   assert.deepEqual(table.left, ["cell-font"], "the font of a cell is not known here");
   const tableFix = table.report.items.find((i) => i.id === "cell-width").fix;
-  assert.deepEqual(tableFix, { call: "CS.table.normalize", path: [0], args: [], needs: "columns" });
+  assert.deepEqual(tableFix, { call: "CS.table.normalize", path: [0, 0], args: [], needs: "columns" });
   assert.equal(table.report.items.find((i) => i.id === "table-width").fix, tableFix, "one fix, said once");
 
   const list = fixAll('<ul><li>a<ol start="3"><li>b</li></ol></li></ul>'
     + '<ol type="a" style="list-style-type: decimal"><li>c</li></ol>');
   assert.deepEqual(idsOf(list.report).sort(), ["list-start", "list-type", "list-type", "list-type"]);
   assert.deepEqual(list.left, []);
+});
+
+test("a fix takes its finding away: what Word shows in another way", () => {
+  const cell = (style) => `<td width="100" style="width: 100px; ${style}">a</td>`;
+  const table = (style, cells) => `<table cellspacing="0" cellpadding="0" width="200" style="border-collapse: collapse; width: 200px${style}"><tbody><tr>${cells}</tr></tbody></table>`;
+  const cases = {
+    "line-height-word": ['<p style="line-height: 1.15">a</p>', (b) => b.innerHTML === '<p style="line-height: 1.15; mso-line-height-alt: 115%">a</p>'],
+    "table-side": [table("; margin: 0pt 0pt 0pt auto", cell("")), (b) => b.firstChild.outerHTML.startsWith('<div align="right"><table ')],
+    "cell-own-font": [table("", cell("font-family: sans-serif; font-size: 12.75pt") + cell("font-family: Arial, sans-serif; font-size: 9pt")),
+      (b) => [...b.querySelectorAll("td")].map((n) => /font/.test(n.getAttribute("style"))).join() === "false,true"],
+  };
+  for (const [id, [html, isRight]] of Object.entries(cases)) {
+    const { report, body, left } = fixAll(html, undefined, { sizeOf: () => 12.75 });
+    assert.deepEqual(report.items.map((i) => [i.id, !!i.fix, i.weight]), [[id, true, "outlook"]], id);
+    assert.deepEqual(left, [], id);
+    assert.ok(isRight(body), body.innerHTML);
+  }
+});
+
+test("the fix of a line spacing leaves what is written, and takes away a value that belongs to nothing", () => {
+  for (const [css, want] of [["font: 11pt/1.5 Arial, sans-serif", "font: 11pt/1.5 Arial, sans-serif; mso-line-height-alt: 150%"],
+    ["line-height: 1.5; mso-line-height-alt: 120%", "line-height: 1.5; mso-line-height-alt: 150%"],
+    ["color: #ff0000; mso-line-height-alt: 150%", "color: #ff0000"], ["mso-line-height-alt: 150%", null]]) {
+    const { body, left } = fixAll(`<p style="${css}">a</p>`);
+    assert.equal(body.firstChild.getAttribute("style"), want);
+    assert.deepEqual(left, []);
+  }
+});
+
+test("the fix of a cell font keeps a size that is not the one shown round the table", () => {
+  const html = '<table cellspacing="0" cellpadding="0" width="100" style="border-collapse: collapse; width: 100px"><tbody><tr>'
+    + '<td width="100" style="width: 100px; font-family: sans-serif; font-size: 9pt">a</td></tr></tbody></table>';
+  const style = (opts) => fixAll(html, undefined, opts).body.querySelector("td").getAttribute("style");
+  assert.equal(style({ sizeOf: () => 12.75 }), "width: 100px; font-size: 9pt");
+  assert.equal(style({ sizeOf: () => 9 }), "width: 100px");
+  assert.equal(style(), "width: 100px; font-size: 9pt", "not known");
+});
+
+test("a list mark, a quote and a border that is not the same all round are named without a fix", () => {
+  const quote = '<blockquote type="cite"><style>@scope { p { color: #ff0000 } }</style><p style="font-size: 9px">x</p></blockquote>';
+  const report = R.build(bodyOf('<p><img src="cid:a@example.com" width="9" height="9" style="border-left: 1pt solid #000000"></p>'
+    + `<ul style="list-style-type: '– '"><li>a</li></ul>${quote}`));
+  assert.deepEqual(report.items.map((i) => [i.id, i.fix, i.fenced]), [["box-on-cell", null, false], ["picture-border", null, false], ["list-marker", null, false], ["quote-style", null, false]]);
+  assert.equal(report.counts.fenced, 2, "the rest of a quote is only counted");
+});
+
+test("the border of a picture is drawn in by the caller, and what he sends is checked", () => {
+  const drawn = { dataUrl: PIXEL, width: 26, height: 26 };
+  for (const img of ['style="width: 20px; height: 20px; border: 2pt solid #c00000"', 'border="3"', 'border="1" style="border-color: #c00000"']) {
+    const html = `<p>a<img src="cid:a@example.com" width="20" height="20" ${img} alt="x" srcset="b 2x">b</p>`;
+    const { report, body, left } = fixAll(html, { drawn });
+    const fix = report.items.find((i) => i.id === "picture-border").fix;
+    assert.deepEqual(fix, { call: "CS.picture.drawnBorder", path: [0, 1], args: [], needs: "drawn" }, img);
+    const now = body.querySelector("img");
+    assert.deepEqual([now.getAttribute("src"), now.getAttribute("width"), now.getAttribute("height"), now.getAttribute("border"), now.getAttribute("alt"), now.getAttribute("srcset")],
+      [PIXEL, "26", "26", null, "x", null]);
+    assert.equal(now.getAttribute("style"), img.includes("width") ? "width: 26px; height: 26px" : null);
+    assert.deepEqual(left, ["picture-data"], img);
+    for (const bad of [undefined, null, {}, { ...drawn, width: 0 }, { ...drawn, height: 1.5 }, { ...drawn, width: 10001 }, { ...drawn, dataUrl: "https://example.com/a.png" },
+      { ...drawn, dataUrl: "data:image/svg+xml;base64,AAAA" }, { ...drawn, dataUrl: 'data:image/png;base64,AA"' }]) {
+      const copy = bodyOf(html);
+      assert.equal(R.applyFix(copy, fix, bad).reason, "needs-measure", JSON.stringify(bad));
+      assert.equal(copy.innerHTML, bodyOf(html).innerHTML);
+    }
+  }
 });
 
 test("a fix takes its finding away: pictures", () => {

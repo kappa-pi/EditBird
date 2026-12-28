@@ -175,7 +175,7 @@ Answer:
 | `was` | text or left out | with `token` asked: the token of the state the table was found in, see below |
 | `table` | text or `null` | `outerHTML` of the `<table>` as it stands in the message; `null`: there is none, or `fresh` |
 | `outer` | boolean | `true` when this table stands in a cell of another one |
-| `font` | `{family: text, sizePt: number, color?: text}` | the computed font of the text where the table is or would go; `color` only when it is not that of the message |
+| `font` | `{family: text or null, sizePt: number or null, color?: text}` | the font the message names for the text where the table is or would go; `null`: it names none, and the cells of a new table name none either; `color` only when it is not that of the message |
 | `lineWidthPx` | number above 0 | the width of a line of text there; inside a cell the inner width of the cell |
 | `measured` | array of numbers above 0, or `null` | the width of every column of the grid on screen in px, from the left. Always given with a table: without it a table that says no widths cannot get new columns |
 | `cell` | `{row, col}` or left out | the place in the grid, from 0, clicked or holding the caret; of a merged cell any of its places |

@@ -22,8 +22,6 @@
   const WIDTH_PX = [20, 10000];
   const INHERITED = ["font-family", "font-size", "color"];
   const GENERIC = /(^|,)\s*(serif|sans-serif|monospace|cursive|fantasy|system-ui)\s*$/i;
-  // What a cell gets when neither its text nor the caller names a font: Normal of the built-in styles.
-  const FONT = { family: "Aptos", sizePt: 12 };
 
   const isObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
   const isElement = (node) => !!node && node.nodeType === 1 && typeof node.getAttribute === "function";
@@ -166,9 +164,10 @@
     return null;
   }
 
-  // Cells may not inherit: every box repeats a font and a size on its cell. They are what every
-  // paragraph in it says, else what an element round the box says, else the caller's; so text that
-  // says nothing looks as it did. The colour comes from outside only: a paragraph has its own.
+  // Cells may not inherit: a box repeats the font and the size on its cell. They are what every
+  // paragraph in it says, else what an element round the box says, else the caller's. Where nobody
+  // names one the cell names none: it shows the same as the text round it. The colour comes from outside
+  // only: a paragraph has its own.
   function writeFont(cell, font) {
     const read = {
       "font-family": (value) => (/^(inherit|initial|unset)$/i.test(value) ? null : GENERIC.test(value) ? value : CS.out.fontStack(value)),
@@ -182,8 +181,8 @@
     const content = [...cell.childNodes].filter((n) => !CS.island.isWs(n));
     const face = typeof font === "string" ? { family: font } : isObject(font) ? font : {};
     const last = {
-      "font-family": CS.out.fontStack(typeof face.family === "string" && face.family.trim() ? face.family : FONT.family),
-      "font-size": CS.cssText.fmtPt(within(face.sizePt, 1, 400) ? face.sizePt : FONT.sizePt),
+      "font-family": typeof face.family === "string" && face.family.trim() ? CS.out.fontStack(face.family) : null,
+      "font-size": within(face.sizePt, 1, 400) ? CS.cssText.fmtPt(face.sizePt) : null,
       color: null,
     };
     const found = {};

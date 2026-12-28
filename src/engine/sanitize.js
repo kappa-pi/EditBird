@@ -28,7 +28,7 @@
   const STYLE_PROPERTIES = new Set([
     "font-family", "font-size", "font-weight", "font-style", "font-variant",
     "text-decoration", "text-decoration-line", "text-transform", "color", "background-color",
-    "line-height", "mso-line-height-rule",
+    "line-height", "mso-line-height-rule", "mso-line-height-alt",
     "margin", ...SIDES.map((s) => `margin-${s}`),
     "padding", ...SIDES.map((s) => `padding-${s}`),
     "width", "height",

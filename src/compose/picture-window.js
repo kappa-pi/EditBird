@@ -407,12 +407,12 @@
   }
 
   // The font of Normal, for a caption whose paragraph declares none: the style Normal once the writer
-  // has changed it, else what the text at the picture is written in.
+  // has changed it, else what the message declares for the text at the picture. null: nothing.
   function normalFont(img) {
     const own = CS.styles?.ownNormal() ? CS.styles.set().find((def) => def.id === "normal") : null;
-    const style = getComputedStyle(paragraphOf(img, document.body) ?? img.parentElement);
-    const sizePt = own?.sizePt ?? Math.round(parseFloat(style.fontSize) * 75) / 100;
-    return { family: CS.out.fontStack(own?.font || style.fontFamily), sizePt: sizePt > 0 ? sizePt : null };
+    const around = CS.state.fontAt(paragraphOf(img, document.body) ?? img.parentElement);
+    const family = own?.font || around.family;
+    return { family: family ? CS.out.fontStack(family) : null, sizePt: own?.sizePt ?? around.sizePt };
   }
   const withNormal = (font, normal) => ({ family: font.family ?? normal.family, sizePt: font.sizePt ?? normal.sizePt });
 
@@ -435,7 +435,8 @@
         const p = view.ownerDocument.createElement("p");
         p.append(unit);
         if (paragraph !== "keep") align(p, paragraph);
-        table.replaceWith(p);
+        CS.table.clearSeat(table);
+        CS.table.seatOf(table).replaceWith(p);
         return true;
       }
       const next = captionBlock(caption, unit, withNormal(fontOf(old, table), normal));
@@ -447,6 +448,7 @@
         next.rows[1].cells[0].replaceWith(old);
       }
       table.replaceWith(next);
+      CS.table.seat(next);
       return true;
     }
     if (caption.text === null) return false;
@@ -463,6 +465,7 @@
       else if (p.nodeName === "P" || /^H[1-6]$/.test(p.nodeName) || p.nodeName === "PRE") p.replaceWith(block);
       else p.prepend(block);
     }
+    CS.table.seat(block);
     return true;
   }
   // Nothing is left in the block the picture was taken out of.
@@ -488,7 +491,7 @@
     const { attrs, style, paragraph, link, caption } = message;
     const existing = CS.picture.captionOf(img)?.table ?? null;
     if (!existing && caption !== null && caption !== "" && caption.text === null) return fail("bad-argument");
-    const block = existing ?? paragraphOf(img, document.body);
+    const block = existing ? CS.table.seatOf(existing) : paragraphOf(img, document.body);
     const where = block ? island(block) : lineOf(img);
     if (!where) return fail("fence");
     const [first] = where;
@@ -561,5 +564,5 @@
     });
   }
 
-  CS.pictureWindow = { read, apply };
+  CS.pictureWindow = { read, apply, bytesOf };
 })((globalThis.CS = globalThis.CS || {}));

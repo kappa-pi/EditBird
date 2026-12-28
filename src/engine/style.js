@@ -245,7 +245,7 @@
 
   const OWNED = [
     "font", "font-family", "font-size", "font-weight", "font-style", "text-decoration",
-    "text-decoration-line", "color", "text-align", "line-height", "mso-line-height-rule", "margin",
+    "text-decoration-line", "color", "text-align", "line-height", "mso-line-height-rule", "mso-line-height-alt", "margin",
     "margin-top", "margin-right", "margin-bottom", "margin-left", "text-indent",
   ];
   // The indent of a list item belongs to its list.
@@ -316,7 +316,7 @@
   function sameValue(name, a, b) {
     if (name === "font-family") return family(a) === family(b);
     if (name === "font-weight") return isBold(a) === isBold(b);
-    const key = name === "font-size" ? CS.cssText.toPt : /color$/.test(name) ? CS.cssText.normalizeColor : () => null;
+    const key = name === "font-size" ? CS.cssText.toPt : name === "line-height" ? lineKey : /color$/.test(name) ? CS.cssText.normalizeColor : () => null;
     return (key(a) ?? a.trim().toLowerCase()) === (key(b) ?? b.trim().toLowerCase());
   }
 
@@ -618,6 +618,7 @@
         else if (own === null && prop(list, name) === base) setStyle(list, { [name]: null });
       }
     }
+    for (const list of lists) CS.para.completeSpacing(list);
   }
 
   // A paragraph with a typed legal number (engine/legal.js) hangs on it as an item does on its list.

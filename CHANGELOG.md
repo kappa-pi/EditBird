@@ -15,6 +15,13 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   to it.
 - Large text and small windows: the windows scroll instead of hiding controls, a field or handle that has the
   keyboard comes into view with a ring that is seen, and the recent colours stay in one row.
+- Classic Outlook shows more of what is written as it was written: a line spacing such as 1.5 is written
+  in a second form for it (`mso-line-height-alt`), a table or caption on the right stands on the right there too,
+  and tables, boxes and captions no longer name a font of their own when the message names none.
+- "Check for Outlook" names six more things that classic Outlook shows in another way, in old and pasted text
+  too: a line spacing without that second form, a table placed by margins alone, table cells with a font of their own, a
+  picture border, list marks such as dashes and Greek letters, and the style sheet of a quoted message. The
+  first three have **Fix**, and so has the picture border: it is drawn into the picture.
 - Both packages hold the licence and the list of third-party code (`LICENSE`, `THIRD_PARTY.md`).
 - English texts are British throughout ("Centre"); the border buttons of the picture tab say "Apply border".
 - A very large paste (above about 8,000 table cells, or about 50 to 200 pages of Word text) is left to the mail

@@ -16,7 +16,7 @@ const LENGTH = /^(font-size|text-indent|(margin|padding)(-top|-right|-bottom|-le
 const BORDER = /^border(-(top|right|bottom|left))?(-(width|style|color))?$/;
 const PLAIN = new Set(["font-weight", "font-style", "font-family", "font-variant", "text-align",
   "vertical-align", "text-decoration", "text-decoration-line", "text-transform", "white-space",
-  "direction", "line-height"]);
+  "direction", "line-height", "mso-line-height-alt"]);
 // <font size="1"> to "7".
 const FONT_SIZES = ["7.5pt", "10pt", "12pt", "13.5pt", "18pt", "24pt", "36pt"];
 

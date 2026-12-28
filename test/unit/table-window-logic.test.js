@@ -124,13 +124,13 @@ const spec = (more) => ({ rows: 2, cols: 3, width: { kind: "line" },
 const widthOf = (built) => M.sizeOf(new window.DOMParser().parseFromString(built.table, "text/html")
   .body.firstElementChild, "width");
 
-test("a new table has the font that was read, or a fallback, and the width asked for", () => {
+test("a new table has the font that was read, or none, and the width asked for", () => {
   const line = buildTable(window, spec(), ctx);
   assert.match(line.table, /font-family: ?Cambria/);
   assert.match(line.table, /font-size: ?12pt/);
   assert.equal(line.html, `${line.table}<p><br></p>`);
   assert.deepEqual(widthOf(line), { v: 600, u: "px" });
-  assert.match(buildTable(window, spec(), { lineWidthPx: 600 }).table, /Aptos/);
+  assert.doesNotMatch(buildTable(window, spec(), { lineWidthPx: 600 }).table, /font/);
   assert.deepEqual(widthOf(buildTable(window, spec({ width: { kind: "fit" } }), ctx)),
     { v: 240, u: "px" });
   assert.deepEqual(widthOf(buildTable(window,
@@ -225,7 +225,7 @@ test("a table without widths keeps the measured ones through every step", () => 
 });
 
 test("wrong values of the compose side and wrong units are not taken", () => {
-  const font = { family: "Aptos", sizePt: 11 };
+  const font = { family: null, sizePt: null };
   for (const read of [null, { family: 5, sizePt: "12" }, { sizePt: Infinity, color: {} },
     { color: "red; x" }]) assert.deepEqual(fontOf(read), font);
   assert.equal(fontOf({ color: "red" }).color, "#ff0000");

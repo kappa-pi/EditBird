@@ -119,8 +119,9 @@ List items:
   and `applyAgain` leave it as it is. Everything else of the style is written.
 - A style on an item does not show on the items of its sub-list. When there is one, font, size,
   weight, slant, underline and colour go on spans round the item's own content, with the mark of the
-  item. Alignment and line spacing are written on the item, and the sub-list gets the value it had
-  without them. What the item said itself before, without a style, is written on the sub-list.
+  item. Alignment and line spacing (with its value for Word, `mso-line-height-alt`) are written on the item, and
+  the sub-list gets the value it had without them. What the item said itself before, without a style, is written on
+  the sub-list.
 - An item that was styled before it got a sub-list shows its style there until the style is written
   again.
 
@@ -204,7 +205,7 @@ tables it makes from bordered paragraphs.
   change that would leave neither (`empty`: use `remove`); no paragraphs (`selection`); a quote or
   signature (`fence`); paragraphs that do not follow each other (`not-together`).
 - The cell always has a font and a size, as cells may not inherit: what all paragraphs in the box
-  say, else what stands round the box, else `font` (the font at the caret), else Aptos 12. A later
+  say, else what stands round the box, else `font` (what the message names there), else none. A later
   change of style does not change them.
 - A box at the very end of a message needs an empty paragraph after it; the caller adds it.
 

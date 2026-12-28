@@ -584,7 +584,7 @@
   // Nodes of an item as blocks that keep their look without it. The margins are for the
   // paragraphs made here.
   function released(item, nodes, margins) {
-    const own = textStyle(item).filter((d) => /^(font|color|line-height|text-align)/.test(d.name));
+    const own = textStyle(item).filter((d) => /^(font|color|line-height|mso-line-height-alt|text-align)/.test(d.name));
     for (const block of nodes) {
       if (!BLOCKS.has(block.localName) || isList(block)) continue;
       const missing = own.filter((d) => CS.cssText.getProp(block.getAttribute("style") || "", d.name) === null);

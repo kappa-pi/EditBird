@@ -266,6 +266,54 @@
     return Object.hasOwn(PT_PER_UNIT, unit) ? number * PT_PER_UNIT[unit] : null;
   }
 
+  // Word shows a line height without a unit as single lines and reads this property for it, which others
+  // do not know. The value that goes with a line height: "1.5" gives "150%"; null for one with a unit.
+  const wordLine = (value) => (/^\d*\.?\d+$/.test(value ?? "") ? `${Math.round(Number(value) * 100)}%` : null);
+
+  const FONT_SIZE = /^((\d*\.?\d+)(px|pt|em|rem|%|in|cm|mm|pc)|xx?x?-(small|large)|small|medium|large|smaller|larger)(\/.*)?$/i;
+  // The longhands of a font shorthand, by name. A system font ("font: menu") says nothing here.
+  function fontParts(value) {
+    const words = splitValue(value ?? "");
+    const at = words.findIndex((word) => FONT_SIZE.test(word));
+    if (at < 0) return {};
+    const before = words.slice(0, at), after = words.slice(at + 1);
+    let [size, line] = words[at].split("/");
+    if (line === "") line = after.shift();
+    else if (line === undefined && after[0]?.startsWith("/")) {
+      const slash = after.shift();
+      line = slash.length > 1 ? slash.slice(1) : after.shift();
+    }
+    return {
+      "font-style": before.find((w) => /^(italic|oblique)$/i.test(w)) || "normal",
+      "font-weight": before.find((w) => /^(bold|bolder|lighter|\d{3}|1000)$/i.test(w)) || "normal",
+      "font-size": size,
+      "line-height": line || "normal",
+      "font-family": after.join(" "),
+    };
+  }
+
+  // The line height a style declares, also in a font shorthand; null for none.
+  function lineHeightOf(text) {
+    let found = null;
+    for (const { name, value } of parseDecls(text)) {
+      if (name === "line-height") found = value;
+      else if (name === "font") found = fontParts(value)["line-height"] ?? "normal";
+    }
+    return found;
+  }
+
+  // Whether a style takes away the border that the attribute border="1" of a picture draws.
+  function dropsBorder(text) {
+    let isNone = false, isZero = false;
+    for (const { name, value } of parseDecls(text)) {
+      if (!/^border(-style|-width)?$/.test(name)) continue;
+      const tokens = splitValue(value);
+      if (name !== "border-width") isNone = !tokens.some((t) => /^(solid|dashed|dotted|double|groove|ridge|inset|outset)$/i.test(t));
+      if (name !== "border-style") isZero = tokens.some((t) => toPt(t) === 0);
+    }
+    return isNone || isZero;
+  }
+
   function fmtPt(number) {
     if (!Number.isFinite(number)) return null;
     return `${Number(number.toFixed(2))}pt`;
@@ -347,6 +395,10 @@
     specificity,
     toPt,
     fmtPt,
+    wordLine,
+    fontParts,
+    lineHeightOf,
+    dropsBorder,
     normalizeColor,
     colorNames: () => [...NAMED_COLORS.keys()],
   };

@@ -25,8 +25,8 @@ function compose(body, tab = 7) {
     },
   };
   for (const name of ["vendor/purify.min.js", "engine/css-text.js", "engine/sanitize.js", "engine/output-rules.js",
-    "engine/island.js", "engine/list.js", "engine/char.js", "engine/para.js", "engine/picture.js", "compose/selection.js", "compose/replace.js",
-    "compose/commands.js", "compose/picture.js", "compose/own-window.js", "compose/picture-window.js"]) {
+    "engine/island.js", "engine/list.js", "engine/char.js", "engine/para.js", "engine/table-model.js", "engine/table.js", "engine/picture.js", "compose/selection.js", "compose/replace.js",
+    "compose/commands.js", "compose/state.js", "compose/picture.js", "compose/own-window.js", "compose/picture-window.js"]) {
     window.eval(readFileSync(new URL(name, SRC), "utf8"));
   }
   window.CS.commands.setPlainText(false);

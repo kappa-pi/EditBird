@@ -111,6 +111,17 @@ went through it before, is not changed. Nested tables are left alone.
   off removes each of the two on its own, and only when it is exactly what on writes.
 - `position(table, "left" | "center" | "right")`: CSS margins, and `align` for the centre only.
   With `align="left"` or `"right"` the following text would flow beside the table.
+- `seat(table)`: for a table that stands on the right by its margins, which Word does not read, puts a
+  `<div align="right">` without any other attribute round it that holds only the table (the table gets `text-align: left`, so that its
+  text does not move), and takes that block away when the table no longer stands there. A table that
+  margins put in the centre gets `align="center"`. `seatOf(table)` is that block, or the table: what the
+  message replaces when the table changes. The table window works on the table alone; the compose side
+  calls `seat`. Text that was typed beside the table stands in that block too: `clearSeat(table)`, which `seat`
+  calls first, gives it a block of its own before or after. A `<div>` with more than that one attribute, or with
+  other blocks in it, is the writer's own and stays.
+- `plainFont(table, pt)`: takes a font that is only a kind, as `sans-serif`, from the cells, also out of a `font`
+  shorthand. The size goes with it when it is `pt`, that of the text round the table; another size, or any
+  when `pt` is null, stays.
 - `cellPadding(table, sel, pt | { top, right, bottom, left })`: CSS on the cells; for the
   whole table also the `cellpadding` attribute, from the left side in whole px.
 - `align(table, sel, value)`, `valign(table, sel, value)`: attribute and CSS; `null` removes.

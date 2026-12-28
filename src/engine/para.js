@@ -119,6 +119,7 @@
     }
     for (const side of SIDES) if (values[side] !== undefined) changes[`margin-${side}`] = values[side];
     setStyle(el, changes);
+    completeSpacing(el);
   }
 
   // Writes both margins of every block, in pt.
@@ -131,8 +132,8 @@
 
   // Makes a paragraph one that nobody formatted; answers the element that stands for it. A heading
   // becomes a <p>; a list item, and a paragraph in one, keeps its place in the list. Its text is not looked at.
-  const PARAGRAPH = /^(text-align|text-indent|line-height|border|background|(margin|padding|border|background)-.*|margin|padding)$/;
-  const IN_LIST = /^(text-align|line-height|border|background|(border|background)-.*)$/;
+  const PARAGRAPH = /^(text-align|text-indent|line-height|mso-line-height-(rule|alt)|border|background|(margin|padding|border|background)-.*|margin|padding)$/;
+  const IN_LIST = /^(text-align|line-height|mso-line-height-(rule|alt)|border|background|(border|background)-.*)$/;
   function clearOwn(el) {
     const mine = el.closest("li") ? IN_LIST : PARAGRAPH;
     const names = CS.cssText.parseDecls(el.getAttribute("style") || "").map((d) => d.name).filter((name) => mine.test(name));
@@ -159,6 +160,7 @@
     for (const el of blocks) {
       el.removeAttribute("align");
       setStyle(el, { "text-align": value });
+      completeSpacing(el);
     }
   }
 
@@ -166,17 +168,29 @@
   // it away; null when it is none of them or more than one.
   function lineSpacing({ multiple, exactPt, clear } = {}) {
     const given = (v) => v !== undefined && v !== null;
-    if (clear === true && !given(multiple) && !given(exactPt)) return { "line-height": null, "mso-line-height-rule": null };
+    if (clear === true && !given(multiple) && !given(exactPt)) return { "line-height": null, "mso-line-height-alt": null, "mso-line-height-rule": null };
     if (given(clear) || given(multiple) === given(exactPt)) return null;
     if (given(multiple)) {
       if (!Number.isFinite(multiple) || multiple < 0.5 || multiple > 10) return null;
-      return { "line-height": String(Number(multiple.toFixed(2))), "mso-line-height-rule": null };
+      // A number, not a per cent: that is handed down as a length, and larger letters stand on each other.
+      const line = String(Number(multiple.toFixed(2)));
+      return { "line-height": line, "mso-line-height-alt": CS.cssText.wordLine(line), "mso-line-height-rule": null };
     }
     if (!Number.isFinite(exactPt) || exactPt < 1 || exactPt > 400) return null;
-    return { "line-height": CS.cssText.fmtPt(exactPt), "mso-line-height-rule": "exactly" };
+    return { "line-height": CS.cssText.fmtPt(exactPt), "mso-line-height-alt": null, "mso-line-height-rule": "exactly" };
   }
   function setLineSpacing(blocks, declarations) {
     for (const el of blocks) setStyle(el, declarations);
+  }
+
+  // Gives a line height without a unit what Word needs beside it, and takes that away where it belongs to
+  // no such value: another program may have written the one without the other.
+  function completeSpacing(el) {
+    const style = el.getAttribute("style") || "", line = CS.cssText.lineHeightOf(style);
+    if (/%$/.test(line ?? "")) return;
+    const isExact = /^exactly$/i.test(CS.cssText.getProp(style, "mso-line-height-rule") ?? "");
+    const wants = isExact ? null : CS.cssText.wordLine(line);
+    if (CS.cssText.getProp(style, "mso-line-height-alt") !== wants) setStyle(el, { "mso-line-height-alt": wants });
   }
 
   // Left and right margin and first line of one block, in pt; what is not given stays. A block gets
@@ -209,7 +223,7 @@
     const drop = (el) => ({
       ...(newFamily(el) ? { "font-family": null } : null),
       ...(newSize(el) ? { "font-size": null } : null),
-      ...(spacing ? { "line-height": null, "mso-line-height-rule": null } : null),
+      ...(spacing ? { "line-height": null, "mso-line-height-alt": null, "mso-line-height-rule": null } : null),
     });
     const set = (el) => ({
       ...(newFamily(el) ? { "font-family": family } : null),
@@ -238,6 +252,6 @@
 
   CS.para = {
     isBlock, blockOf, paragraphsIn, wrapLine, marginOf, setMargins, setSpace, alignOf, setAlign, lineSpacing,
-    setLineSpacing, setIndent, clearOwn, rule, formatAll,
+    setLineSpacing, completeSpacing, setIndent, clearOwn, rule, formatAll,
   };
 })((globalThis.CS = globalThis.CS || {}));

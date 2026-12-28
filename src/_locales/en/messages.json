@@ -3056,6 +3056,24 @@
   "checkReportLineHeightExact": {
     "message": "Classic Outlook may not keep this exact line spacing."
   },
+  "checkReportLineHeightWord": {
+    "message": "Classic Outlook shows this line spacing as single."
+  },
+  "checkReportQuoteStyle": {
+    "message": "Classic Outlook shows the quoted message without the colours, fonts and spacing of its style sheet."
+  },
+  "checkReportTableSide": {
+    "message": "Classic Outlook shows this table on the left."
+  },
+  "checkReportCellOwnFont": {
+    "message": "Classic Outlook may show the text of this table in another font than the rest of the message."
+  },
+  "checkReportPictureBorder": {
+    "message": "Classic Outlook shows this picture without its border."
+  },
+  "checkReportListMarker": {
+    "message": "Classic Outlook shows this list with dots or with 1, 2, 3 instead of its own marks."
+  },
   "checkReportWordIgnored": {
     "message": "Classic Outlook ignores an effect used here, such as a shadow or rounded corners."
   },
@@ -3538,6 +3556,24 @@
   },
   "sourceWinRuleLineHeightExact": {
     "message": "An exact line spacing lacks the rule Outlook needs."
+  },
+  "sourceWinRuleLineHeightWord": {
+    "message": "Outlook does not read this line spacing without its own value."
+  },
+  "sourceWinRuleQuoteStyle": {
+    "message": "The style sheet of a quoted message is not read by Outlook."
+  },
+  "sourceWinRuleTableSide": {
+    "message": "The place of a table is not set where Outlook reads it."
+  },
+  "sourceWinRuleCellOwnFont": {
+    "message": "A table cell names only a kind of font, and the message names none."
+  },
+  "sourceWinRulePictureBorder": {
+    "message": "The border of a picture is not shown by Outlook."
+  },
+  "sourceWinRuleListMarker": {
+    "message": "Outlook does not know this kind of list mark."
   },
   "sourceWinRuleWordIgnored": {
     "message": "Outlook ignores this property."

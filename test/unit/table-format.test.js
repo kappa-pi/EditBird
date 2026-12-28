@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import "../../src/vendor/purify.min.js";
 import "../../src/engine/css-text.js";
+import "../../src/engine/island.js";
+import "../../src/engine/para.js";
 import "../../src/engine/sanitize.js";
 import "../../src/engine/output-rules.js";
 import "../../src/engine/table-model.js";
@@ -286,6 +288,86 @@ test("table position, padding and alignment", () => {
   assert.equal(T.valign(table, null, "center").ok, false);
   assert.equal(T.cellPadding(table, null, -1).ok, false);
   assert.equal(T.position(table, "top").ok, false);
+});
+
+test("a table on the right gets a block that Word reads, and loses it with the place", () => {
+  const table = make(), holder = table.ownerDocument.createElement("div");
+  holder.append("a", table, "b");
+  const lints = () => CS.out.lintTree(holder).filter((f) => f.rule === "table-side").length;
+  T.position(table, "right");
+  assert.equal(lints(), 1);
+  const div = T.seat(table);
+  assert.deepEqual([div.outerHTML.slice(0, 24), div.childNodes.length, div.parentNode === holder, lints()], ['<div align="right"><table', 1, true, 0].map((v, i) => (i ? v : v.slice(0, 24))));
+  assert.equal(M.getStyle(table, "text-align"), "left");
+  assert.equal(T.seat(table), div, "a second time changes nothing");
+  assert.equal(T.seatOf(table), div);
+  T.position(table, "center");
+  assert.equal(T.seat(table), table);
+  assert.deepEqual([table.parentNode === holder, holder.childNodes.length], [true, 3]);
+  table.removeAttribute("align");
+  assert.equal(lints(), 1, "automatic margins alone do not centre it");
+  T.seat(table);
+  assert.deepEqual([table.getAttribute("align"), lints()], ["center", 0]);
+  T.position(table, "right");
+  table.setAttribute("align", "right");
+  assert.equal(T.seat(table), table, "one that text runs beside");
+});
+
+const ONE = "<table><tbody><tr><td>a</td></tr></tbody></table>";
+test("only a block that is nothing but the place of a table counts as one", () => {
+  for (const attrs of ['align="right" style="color: #ff0000"', 'align="right" id="x"', 'align="center"', ""]) {
+    const holder = tableOf(`<section><div ${attrs}>${ONE}</div></section>`).parentNode.parentNode;
+    const table = holder.querySelector("table"), read = () => holder.innerHTML.replace(/<table.*<\/table>/, "[]"), before = read();
+    assert.equal(T.seatOf(table), table, attrs);
+    assert.equal(T.position(table, "left").ok, true);
+    T.seat(table);
+    assert.equal(read(), before, attrs);
+    T.position(table, "right");
+    T.seat(table);
+    assert.equal(read(), before.replace("[]", '<div align="right">[]</div>'), attrs);
+  }
+});
+
+test("what was typed beside a table on the right gets a block of its own", () => {
+  const right = (inner) => `<div align="right">${inner}</div>`;
+  for (const [inner, want] of [
+    ["XY[]", ["XY", "[]"]], ["[]XY", ["[]", "XY"]], ["a <b>b</b>[]c", ["a <b>b</b>", "[]", "c"]], ["[]<br>", ["[]", "<br>"]], [" []\n", ["[]"]],
+  ]) {
+    const table = tableOf(`<section>${right(inner.replace("[]", ONE))}</section>`), holder = table.closest("section");
+    T.position(table, "right");
+    const read = () => holder.innerHTML.replace(/<table.*<\/table>/, "[]");
+    T.seat(table);
+    assert.equal(read(), want.map(right).join(""), inner);
+    T.seat(table);
+    assert.equal(read(), want.map(right).join(""), "a second time changes nothing");
+    T.position(table, "left");
+    T.seat(table);
+    assert.equal(read(), want.map((x) => (x === "[]" ? x : right(x))).join(""), "and to the left");
+  }
+});
+
+test("a font that is only a kind goes, with the size the text has without it", () => {
+  const cases = [
+    ["font-family: sans-serif; font-size: 12.75pt", 12.75, null], ["font-family: sans-serif; font-size: 17px", 12.75, null],
+    ["font-family: sans-serif; font-size: 9pt; color: #ff0000", 12.75, "font-size: 9pt; color: #ff0000"],
+    ["font-family: sans-serif; font-size: 12.75pt", null, "font-size: 12.75pt"],
+    ["font: bold 9pt sans-serif", 12.75, "font-weight: bold; font-size: 9pt"], ["font: 12.75pt sans-serif", 12.75, null],
+    ["font: 12pt Arial, sans-serif", 12, "font: 12pt Arial, sans-serif"],
+  ];
+  for (const [style, shown, want] of cases) {
+    const table = tableOf(`<table><tbody><tr><td style="${style}">a</td></tr></tbody></table>`);
+    T.plainFont(table, shown);
+    assert.equal(table.querySelector("td").getAttribute("style") || null, want, style);
+  }
+});
+
+test("a block with more in it than the table is no such block", () => {
+  for (const [html, found] of [["<table></table>", true], [" <table></table>\n", true], ["x<table></table>", true], ["<table></table><br>", true], ["<table></table><p></p>", false]]) {
+    const div = tableOf("<table></table>").ownerDocument.createElement("div");
+    div.setAttribute("align", "right");
+    div.innerHTML = html;
+    assert.equal(T.seatOf(div.querySelector("table")) === div, found, html);
+  }
 });
 
 test("formatting works on row spans, column spans, a nested table, ragged rows and thead", () => {

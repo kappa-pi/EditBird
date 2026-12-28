@@ -368,6 +368,24 @@
   "sourceWinRuleLineHeightExact": {
     "message": "An exact line spacing lacks the rule Outlook needs."
   },
+  "sourceWinRuleLineHeightWord": {
+    "message": "Outlook does not read this line spacing without its own value."
+  },
+  "sourceWinRuleQuoteStyle": {
+    "message": "The style sheet of a quoted message is not read by Outlook."
+  },
+  "sourceWinRuleTableSide": {
+    "message": "The place of a table is not set where Outlook reads it."
+  },
+  "sourceWinRuleCellOwnFont": {
+    "message": "A table cell names only a kind of font, and the message names none."
+  },
+  "sourceWinRulePictureBorder": {
+    "message": "The border of a picture is not shown by Outlook."
+  },
+  "sourceWinRuleListMarker": {
+    "message": "Outlook does not know this kind of list mark."
+  },
   "sourceWinRuleWordIgnored": {
     "message": "Outlook ignores this property."
   },

@@ -287,7 +287,7 @@ test("a style on a list item does not show on the items of its sub-list", () => 
   // What the item said itself, its sub-items go on showing.
   const plain = body(`<ul><li style="color: #c00000; line-height: 1.5">α${inner}</li></ul>`);
   S.apply([plain.querySelector("li")], def("normal"));
-  assert.equal(plain.querySelector("li > ul").getAttribute("style"), "color: #c00000; line-height: 1.5");
+  assert.equal(plain.querySelector("li > ul").getAttribute("style"), "color: #c00000; line-height: 1.5; mso-line-height-alt: 150%");
   // An item that was styled before it got a sub-list.
   const late = body("<ul><li>α</li></ul>");
   S.apply([late.querySelector("li")], def("heading1"));
@@ -413,6 +413,15 @@ test("read answers only with a style of the set", () => {
   assert.equal(S.read(el.children[2], all), "mine");
   all.at(-1).sizePt = 8;
   assert.equal(S.read(el.children[2], all), null);
+});
+
+test("a line spacing of a style has its value for Word, and goes with the style", () => {
+  const spaced = custom({ lineSpacing: 1.5 }), el = body("<p>a</p>");
+  S.apply([el.firstChild], spaced, { set: [...set(), spaced] });
+  assert.match(el.firstChild.getAttribute("style"), /line-height: 1\.5; mso-line-height-alt: 150%/);
+  assert.equal(S.read(el.firstChild, [...set(), spaced]), "mine");
+  S.apply([el.firstChild], def("normal"), { set: [...set(), spaced] });
+  assert.doesNotMatch(el.innerHTML, /line-height/);
 });
 
 test("a line height in per cent is a multiple", () => {

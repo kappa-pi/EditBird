@@ -13,7 +13,6 @@ export const MOST = Object.freeze({ rows: 1000, cols: 63 });
 export const MOST_SLOTS = 5000;
 // "Fit": columns this wide, at most the line.
 export const FIT_COLUMN_PX = 80;
-export const DEFAULT_FONT = Object.freeze({ family: "Aptos", sizePt: 11 });
 
 // The picker by arrow keys, Home and End; null for another key.
 export function pickerMove({ rows, cols }, key) {
@@ -35,11 +34,11 @@ export function parseCount(text, most) {
   return n >= 1 && n <= most ? n : null;
 }
 
-// What create() is given: always a family and a size, those the compose side read.
+// What create() is given: the family and size the compose side read. null: the message names none,
+// so the cells name none either and show the font of the text round the table.
 export function fontOf(read) {
-  const family = typeof read?.family === "string" && read.family.trim() !== ""
-    ? read.family : DEFAULT_FONT.family;
-  const sizePt = Number.isFinite(read?.sizePt) && read.sizePt > 0 ? read.sizePt : DEFAULT_FONT.sizePt;
+  const family = typeof read?.family === "string" && read.family.trim() !== "" ? read.family : null;
+  const sizePt = Number.isFinite(read?.sizePt) && read.sizePt > 0 ? read.sizePt : null;
   const color = typeof read?.color === "string"
     ? globalThis.CS.cssText.normalizeColor(read.color) : null;
   return color ? { family, sizePt, color } : { family, sizePt };

@@ -197,11 +197,32 @@
     }
     if (found.style === null) {
       // The attribute, in px; a border in the style without a line style is not drawn.
-      const width = attributePx(img, "border", MAX_PX);
+      const width = CS.cssText.dropsBorder(img.getAttribute("style") || "") ? null : attributePx(img, "border", MAX_PX);
       return width ? borderOf({ width: width * 0.75, style: "solid", color: found.color ?? "" }) : null;
     }
     if (found.style === "hidden") return null;
     return borderOf({ ...found, width: found.width ?? 2.25 });
+  }
+
+  // Whether the border is the same on all sides, as far as the style says.
+  const isEven = (img) => !CS.cssText.parseDecls(img.getAttribute("style") || "").some(({ name }) => /^border-(top|right|bottom|left)(-(width|style|color))?$/.test(name));
+
+  // Puts a picture that has its border drawn in, { dataUrl, width, height }, in place of one with a
+  // border round it.
+  function drawnBorder(img, { dataUrl, width, height }) {
+    const changes = {};
+    for (const { name } of CS.cssText.parseDecls(img.getAttribute("style") || "")) {
+      if (/^border(-(width|style|color))?$/.test(name)) changes[name] = null;
+      else if (name === "width") changes[name] = `${width}px`;
+      else if (name === "height") changes[name] = `${height}px`;
+    }
+    const style = CS.cssText.setProps(img.getAttribute("style") || "", changes);
+    if (style) img.setAttribute("style", style);
+    else img.removeAttribute("style");
+    for (const name of ["border", "srcset", "sizes", "moz-do-not-send"]) img.removeAttribute(name);
+    img.setAttribute("src", dataUrl);
+    img.setAttribute("width", String(width));
+    img.setAttribute("height", String(height));
   }
 
   // The margins of the style: { top, right, bottom, left }, "" where there is none.
@@ -404,6 +425,8 @@
     read,
     caption,
     captionOf,
+    isEven,
+    drawnBorder,
     dataUrlBytes,
     needsCompress,
     normalizeLink,

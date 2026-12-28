@@ -49,6 +49,10 @@ with `align` one of `inline`, `left`, `center`, `right`.
 The other properties of the old style stay (rounded corners, shadow); float, margin, size and
 border are written again. The `border` attribute is taken away.
 
+`drawnBorder(img, { dataUrl, width, height })` puts a picture that has its border drawn in, in place of one with a
+border round it: "Check for Outlook" does so. `isEven(img)` says whether the style gives no side a border of its
+own.
+
 ## Reading
 
 `read()` takes what other programs write: `width="320px"` is 320, a percentage is `null`; the `border`
@@ -69,7 +73,7 @@ in the second. `settings` is `{ text, widthPx, align, wrap, hspace, vspace, font
 | table | `cellspacing`, `cellpadding` and `border` 0, `border-collapse: collapse` |
 | `left` or `right` with `wrap` | on the table: `align`, `hspace`, `vspace`, `float` and a margin, as for a picture |
 | `center` | `align="center"` and `margin: 0pt auto` on the table |
-| `left`, `right`, `inline` without `wrap` | `margin: 0pt auto 0pt 0pt`, `0pt 0pt 0pt auto`, `0pt` on the table |
+| `left`, `right`, `inline` without `wrap` | `margin: 0pt auto 0pt 0pt`, `0pt 0pt 0pt auto`, `0pt` on the table; on the right the picture window puts the table in a block for Word, `CS.table.seat` |
 | text | plain text, escaped, on one line; 3 pt below the picture; `font` on its cell when given |
 
 The picture itself has no placing then. `text: null` leaves the second cell with a `<br>`: a caller that

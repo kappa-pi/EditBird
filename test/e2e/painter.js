@@ -323,6 +323,22 @@ async function suite() {
     closeAll();
   });
 
+  await step("a line spacing has one form", async () => {
+    const win = await freshWin();
+    fixture(win, "<p>one</p><p>two</p>");
+    caretAt(editorDoc(win), "one", 1);
+    await run(win, "para.lineSpacing", { multiple: 1.15 });
+    await sleep(80);
+    caretAt(editorDoc(win), "one", 1);
+    await run(win, "painter.pick");
+    whole(win, para(win, 1));
+    const r = await run(win, "painter.apply");
+    await sleep(200);
+    t.ok("the painter writes a line spacing as the command does", para(win, 0).getAttribute("style") === "line-height: 1.15; mso-line-height-alt: 115%"
+      && para(win, 1).getAttribute("style").includes("line-height: 1.15; mso-line-height-alt: 115%"), [r, html(win)]);
+    closeAll();
+  });
+
   await step("a key while an input method composes", async () => {
     const win = await freshWin();
     fixture(win, SOURCE);

@@ -17,9 +17,9 @@
   // Lint rules that cost the recipient nothing: our own and Office's leftovers.
   const HARMLESS = new Set(["data-cs", "mso-only"]);
   // Said once for a table, not for every cell of it.
-  const ONCE_A_TABLE = new Set(["cell-width", "cell-font", "cell-bgcolor", "table-attrs"]);
+  const ONCE_A_TABLE = new Set(["cell-width", "cell-font", "cell-bgcolor", "table-attrs", "cell-own-font"]);
   const SEVERITIES = { error: "error", warn: "warn" };
-  // list-style-type and the type attribute that says the same.
+  // list-style-type and the type attribute that says the same. A mark that is not here is list-marker.
   const LIST_TYPES = {
     disc: "disc", circle: "circle", square: "square", decimal: "1", "lower-alpha": "a",
     "upper-alpha": "A", "lower-roman": "i", "upper-roman": "I",
@@ -94,8 +94,8 @@
     return cells.length > 0 && cells.every(hasWidth);
   }
 
-  // Findings of one element that the lint has no rule for.
-  function own(element, fonts, add) {
+  // Findings of one element that the lint has no rule for. isOdd: it is a list that the lint named.
+  function own(element, fonts, isOdd, add) {
     const tag = element.localName;
     const style = styleOf(element);
     for (const name of familiesOf(element, style)) {
@@ -115,7 +115,7 @@
     if (tag === "table" && !holdsWidth(element)) add("table-width", "warn");
     if (tag === "ul" || tag === "ol") {
       const css = (style.get("list-style-type") || "").toLowerCase();
-      if (!css || LIST_TYPES[css] !== element.getAttribute("type")) add("list-type", "warn");
+      if (!isOdd && (!css || LIST_TYPES[css] !== element.getAttribute("type"))) add("list-type", "warn");
     }
   }
 
@@ -154,8 +154,14 @@
     const fonts = new Set();
     const elements = [root, ...root.querySelectorAll("*")];
     for (const element of elements) {
-      // Left out as the lint leaves it out.
-      if (skipFenced && element.closest(CS.out.fenced)) continue;
+      // Left out as the lint leaves it out. What it says of a quote is said once, at the quote.
+      if (skipFenced && element.closest(CS.out.fenced)) {
+        if (byElement.has(element) && !said.has("quote-style")) {
+          said.set("quote-style", null);
+          push(element.closest(CS.out.fenced), "quote-style", "warn");
+        }
+        continue;
+      }
       const ids = new Set();
       for (const f of byElement.get(element) ?? []) {
         if (ids.has(f.rule)) continue;
@@ -168,7 +174,7 @@
         }
         push(element, f.rule, SEVERITIES[f.severity]);
       }
-      own(element, fonts, (id, severity, value) => push(element, id, severity, value));
+      own(element, fonts, ids.has("list-marker"), (id, severity, value) => push(element, id, severity, value));
     }
     return findings;
   }

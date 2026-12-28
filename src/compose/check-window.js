@@ -3,11 +3,11 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // The compose side of the window "Check for Outlook": answers {cs: "checkWin.read" |
-// "checkWin.show" | "checkWin.fix" | "checkWin.fixAll"} as docs/check-window.md says. Fixes are
+// "checkWin.show" | "checkWin.picture" | "checkWin.fix" | "checkWin.fixAll"} as docs/check-window.md says. Fixes are
 // tried on a copy of the message; what they changed is put into the message through CS.door, one undo
 // step for each run of the writer's text. Quoted, forwarded and signature text is never replaced.
 // Needs engine/{css-text,island,table-model,table,list,picture,check,check-report}.js and
-// compose/{selection,replace,commands}.js.
+// compose/{selection,replace,commands,picture,picture-window}.js.
 (function (CS) {
   "use strict";
   if (CS.checkWin) return;
@@ -75,6 +75,12 @@
     return items.find((o) => !o.fenced && o.fix && o.id === wanted.id && o.path.join(".") === key && deed(o) === deed(wanted));
   }
 
+  // The size in pt of the text round a table as it is shown, or null.
+  function sizeOf(table) {
+    const px = table?.parentElement ? parseFloat(getComputedStyle(table.parentElement).fontSize) : NaN;
+    return Number.isFinite(px) ? Math.round(px * 75) / 100 : null;
+  }
+
   // ---- the report ----
   // last: { token, html, items, elements }: what the window was told.
   let last = null, serial = 0;
@@ -82,7 +88,7 @@
   function report() {
     const { body } = document;
     if (CS.out.messageBytes(body.innerHTML) > MOST.bytes) return refuse("too-large");
-    const built = CS.checkReport.build(body);
+    const built = CS.checkReport.build(body, { sizeOf });
     const elements = built.items.map((item) => elementAt(body, item.path));
     // A fix that would have to replace the message as a whole, or fenced text, is not offered: noFix says why.
     const fenced = holders(body);
@@ -158,6 +164,21 @@
     }
   }
 
+  // What the window needs to draw the border of a picture into it: { data, shown, border }. A picture that
+  // moves is left alone: the canvas would hold only its first image.
+  async function picture({ token, index }) {
+    if (!last || token !== last.token) return refuse("changed", { possible: false });
+    const img = Number.isInteger(index) && last.items[index]?.fix?.needs === "drawn" ? last.elements[index] : null;
+    if (!img) return refused(STALE);
+    const src = img.getAttribute("src") ?? "";
+    const data = /^data:/i.test(src) ? src : await CS.pictureWindow.bytesOf(img);
+    if (!document.body.contains(img)) return refuse("changed", { possible: false });
+    const shown = CS.pictureCommands.shownSize(img), { border } = CS.picture.read(img);
+    if (!border || !(img.naturalWidth > 0 && shown.width > 0 && shown.height > 0)
+      || !/^data:image\/(png|jpe?g|bmp|webp)[;,]/i.test(data ?? "")) return refused("checkReportFixRefused");
+    return { ok: true, data, shown, border };
+  }
+
   // ---- fix ----
   // A copy of the body, and which node of it stands for which.
   function copyOf(body) {
@@ -230,7 +251,8 @@
 
   // all: "Fix all"; without an index of every fix that needs no measuring, else of the kind of
   // that item.
-  function fix({ token, index, force }, all) {
+  // drawn: for the fix that needs it, the picture as the window has drawn it.
+  function fix({ token, index, force, drawn }, all) {
     const { body } = document;
     if (!last || token !== last.token) return refuse("changed", { possible: false });
     if (CS.out.messageBytes(body.innerHTML) > MOST.bytes) return refuse("too-large");
@@ -243,7 +265,7 @@
 
     if (textOf() !== last.html && force !== true) {
       // "possible": asked again for the message as it is now, this would be done.
-      const now = CS.checkReport.build(body).items;
+      const now = CS.checkReport.build(body, { sizeOf }).items;
       if (!all) return refuse("changed", { possible: !!sameItem(now, body, single, chosen) });
       // "unseen": how many of the findings it would fix are not in the list of the window.
       const nameOf = (item, path) => `${path.join(".")} ${item.id} ${deed(item)}`;
@@ -255,7 +277,7 @@
     }
 
     const { copy, there, back } = copyOf(body);
-    const held = holders(copy), tried = new Set();
+    const held = holders(copy), tried = new Set(), shown = { sizeOf: (table) => sizeOf(back.get(table)) };
     // What was done in each run of the writer's text between fenced parts: { container, block, fixed, left }.
     const places = [];
     const placeOf = ({ container, block }) => {
@@ -265,7 +287,7 @@
     };
     let refusal = null;
     for (let turn = 0; turn <= last.items.length + 1; turn += 1) {
-      const { items } = CS.checkReport.build(copy);
+      const { items } = CS.checkReport.build(copy, shown);
       const todo = all ? items.filter(isAsked) : [sameItem(items, copy, there.get(single), chosen)].filter(Boolean);
       // Findings can share one fix: it is run once.
       const open = new Map();
@@ -277,7 +299,7 @@
       }
       const keys = [...open.keys()];
       const answers = CS.checkReport.applyFixes(copy, keys.map((key) => open.get(key).fix),
-        (needs, element) => measure(needs, back.get(element)));
+        (needs, element) => (needs === "drawn" ? (all ? undefined : drawn) : measure(needs, back.get(element))), shown);
       let progress = 0;
       answers.forEach((done, i) => {
         // "not-offered", "later": another fix of this turn came first; the next turn sees it anew.
@@ -323,6 +345,7 @@
   const HANDLERS = {
     "checkWin.read": () => report(),
     "checkWin.show": (message) => show(message),
+    "checkWin.picture": (message) => picture(message),
     "checkWin.fix": (message) => fix(message, false),
     "checkWin.fixAll": (message) => fix(message, true),
   };

@@ -923,6 +923,66 @@
     });
   }
 
+  // Word knows no automatic margins. In the centre it reads align="center"; on the right a table stands
+  // for it only in a <div align="right"> of its own, which other programs show the same way. One with
+  // another attribute, or with blocks beside the table, is not that. The editor's own marks do not count.
+  const isSeat = (el, table) => el?.nodeName === "DIV" && /^right$/i.test(el.getAttribute("align") ?? "")
+    && [...el.attributes].every((a) => a.name === "align" || a.name.startsWith("_moz"))
+    && [...el.childNodes].every((n) => n === table || !(CS.island.isBlock(n) || CS.island.isFence(n)));
+  // What stands for a table among its neighbours: that <div>, or the table.
+  const seatOf = (table) => (table?.nodeName === "TABLE" && isSeat(table.parentNode, table) ? table.parentNode : table);
+  // A caret beside the table stands in the <div> too: what was typed there gets one of its own, before
+  // or after it.
+  function clearSeat(table) {
+    const div = seatOf(table);
+    if (div === table) return;
+    const all = [...div.childNodes], at = all.indexOf(table);
+    for (const [where, nodes] of [["before", all.slice(0, at)], ["after", all.slice(at + 1)]]) {
+      if (nodes.some((n) => n.nodeType === 1 || (n.nodeType === 3 && /[^ \t\r\n]/.test(n.data)))) {
+        const own = div.cloneNode(false);
+        own.append(...nodes);
+        div[where](own);
+      } else for (const n of nodes) n.remove();
+    }
+  }
+  // Gives a table what Word needs for the place its margins say, and takes the <div> away from one
+  // that is not on the right. Returns seatOf(table).
+  function seat(table) {
+    clearSeat(table);
+    const auto = (side) => /^auto$/i.test(CS.para.marginOf(table, side) ?? "");
+    const isBeside = /^(left|right)$/i.test(table.getAttribute("align") ?? "") || /^(left|right)$/i.test(M.getStyle(table, "float") ?? "");
+    const isRight = !isBeside && auto("left") && !auto("right"), held = seatOf(table);
+    if (!isBeside && auto("left") && auto("right")) table.setAttribute("align", "center");
+    if (isRight && held === table) {
+      const div = table.ownerDocument.createElement("div");
+      div.setAttribute("align", "right");
+      table.replaceWith(div);
+      div.append(table);
+      // the cells would take the side over
+      if (M.getStyle(table, "text-align") === null) M.setStyle(table, { "text-align": table.closest('[dir="rtl" i]') ? "right" : "left" });
+    } else if (!isRight && held !== table) held.replaceWith(table);
+    return seatOf(table);
+  }
+
+  // Takes a font that is only a kind ("sans-serif") from every cell: the text shows that of the message
+  // again. Its size goes with it when it is displayPt, the size of the text round the table; null: not known.
+  function plainFont(table, displayPt = null) {
+    for (const { el } of M.read(table).cells) {
+      if (!el) continue;
+      const short = M.getStyle(el, "font"), parts = CS.cssText.fontParts(short);
+      const said = (name) => M.getStyle(el, name) ?? (/^normal$/i.test(parts[name] ?? "normal") ? null : parts[name]);
+      if (!CS.out.isKindOnly(said("font-family"))) continue;
+      const size = said("font-size"), pt = CS.cssText.toPt(size);
+      const isShown = displayPt !== null && pt !== null && Math.abs(pt - displayPt) <= 0.01;
+      M.setStyle(el, {
+        ...(short === null ? null : { font: null, "font-style": said("font-style"), "font-weight": said("font-weight"), "line-height": said("line-height") }),
+        "font-family": null,
+        "font-size": isShown ? null : size,
+      });
+    }
+    return { ok: true, reason: null };
+  }
+
   // value in pt: one number, or { top, right, bottom, left }.
   function cellPadding(table, sel, value, opts) {
     const list = SIDES.map((side) => (typeof value === "number" ? value : value?.[side]));
@@ -1080,7 +1140,7 @@
   CS.table = {
     insertRow, insertColumn, deleteRows, deleteColumns, merge, split,
     shading, borders, columnWidth, tableWidth, distributeColumns, rowHeight,
-    headerRow, headerCell, position, cellPadding, align, valign,
+    headerRow, headerCell, position, seat, seatOf, clearSeat, plainFont, cellPadding, align, valign,
     preset, create, normalize,
     presets: () => [...PRESETS],
   };

@@ -7,10 +7,11 @@ that the compose side can be written from it.
 
 | file | holds |
 |---|---|
-| `compose/check-window.js` | the compose side: answers the four messages; the command `check.window` |
+| `compose/check-window.js` | the compose side: answers the five messages; the command `check.window` |
 | `ui/check-window-host.js` | the background page: one window for each compose window |
 | `ui/panel/check-group.js` | the button of the panel |
 | `ui/check/model.js` | what is decided: reading an answer, groups, sentences, the talk with the tab |
+| `ui/check/border.js` | draws the border of a picture round it, on the canvas of the picture window |
 | `ui/check/check.js`, `check.html`, `check.css` | the page: controls, keyboard, focus |
 
 ## How the window is opened
@@ -49,7 +50,8 @@ The page sends them with `messenger.tabs.sendMessage(tab, message)`. One is out 
 |---|---|---|
 | `checkWin.read` | none | builds the report of the message as it is now |
 | `checkWin.show` | `token`, `index` | selects the place of an item, scrolls to it and takes the focus; changes nothing |
-| `checkWin.fix` | `token`, `index`, `force?` | runs the fix of one item |
+| `checkWin.picture` | `token`, `index` | gives the picture of an item whose fix needs `drawn`; changes nothing |
+| `checkWin.fix` | `token`, `index`, `force?`, `drawn?` | runs the fix of one item; `drawn` for the one that needs it |
 | `checkWin.fixAll` | `token`, `index?`, `force?` | with `index`: the fixes of every item with the `id` of that item. Without: every fix that needs no measurement |
 
 `cs` holds the name, as in `{ cs: "checkWin.fix", token, index }`.
@@ -83,6 +85,19 @@ The element is selected as one node, scrolled to the middle of the window, and t
 takes the focus. For a finding about the message as a whole (`gmail-clip`, `html-size`) the caret
 goes to the start of the message and nothing is selected.
 
+### Answer to `checkWin.picture`
+
+`{ ok: true, data, shown, border }`: the picture as a `data:` address, `{ width, height }` in px as the message
+shows it without its border, and `{ width, style, color }` of the border, `width` in pt. The page asks for it
+before it sends the `fix` of an item whose `needs` is `drawn`, draws the border round the picture and sends the
+result as `drawn`: `{ dataUrl, width, height }`, larger than `shown` by the border on every side. A JPEG
+stays one, any other picture becomes a PNG; the pixels of the picture are kept where it has more than are shown.
+
+`refused` with `checkReportFixRefused` is the answer for a picture whose bytes cannot be had without a request (a
+remote one), one that did not load or is not shown, and for GIF and SVG: a GIF may move, and a canvas
+keeps only its first image. Such fixes run one at a time: "Fix all" leaves them out, and there is no "Fix all of
+this kind".
+
 ### Answer to `checkWin.fix` and `checkWin.fixAll`
 
 ```js
@@ -106,7 +121,7 @@ The tab:
    only on a fix that is still offered for the same element, `fixAll` on every finding of the asked
    sort that the message has now;
 3. measures what `needs` asks for: `columns`, the widths of the columns of the table in px;
-   `size`, `{ width, height }` of the picture;
+   `size`, `{ width, height }` of the picture. `drawn` comes with the message;
 4. runs `CS.checkReport.applyFixes` on a copy of the body, never on the body itself;
 5. for `fixAll`, builds the report of the copy again after every pass and goes on until none of the
    asked kind is left that was not tried. Findings in the signature have no fix;

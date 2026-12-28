@@ -240,6 +240,10 @@ test("mso-line-height-rule survives next to a removed mso property", () => {
   assert.deepEqual(result.removed, [{ kind: "style", name: "mso-pagination", count: 1 }]);
 });
 
+test("a line height for Word survives beside the one for the others", () => {
+  unchanged("<p style=\"line-height: 1.5; mso-line-height-alt: 150%\">x</p>");
+});
+
 test("float, border-radius and box-shadow survive", () => {
   unchanged("<img style=\"float: right; border-radius: 4px; box-shadow: 1px 1px 2px #000000\">");
 });

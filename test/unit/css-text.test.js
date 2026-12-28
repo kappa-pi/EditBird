@@ -272,6 +272,23 @@ test("setProps ignores a name that is not a property name", () => {
   assert.equal(css.setProps("color: red", { "a b": "1", width: "1px" }), "color: red; width: 1px");
 });
 
+test("the parts of a font shorthand, and the line height a style names", () => {
+  assert.deepEqual(css.fontParts("italic bold 11pt/1.5 'Two Words', serif"), {
+    "font-style": "italic", "font-weight": "bold", "font-size": "11pt", "line-height": "1.5", "font-family": "'Two Words', serif",
+  });
+  for (const none of ["menu", "", null, undefined]) assert.deepEqual(css.fontParts(none), {});
+  for (const [text, want] of [["line-height: 1.5", "1.5"], ["font: 11pt/1.5 Arial", "1.5"], ["font: 11pt / 1.5 Arial", "1.5"], ["line-height: 2; font: 11pt Arial", "normal"],
+    ["font: 11pt/1.5 Arial; line-height: 2", "2"], ["color: #ff0000", null], ["font: menu", "normal"]]) {
+    assert.equal(css.lineHeightOf(text), want, text);
+  }
+  assert.deepEqual(["1.5", ".9", "1.0", "2", "150%", "14pt", "normal", null].map(css.wordLine), ["150%", "90%", "100%", "200%", null, null, null, null]);
+});
+
+test("what takes the border of the attribute away", () => {
+  for (const text of ["border: none", "border: 0", "border-style: none", "border-width: 0px", "border: 2pt #ff0000"]) assert.equal(css.dropsBorder(text), true, text);
+  for (const text of ["", "border-color: #ff0000", "border: 1pt solid #000000", "border: none; border-style: solid", "border: none; border: 1pt solid"]) assert.equal(css.dropsBorder(text), false, text);
+});
+
 test("scan counts the comments and the unreadable parts it drops", () => {
   const cases = [
     ["color: red; font-size: 11pt;", 0],

@@ -12,6 +12,7 @@ import { composeTab, el, en, lookup } from "../fixtures/check-window/page.js";
 import {
   SHOWN_MOST, asker, createSession, errorOf, groupsOf, listed, plainFixes, readReport, sameKind, sentenceOf, summaryOf,
 } from "../../src/ui/check/model.js";
+import { borderJob, drawBorder } from "../../src/ui/check/border.js";
 
 const session = (tab, more) => createSession({ send: async (m) => tab.answer(m), ...more });
 const item = (more) => ({ id: "color-hex", weight: "outlook", key: "checkReportColorHex", subs: [], fenced: false, fix: { needs: null }, ...more });
@@ -59,6 +60,41 @@ test("a long report is listed up to a limit and the rest is counted", () => {
     .concat([item({ weight: "lost" })])));
   const { groups, more } = groupsOf(report);
   assert.deepEqual([groups[0].name, listed(report).length, more, groups[1].total], ["lost", SHOWN_MOST, 8, SHOWN_MOST + 7]);
+});
+
+test("a border is drawn round the picture, which keeps its place and its pixels", async () => {
+  const shown = { width: 100, height: 50 }, border = { width: 3, style: "dashed", color: "#c00000" };
+  const made = borderJob({ natural: { width: 400, height: 200 }, shown, border, type: "image/jpeg" });
+  assert.deepEqual([made.width, made.height, made.job.width, made.job.height, made.job.type], [108, 58, 432, 232, "image/jpeg"]);
+  assert.deepEqual(made.job.source, { x: -16, y: -16, width: 432, height: 232 });
+  assert.deepEqual(made.job.border, { width: 16, style: "dashed", color: "#c00000" });
+  const small = borderJob({ natural: { width: 10, height: 10 }, shown, border: { ...border, width: 0.25 }, type: "image/webp" });
+  assert.deepEqual([small.width, small.job.width, small.job.border.width, small.job.type], [102, 102, 1, "image/png"]);
+  const calls = [];
+  const adapter = {
+    decode: async (url) => { calls.push(url); return { width: 400, height: 200, image: 1 }; },
+    encode: async (image, job) => { calls.push(job); return { dataUrl: "data:image/png;base64,AAAA", bytes: 3 }; },
+  };
+  assert.deepEqual(await drawBorder(adapter, { data: "data:image/png;base64,AA==", shown, border }), { dataUrl: "data:image/png;base64,AAAA", width: 108, height: 58 });
+  assert.deepEqual([calls[0], calls[1].type, calls.length], ["data:image/png;base64,AA==", "image/png", 2]);
+});
+
+test("a fix that is drawn asks for the picture first; without it nothing is fixed", async () => {
+  const report = answerOf([item({ id: "picture-border", fix: { needs: "drawn" } }), item({ id: "picture-border", fix: { needs: "drawn" } })]);
+  const log = [], picture = { ok: true, data: "d", shown: {}, border: {} };
+  const make = (answers, draw) => createSession({ draw, send: async (m) => { log.push(m); return m.cs === "checkWin.read" ? report : answers[m.cs]; } });
+  let s = make({ "checkWin.picture": picture, "checkWin.fix": { ...report, steps: 1, fixed: 1, left: 0 } }, async (p) => ({ from: p.data }));
+  await s.read();
+  assert.equal(plainFixes(s.state.report), 0);
+  assert.equal(sameKind(s.state.report, s.state.report.items[0]), 0);
+  assert.equal(await s.fixAll(0), false);
+  await s.fix(1);
+  assert.deepEqual(log.slice(1), [{ cs: "checkWin.picture", token: "a", index: 1 }, { cs: "checkWin.fix", token: "a", index: 1, drawn: { from: "d" } }]);
+  assert.deepEqual(s.state.notice, ["checkWinFixed"]);
+  s = make({ "checkWin.picture": { ok: false, error: "refused", key: "checkReportFixRefused" } }, async () => assert.fail("nothing to draw"));
+  await s.read();
+  await s.fix(0);
+  assert.deepEqual([log.at(-1).cs, s.state.notice], ["checkWin.picture", ["checkReportFixRefused"]]);
 });
 
 test("show sends the token and the index; nothing else", async () => {

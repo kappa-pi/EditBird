@@ -289,6 +289,8 @@ const RULES = {
   "img-size": "sourceWinRuleImgSize", "img-wrap": "sourceWinRuleImgWrap", "list-start": "sourceWinRuleListStart",
   "line-height-exact": "sourceWinRuleLineHeightExact", "word-ignored": "sourceWinRuleWordIgnored",
   "border-max": "sourceWinRuleBorderMax", "font-stack": "sourceWinRuleFontStack", "color-hex": "sourceWinRuleColorHex",
+  "line-height-word": "sourceWinRuleLineHeightWord", "quote-style": "sourceWinRuleQuoteStyle", "table-side": "sourceWinRuleTableSide",
+  "cell-own-font": "sourceWinRuleCellOwnFont", "picture-border": "sourceWinRulePictureBorder", "list-marker": "sourceWinRuleListMarker",
   "html-size": "sourceWinRuleHtmlSize", "address-local": "sourceWinRuleAddressLocal", "address-mail": "sourceWinRuleAddressMail", "data-cs": "sourceWinRuleDataCs",
   "mso-only": "sourceWinRuleMsoOnly", "ui-markup": "sourceWinRuleUiMarkup", "not-checked": "sourceWinRuleNotChecked",
 };

@@ -127,6 +127,16 @@ async function suite() {
     ["img-wrap", true, `<p><img src="${PX}" width="20" height="20" style="float: left">one</p>`],
     ["list-start", true, '<ol start="3" type="1" style="list-style-type: decimal"><li>one</li><li>two</li></ol>'],
     ["list-type", true, "<ul><li>one</li></ul>"],
+    ["line-height-word", true, '<p style="line-height: 1.5">one</p>'],
+    ["line-height-word", true, '<p style="font: 11pt/1.5 Arial, Helvetica, sans-serif">one</p>'],
+    ["table-side", true, table('<td width="300" style="width: 300px">a</td>', "; margin-top: 0pt; margin-bottom: 0pt; margin-left: auto; margin-right: 0pt")],
+    ["cell-own-font", true, cell("font-family: sans-serif; font-size: 12.75pt")],
+    ["picture-border", true, `<p><img src="${PX}" width="20" height="20" style="border: 1pt solid #000000"></p>`],
+    ["picture-border", true, `<p><img src="${PX}" width="20" height="20" border="3"></p>`],
+    ["picture-border", false, `<p><img src="${PX}" width="20" height="20" style="border-top: 1pt solid #000000"></p>`],
+    ["list-marker", false, `<ul style="list-style-type: '– '"><li>one</li></ul>`],
+    ["list-marker", false, '<ul style="list-style: lower-greek"><li>one</li></ul>'],
+    ["quote-style", false, '<blockquote type="cite"><style>@scope { p { color: #ff0000 } }</style><p>one</p></blockquote>'],
     ["picture-data", false, `<p><img src="${PX}" width="20" height="20"></p>`],
     ["picture-wide", true, `<p><img src="${PX}" width="900" height="90"></p>`],
     ["font-unsafe", false, `<p style="font-family: 'Invented Sans', serif">one</p>`],
@@ -164,7 +174,7 @@ async function suite() {
       if (!fixable) continue;
       // what the engine's own fix makes of a copy; a measured fix is checked by its effect
       const expected = items[index].fix.needs ? null : await csEval(win,
-        "const copy = document.body.cloneNode(true); const done = CS.checkReport.applyFix(copy, CS.checkReport.build(document.body).items[arg].fix); return done.ok ? copy.innerHTML : done", index);
+        "const copy = document.body.cloneNode(true); const opts = {sizeOf: () => 12.75}; const done = CS.checkReport.applyFix(copy, CS.checkReport.build(document.body, opts).items[arg].fix, null, opts); return done.ok ? copy.innerHTML : done", index);
       await onFinding(view, index, "fix");
       const after = html(win), seen = await page(view), next = await report(win);
       const undo = countUndo(win);
@@ -200,6 +210,35 @@ async function suite() {
     const two = countUndo(win);
     t.ok("fix all of a kind that measures: both, one undo step, undo exact", rest.length === 0 && two.n === 1 && clean(two.first[0] ?? "") === tables && html(win) === done,
       { rest: rest.length, n: two.n, notice: (await page(view)).notice });
+  });
+
+  // The border of a picture is drawn into it: what the pixels are, and that the picture is where it was.
+  await step("picture border", async () => {
+    const make = (win, type) => csEval(win, "const c = document.createElement('canvas'); c.width = 80; c.height = 40; const x = c.getContext('2d'); "
+      + "x.fillStyle = '#00ff00'; x.fillRect(0, 0, 80, 40); x.fillStyle = '#0000ff'; x.fillRect(0, 0, 8, 40); return c.toDataURL(arg);", type);
+    // the colours at the middle of the left border, just inside it, and at the middle of the picture
+    const pixels = (win) => csEval(win, "const img = document.querySelector('img'); await img.decode(); const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; "
+      + "const x = c.getContext('2d'); x.drawImage(img, 0, 0); const k = img.naturalWidth / img.width; "
+      + "const at = (px, py) => [...x.getImageData(Math.round(px * k), Math.round(py * k), 1, 1).data]; "
+      + "return {natural: [img.naturalWidth, img.naturalHeight], line: at(2, 14), edge: at(5.5, 14), middle: at(24, 14), corner: at(47, 27), type: img.src.slice(0, 15)}");
+    const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 40);
+    for (const [type, attrs] of [["image/png", 'style="border: 3pt solid #c00000"'], ["image/jpeg", 'border="4" style="border-color: #c00000"']]) {
+      const win = await freshWin(), d = editorDoc(win);
+      write(win, `<p>Before <img src="${await make(win, type)}" width="40" height="20" ${attrs} alt="invented"> after.</p>`);
+      const view = await openWindow(win);
+      await press(view, "#again");
+      const before = html(win), items = await report(win), index = items.findIndex((i) => i.id === "picture-border");
+      await onFinding(view, index, "fix");
+      const img = d.querySelector("img"), after = html(win), left = (await report(win)).map((i) => i.id), seen = await pixels(win);
+      t.ok(`border of a ${type}: the picture is larger by the border and has none in its style`, img.getAttribute("width") === "48" && img.getAttribute("height") === "28"
+        && !img.hasAttribute("border") && !/border/.test(img.getAttribute("style") ?? "") && img.alt === "invented" && !left.includes("picture-border"), [after.replace(/base64,[^"]*/, ""), left, (await page(view)).notice]);
+      t.ok(`border of a ${type}: drawn round all of the picture, with its own pixels`, seen.natural.join() === "96,56" && near(seen.line, [192, 0, 0, 255]) && near(seen.corner, [192, 0, 0, 255])
+        && near(seen.edge, [0, 0, 255, 255]) && near(seen.middle, [0, 255, 0, 255]) && seen.type.startsWith("data:" + type), seen);
+      const undo = countUndo(win);
+      t.ok(`border of a ${type}: one undo step, undo exact, redo exact`, undo.n === 1 && clean(undo.first[0] ?? "") === before && html(win) === after, undo.n);
+      eml.push(await sendLaterTo(win, "checkwin-border-" + type.slice(6)));
+      await closeEverything();
+    }
   });
 
   await step("quote", async () => {

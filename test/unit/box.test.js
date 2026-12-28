@@ -209,7 +209,7 @@ test("what a table of another program draws itself goes with the first change", 
   assert.equal(el.firstChild.hasAttribute("bgcolor"), false);
 });
 
-test("every new box has a font and a size on its cell", () => {
+test("a new box has the font and the size that somebody named on its cell, else none", () => {
   const fontOf = (html, pick, opts) => {
     const el = body(html);
     B.apply([pick(el)], NOTE, opts);
@@ -221,8 +221,9 @@ test("every new box has a font and a size on its cell", () => {
   assert.deepEqual(fontOf("<p>γυμνή</p>", first, caret), ["Calibri, Carlito, Arial, sans-serif", "11pt"]);
   assert.deepEqual(fontOf("<ul><li>στοιχείο</li></ul>", first, caret), ["Calibri, Carlito, Arial, sans-serif", "11pt"]);
   assert.deepEqual(fontOf('<div style="font-family: Georgia, serif"><p style="font-size: 9pt">α</p></div>', first, caret), ["Georgia, serif", "9pt"]);
-  assert.deepEqual(fontOf("<p>χωρίς</p>", first), ["Aptos, Calibri, Arial, Helvetica, sans-serif", "12pt"]);
-  assert.deepEqual(fontOf("<p>άκυρη</p>", first, { font: { family: 5, sizePt: NaN } }), ["Aptos, Calibri, Arial, Helvetica, sans-serif", "12pt"]);
+  assert.deepEqual(fontOf("<p>χωρίς</p>", first), [null, null]);
+  assert.deepEqual(fontOf("<p>μέγεθος</p>", first, { font: { family: null, sizePt: 9 } }), [null, "9pt"]);
+  assert.deepEqual(fontOf("<p>άκυρη</p>", first, { font: { family: 5, sizePt: NaN } }), [null, null]);
 });
 
 test("a box does not change how the text in it looks", () => {

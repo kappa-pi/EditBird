@@ -95,11 +95,11 @@
     return Math.max(1, el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)) || 600;
   }
 
-  // The computed font of the text at the node.
+  // The font the message declares for the text at the node, null where it declares none, and a
+  // colour that is not the one of the message as a whole.
   function fontAt(node) {
-    const el = elementOf(node) || document.body, style = getComputedStyle(el);
-    const font = { family: style.fontFamily, sizePt: Math.round(parseFloat(style.fontSize) * 75) / 100 };
-    const color = CS.cssText.normalizeColor(style.color);
+    const el = elementOf(node) || document.body, font = CS.state.fontAt(el);
+    const color = CS.cssText.normalizeColor(getComputedStyle(el).color);
     if (color && color !== CS.cssText.normalizeColor(getComputedStyle(document.body).color)) font.color = color;
     return font;
   }
@@ -358,15 +358,16 @@
     const model = CS.tableModel.read(table), caret = caretNode(), was = cellOf(table, caret);
     const at = was ? model.byElement.get(was) : null, outside = !!caret && !table.contains(caret);
     watched = null;
-    const rep = CS.door.replace(table, (view) => {
-      const old = view.firstElementChild;
+    const rep = CS.door.replace(CS.table.seatOf(table), (view) => {
       if (!next) {
-        const line = emptyLine();
-        old.replaceWith(line);
+        const line = emptyLine(), old = view.querySelector("table");
+        CS.table.clearSeat(old);
+        CS.table.seatOf(old).replaceWith(line);
         return line;
       }
       const made = document.importNode(next, true);
-      old.replaceWith(made);
+      view.querySelector("table").replaceWith(made);
+      CS.table.seat(made);
       if (outside) return null;
       const after = CS.tableModel.read(made);
       return (at && CS.tableModel.cellAt(after, at.row, at.col)?.el) || after.cells.find((c) => c.el)?.el || null;
@@ -411,7 +412,8 @@
     const itemIn = (list) => [...list.children].find((li) => li.nodeName === "LI" && li.contains(node));
     while (child && child.nodeType === 1 && child.contains(node)) {
       if (/^(UL|OL)$/.test(child.nodeName) && itemIn(child)) holder = itemIn(child);
-      else if (/^(DIV|BLOCKQUOTE)$/.test(child.nodeName) && [...child.children].some(isBlockNode)) holder = child;
+      else if (/^(DIV|BLOCKQUOTE)$/.test(child.nodeName) && [...child.children].some(isBlockNode)
+        && CS.table.seatOf([...child.children].find((n) => n.nodeName === "TABLE")) !== child) holder = child;
       else break;
       child = childOf(holder);
     }
@@ -435,10 +437,11 @@
       if (!found) return refuse("gone");
       ({ entry, table } = found);
       if (CS.island.touchesFence(table, table)) return refuse("fence");
-      let next = table.nextSibling;
+      const seat = CS.table.seatOf(table);
+      let next = seat.nextSibling;
       while (next && CS.island.isWs(next)) next = next.nextSibling;
       const follows = next && next.nodeName === "P" && !CS.island.isFence(next);
-      place = { first: table, last: follows ? next : table, between: !follows };
+      place = { first: seat, last: follows ? next : seat, between: !follows };
     } else {
       place = placeForNew();
       if (!place) return refuse("fence");
@@ -460,6 +463,7 @@
       if (place.between) into.append(emptyLine());
       if (place.replace) into.replaceChildren(...made);
       else into.append(...made);
+      CS.table.seat(made[0]);
       return CS.tableModel.read(made[0]).cells.find((c) => c.el)?.el || null;
     });
     const error = errorOf(rep);

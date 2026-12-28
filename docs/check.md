@@ -26,8 +26,9 @@ Order: the size of the message first, then by element in document order.
 
 The rules of `output-rules.md` are reported under their rule ids, as errors or warnings. Left out
 because nothing is lost with them: `data-cs`, `mso-only`, and `class-format` for a class that no
-style sheet formats. `cell-width`, `cell-font`, `cell-bgcolor` and `table-attrs` are reported once
-for a table, at its first place.
+style sheet formats. `cell-width`, `cell-font`, `cell-own-font`, `cell-bgcolor` and `table-attrs` are
+reported once for a table, at its first place. `quote-style` is reported once for a message, at the quote,
+also when quotes are left out.
 
 | Id | Severity | Says | `value` |
 |---|---|---|---|
@@ -37,7 +38,7 @@ for a table, at its first place.
 | `picture-wide` | warn | a picture wider than 600 px | px |
 | `font-unsafe` | warn | a font without a safe stack (`CS.out.fontStack`) that is no family of the Office themes either (`Aptos Display`, `Aptos Narrow`, `Calibri Light`); each font once | name |
 | `table-width` | warn | a table without a width that also has a cell without one | |
-| `list-type` | warn | a list without both `type` and `list-style-type`, or the two disagree | |
+| `list-type` | warn | a list without both `type` and `list-style-type`, or the two disagree; not for a mark that `list-marker` names | |
 
 A picture without `width` and `height` is the rule `img-size`.
 
@@ -48,4 +49,5 @@ A picture without `width` and `height` is the rule `img-size`.
 `pt_borders`, `px_sizes`, `margin_blocks`, `margin_negative`, `margin_both`, `box_on_cell`,
 `boxes_as_tables`, `table_attrs`, `cell_width`, `cell_font`, `cell_bgcolor`, `img_size`,
 `img_wrap`, `list_start`, `line_height_exact`, `word_ignored`, `border_max`, `font_stack`,
-`color_hex`, `address_local`, `ui_markup`.
+`color_hex`, `address_local`, `ui_markup`, `line_height_word`, `quote_style`, `table_side`,
+`cell_own_font`, `picture_border`, `list_marker`.

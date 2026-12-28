@@ -84,6 +84,16 @@
     };
   }
 
+  const familyOf = (el) => styleOf(el, "font-family") || (el.nodeName === "FONT" ? el.getAttribute("face") : null);
+  // The font the message declares for the text at the node, { family, sizePt }: null for what nobody
+  // declared. That is shown in the font the reader has set, which is not the one of this window.
+  function fontAt(node) {
+    const elements = chain(node), styleAt = styles(), shown = styleAt(elements[0]);
+    const family = declared(elements, (el) => familyOf(el) || styleOf(el, "font"));
+    const size = declared(elements, (el) => styleOf(el, "font-size") || styleOf(el, "font") || (el.nodeName === "FONT" ? el.getAttribute("size") : null));
+    return { family: family ? shown.fontFamily : null, sizePt: size ? sizeOf(elements, styleAt) : null };
+  }
+
   function character(node, styleAt) {
     const elements = chain(node), computed = styleAt(elements[0]);
     // the declared value when nothing further in or stronger overrides it
@@ -91,7 +101,7 @@
       const found = declared(elements, read);
       return found && styleAt(found.el)[prop] === computed[prop] ? found.value : null;
     };
-    const family = inEffect("fontFamily", (el) => styleOf(el, "font-family") || (el.nodeName === "FONT" ? el.getAttribute("face") : null));
+    const family = inEffect("fontFamily", familyOf);
     const color = inEffect("color", (el) => styleOf(el, "color") || (el.nodeName === "FONT" ? el.getAttribute("color") : null));
     const mark = declared(elements.filter((el) => !el.matches(LAYOUT)), (el) => styleOf(el, "background-color") || (el.nodeName === "MARK" ? styleAt(el).backgroundColor : null));
     return {
@@ -231,5 +241,5 @@
     };
   }
 
-  CS.state = { read, has, shows, atCaret, typedIn, sizes };
+  CS.state = { read, has, shows, atCaret, typedIn, sizes, fontAt };
 })((globalThis.CS = globalThis.CS || {}));

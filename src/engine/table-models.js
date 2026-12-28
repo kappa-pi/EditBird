@@ -43,8 +43,8 @@
   const LENGTHS = /^(font-size|text-indent|border-spacing|(margin|padding)(-top|-right|-bottom|-left)?)$/;
   const BORDER = /^border(-top|-right|-bottom|-left)?(-width|-style|-color)?$/;
   const COLOR = /^(color|background|background-color)$/;
-  const BOX_CSS = /^(width|height|margin(-\w+)?|padding(-\w+)?|border(-\w+){0,2}|background(-color)?|color|font(-family|-size|-weight|-style)?|text-align|vertical-align|line-height|text-decoration|white-space|mso-line-height-rule)$/;
-  const TEXT_CSS = /^(margin(-\w+)?|color|background-color|font(-family|-size|-weight|-style|-variant)?|text-align|text-decoration(-line)?|text-transform|text-indent|vertical-align|line-height|mso-line-height-rule|white-space|direction|list-style-type)$/;
+  const BOX_CSS = /^(width|height|margin(-\w+)?|padding(-\w+)?|border(-\w+){0,2}|background(-color)?|color|font(-family|-size|-weight|-style)?|text-align|vertical-align|line-height|text-decoration|white-space|mso-line-height-(rule|alt))$/;
+  const TEXT_CSS = /^(margin(-\w+)?|color|background-color|font(-family|-size|-weight|-style|-variant)?|text-align|text-decoration(-line)?|text-transform|text-indent|vertical-align|line-height|mso-line-height-(rule|alt)|white-space|direction|list-style-type)$/;
 
   // ---- values in the form the output rules ask for; null for what has none ----
 
@@ -96,9 +96,10 @@
       return each((t) => (auto && /^auto$/i.test(t) ? t : plainLength(t, low)));
     }
     if (name === "line-height") {
-      return /^(normal|\d{1,2}(\.\d{1,4})?|\d{1,3}(\.\d{1,2})?%)$/i.test(value) ? value
+      return /^(normal|\d{1,2}(\.\d{1,4})?|\d{1,4}(\.\d{1,2})?%)$/i.test(value) ? value
         : plainLength(value);
     }
+    if (name === "mso-line-height-alt") return /^\d{1,4}%$/.test(value) ? value : null;
     if (name === "font") return /(^|\s)\d{1,3}(\.\d{1,2})?pt\s/i.test(value) ? value : null;
     return value;
   }

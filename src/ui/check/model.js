@@ -80,8 +80,9 @@ export function groupsOf(report, most = SHOWN_MOST) {
 // The items in the order they are listed in.
 export const listed = (report) => groupsOf(report).groups.flatMap((group) => group.entries);
 
-// How many findings with a fix are of the kind of this one.
-export const sameKind = (report, item) => (item.id === ""
+// How many findings with a fix are of the kind of this one; none for a kind that is drawn, one picture
+// at a time.
+export const sameKind = (report, item) => (item.id === "" || item.needs === "drawn"
   ? 0 : report.items.filter((other) => other.fixable && other.id === item.id).length);
 // How many findings have a fix that needs no measurement.
 export const plainFixes = (report) => report.items.filter((item) => item.fixable && item.needs === null).length;
@@ -151,8 +152,9 @@ export function asker(send) {
 }
 
 // The window's state and what can be done with it. One request is out at a time: what is asked for
-// meanwhile is not done. onChange is told the state after every step.
-export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitAll = WAIT_ALL_MS }) {
+// meanwhile is not done. onChange is told the state after every step. draw: makes of the answer to
+// checkWin.picture what a fix that needs "drawn" takes.
+export function createSession({ send, draw, onChange = () => {}, wait = WAIT_MS, waitAll = WAIT_ALL_MS }) {
   const ask = asker(send);
   const state = {
     report: null,
@@ -237,7 +239,15 @@ export function createSession({ send, onChange = () => {}, wait = WAIT_MS, waitA
       const message = { cs: `checkWin.${op}`, token: state.report.token };
       if (index !== null) message.index = index;
       if (force) message.force = true;
-      const answer = await ask(message, op === "fixAll" ? waitAll : wait);
+      const picture = op === "fix" && item.needs === "drawn"
+        ? await ask({ cs: "checkWin.picture", token: message.token, index }, wait) : null;
+      if (picture?.ok === true) {
+        message.drawn = await draw(picture).catch((e) => {
+          console.error(e);
+          return null;
+        });
+      }
+      const answer = picture && picture.ok !== true ? picture : await ask(message, op === "fixAll" ? waitAll : wait);
       // A report that does not say "ok" is one all the same.
       if (answer.ok === true || (answer.ok === undefined && op !== "show" && readReport(answer))) {
         if (op === "show") {

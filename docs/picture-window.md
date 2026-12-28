@@ -70,7 +70,8 @@ Stored value: `storage.local` `pictureWindow`: `{unit: "px" | "cm"}`.
 - Shadow and rounded corners are either a style (classic Outlook does not show them) or drawn into
   the picture. Drawn ones lie inside the width and height, together with the border, so the size in
   the message stays the size in the fields.
-- A border alone is always the style `CS.picture.attributes` writes. It has one width, style and
+- A border alone is always the style `CS.picture.attributes` writes; classic Outlook does not show it, and
+  "Check for Outlook" says so and can draw it into the picture. It has one width, style and
   colour: different sides become one when the writer changes the border, and stay until then.
 - Without the bytes of a picture (a remote one, or one that cannot be decoded) only size, placing,
   text and link can be changed. The page loads nothing: it shows the address as text.
@@ -206,7 +207,7 @@ escapes it.
 - New: the picture with its `<a>` goes into the first cell. When it was all that its paragraph held,
   the block takes the place of the paragraph; else it goes directly before the paragraph, and the text
   stays. Font and size of the second cell are those of the paragraph; what it does not declare is the
-  font of Normal (the style, once it was changed; else what the text there is shown in).
+  font of Normal (the style, once it was changed; else what the message names for the text there; else none).
 - There is one already (`captionOf`): the block is written anew round the same picture. With `text`
   null the old second cell goes into it with its content, so its formatting stays; only the width is
   set.
