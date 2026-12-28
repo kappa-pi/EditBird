@@ -135,7 +135,7 @@
   }
 
   function convert(clip, options, mode, warn) {
-    const { window, target, keepUrls, pictureSizes } = options;
+    const { window, target, place, keepUrls, pictureSizes } = options;
     const html = String(clip.html ?? "");
     const { source } = CS.paste.detect(html);
     const parts = CS.paste.split(html);
@@ -158,8 +158,9 @@
     const rules = CS.paste.officeCss.inline(body, parts.styleText, styles);
     unwrapMarked(body, styles, parts.marker);
 
+    const fromWord = source === "word" || (source === "office" && /mso-list|\bMso/.test(html));
     if (source === "excel") CS.paste.excel(body, styles);
-    else if (source === "word" || (source === "office" && /mso-list|\bMso/.test(html))) {
+    else if (fromWord) {
       CS.paste.word(body, styles, { lists: parts.lists, typed: options.lists === "typed", warn });
     }
     const hidden = CS.paste.clean.removeHidden(body, styles, { office: OFFICE_PROGRAMS.has(source) });
@@ -173,14 +174,19 @@
     }
 
     CS.paste.clean.boxes(body, styles);
+    const base = Object.hasOwn(BASE_RULE, source) ? rules.match(...BASE_RULE[source], false) : new Map();
     if (mode === "merge") {
+      const size = CS.paste.clean.commonSize(body, styles);
       CS.paste.clean.merge(body, styles, target);
-    } else if (Object.hasOwn(BASE_RULE, source)) {
-      const [tag, classes] = BASE_RULE[source];
-      CS.paste.clean.fill(body, styles, rules.match(tag, classes, false), source === "excel" ? ["th"] : []);
+      if (size && (fromWord || source === "excel")) CS.paste.clean.widen(body, styles, Number(target?.sizePt) / size);
+    } else {
+      const font = new Map([...base].filter(([name]) => name === "font-family" || name === "font-size"));
+      CS.paste.clean.fill(body, styles, font, source === "excel" ? ["th"] : []);
+      CS.paste.clean.automaticColor(body, styles, fromWord || source === "excel", place);
     }
 
     const lost = CS.paste.clean.clean(body, styles, { pictureSizes });
+    if (source === "excel") CS.paste.clean.lighten(body, styles);
     if (lost.borders) warn("border-removed", lost.borders);
     if (lost.missing) warn("picture-missing", lost.missing);
     if (lost.unsized) warn("picture-unsized", lost.unsized);

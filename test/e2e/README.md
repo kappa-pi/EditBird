@@ -56,7 +56,7 @@ and asks in a dialog; on a hidden desktop nobody answers it, and the program han
 | `commands.js` | the commands: undo and redo, selection, stored message, reply, refusals, messages, state |
 | `text.js` | the character commands, also in cells, across a quote and at a caret |
 | `para.js` | the paragraph commands, the horizontal line and the format of the whole message |
-| `paste.js` | paste and drop: clips of every source in every mode, places, limits, "paste again", pictures, the panel, menu and options for it |
+| `paste.js` | paste and drop: clips of every source in every mode, whole selections of Word and Excel as the clipboard holds them, places, limits, "paste again", pictures, the panel, menu and options for it |
 | `painter.js` | the format painter: commands, button, mouse, what ends it, quotes, a second window, dark and light |
 | `pictures.js` | the picture commands on one of two identical pictures, stored message, a saved draft, a quote |
 | `send.js` | the check before sending: stop, window, "send anyway", option, sizes, what did not load, a paste that is not finished, time |

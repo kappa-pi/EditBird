@@ -1,0 +1,34 @@
+Report on the harbour bridge
+Έκθεση για τη γέφυρα του λιμανιού
+Third level heading
+Opening paragraph in Calibri eleven with an Georgia fourteen phrase and a small nine note.
+Here boldword, italicword, underlined, struckout, E=mcsup2 and Hsub3O, then redtext and markedtext.
+Ελληνικό κείμενο με έντονα και πλάγια γράμματα, μήκος 12,50 μέτρα και κόστος 1.200 €.
+•	First bullet point
+•	Δεύτερο σημείο
+•	Last bullet point
+Between the bullets and the numbers.
+1.	Number item alpha
+2.	Number item beta
+3.	Number item gamma
+Between the two lists.
+1.	Foundations
+a.	Piles
+i.	Pile caps
+ii.	Κεφαλόδεσμοι
+b.	Rafts
+2.	Superstructure
+a.	Deck
+i.	Joints
+Hanging indent paragraph: the first line starts at the left edge and every following line of this rather long paragraph is moved to the right by one centimetre and a quarter.
+Centred paragraph
+Right aligned paragraph
+This paragraph has a line spacing of one and a half, and it is long enough to run over more than a single line in an ordinary message window of a mail program.
+Part	Μέλος	Length	Cost
+Pier P1	Βάθρο	12.50	1,200
+Span between piers	36.00	8,400
+Abutment	Ακρόβαθρο	7.25	960
+Read more on the linked page of the project.
+Picture here:   after the picture.
+Label	value behind a tab stop
+Closing sentence of the document.

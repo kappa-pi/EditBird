@@ -30,6 +30,20 @@
   const SKIPPED = new Set(["nonshppict", "listpicture", "listtable"]);
   const DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+  // How the bytes of a picture begin, in base64.
+  const SIGNATURES = [["png", "iVBORw0KGgo"], ["jpeg", "/9j/"], ["gif", "R0lGODdh"], ["gif", "R0lGODlh"]];
+
+  // The address with the type its bytes have: Word labels a JPEG as image/png. Bytes of no known
+  // type keep their label.
+  function labelled(src) {
+    if (typeof src !== "string") return src;
+    const m = /^data:image\/([a-z]+)(?:;[^;,]*)*;base64,\s*/i.exec(src);
+    const start = m && src.slice(m[0].length, m[0].length + 64).replace(/\s+/g, "");
+    const type = m && SIGNATURES.find(([, head]) => start.startsWith(head))?.[0];
+    if (!type || m[1].toLowerCase().replace(/^jpg$/, "jpeg") === type) return src;
+    return `data:image/${type}${src.slice("data:image/".length + m[1].length)}`;
+  }
+
   const CONTROL = /\\(?:([a-z]+)(-?\d+)? ?|'[0-9a-fA-F]{2}|[\s\S])/iy;
 
   // The control word or symbol at position i, and where the text goes on. \binN is followed
@@ -221,7 +235,11 @@
       const src = (img.getAttribute("src") || "").trim();
       if (RASTER.test(src) || STORED.test(src) || (REMOTE.test(src) && !isForeign(src, known))) {
         status.set(img, "kept");
-        if (RASTER.test(src)) shown.add(src.slice(src.indexOf(",") + 1).replace(/\s+/g, ""));
+        if (RASTER.test(src)) {
+          shown.add(src.slice(src.indexOf(",") + 1).replace(/\s+/g, ""));
+          const right = labelled(src);
+          if (right !== src) img.setAttribute("src", right);
+        }
         continue;
       }
       img.removeAttribute("srcset");
@@ -232,7 +250,7 @@
         || (single ? offered[0] : undefined);
       if (file) {
         used.add(file);
-        img.setAttribute("src", file.dataUrl);
+        img.setAttribute("src", labelled(file.dataUrl));
         status.set(img, "file");
       }
     }
@@ -241,7 +259,7 @@
     // A picture that came with its bytes is not given out a second time.
     const slots = wanted.length ? rtfSlots(rtf).filter((slot) => !shown.has(slot.base64)) : [];
     for (const [img, slot] of match(wanted, slots)) {
-      img.setAttribute("src", `data:image/${slot.type};base64,${slot.base64}`);
+      img.setAttribute("src", labelled(`data:image/${slot.type};base64,${slot.base64}`));
       status.set(img, "rtf");
     }
 
@@ -263,5 +281,5 @@
     if (!img.getAttribute("alt")) img.setAttribute("alt", "Picture");
   }
 
-  CS.paste.pictures = { rtfPictures, resolve, blank, isForeign, placeholder: PLACEHOLDER };
+  CS.paste.pictures = { rtfPictures, resolve, blank, isForeign, labelled, placeholder: PLACEHOLDER };
 })((globalThis.CS = globalThis.CS || {}));

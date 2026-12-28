@@ -345,7 +345,7 @@
   // Keep source: text that would take its font from the message gets the clip's own base font.
   // more: further elements that take it (the header cells of a sheet).
   function fill(body, styles, base, more = []) {
-    const names = ["font-family", "font-size"].filter((name) => base.has(name));
+    const names = ["font-family", "font-size", "color"].filter((name) => base.has(name));
     if (!names.length) return;
     const wanted = new Set([...carriers(body)]
       .filter((element) => FILLED.has(element.localName) || more.includes(element.localName)
@@ -363,6 +363,43 @@
         values.set(element, value);
       }
     }
+  }
+
+  const BLACK = "#000000";
+
+  // Keep source: Word and Excel write the automatic text colour as a fixed black, which nobody can
+  // read in a dark editor. Such text gets no colour. On a fill of the clip the black stays, because
+  // the fill does not follow the editor.
+  // place: { color, base }, the colour that the table cell or list item around the caret hands on, and
+  // the one the message sets for all its text. Text without a colour gets the second, not the first.
+  // Without a second one there is no way to write the automatic colour; then a black stays black.
+  function automaticColor(body, styles, office, place) {
+    const base = CS.cssText.normalizeColor(place?.base);
+    if (place?.color && !base) return;
+    const seen = new Map([[body, { filled: false, color: false, taken: false }]]);
+    for (const element of office ? elements(body) : []) {
+      const map = styles.of(element);
+      const above = seen.get(element.parentElement);
+      const fillColor = map.get("background-color") ?? CS.cssText.normalizeColor(element.getAttribute("bgcolor"));
+      const painted = element.hasAttribute("background")
+        || (Boolean(fillColor) && !/^(transparent|inherit)$/.test(fillColor));
+      const state = { ...above, filled: above.filled || painted };
+      const attribute = element.localName === "font" ? CS.cssText.normalizeColor(element.getAttribute("color")) : null;
+      const given = map.get("color") ?? attribute;
+      if (given === BLACK && !state.filled && !above.color) {
+        map.delete("color");
+        if (attribute) element.removeAttribute("color");
+        state.taken = true;
+      } else if (given && given !== "inherit") {
+        state.color = true;
+      } else if (painted && above.taken && !above.color) {
+        // A fill inside text that has lost its black.
+        map.set("color", BLACK);
+        state.color = true;
+      }
+      seen.set(element, state);
+    }
+    if (place?.color) fill(body, styles, new Map([["color", base]]), ["th", "h1", "h2", "h3", "h4", "h5", "h6", "pre"]);
   }
 
   // Merge: family, size and colour come from the message; everything else stays. On a fill of the
@@ -403,6 +440,62 @@
       if (!carrying.has(element)) continue;
       for (const [name, value] of own) map.set(name, value);
       if (color && !(state.filled && state.color)) map.set("color", color);
+    }
+  }
+
+  // The font size in points that most of the text has; null when none is given.
+  function commonSize(body, styles) {
+    const counts = new Map();
+    const walker = body.ownerDocument.createTreeWalker(body, 4 /* SHOW_TEXT */);
+    while (walker.nextNode()) {
+      const { length } = walker.currentNode.data.trim();
+      let element = walker.currentNode.parentElement;
+      while (length && element && element !== body && !styles.of(element).has("font-size")) element = element.parentElement;
+      const size = length && element && element !== body ? CS.cssText.toPt(styles.of(element).get("font-size")) : null;
+      if (size > 0) counts.set(size, (counts.get(size) ?? 0) + length);
+    }
+    return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  }
+
+  // 36pt over 9pt. Above it the size that was read is not that of the text.
+  const MAX_WIDEN = 4;
+
+  // Merge with larger text: the columns grow with it. Else the longest words push some of them wider
+  // and the others get less.
+  function widen(body, styles, factor) {
+    if (!(factor > 1 && factor <= MAX_WIDEN)) return;
+    for (const element of body.querySelectorAll("table, col, colgroup, td, th")) {
+      const map = styles.of(element);
+      const width = /^([\d.]+)px$/.exec(map.get("width") ?? "")?.[1]
+        ?? /^\d+$/.exec(element.getAttribute("width") || "")?.[0];
+      if (!(Number(width) > 0)) continue;
+      const wider = Math.round(Number(width) * factor);
+      if (!Number.isSafeInteger(wider)) continue;
+      element.setAttribute("width", String(wider));
+      map.set("width", `${wider}px`);
+    }
+  }
+
+  // Text in which no line can break: letters and digits in one piece.
+  const ONE_PIECE = /^[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\d.,]*$/u;
+
+  // A sheet of many cells: what a cell need not say, because it changes nothing or its row says it.
+  function lighten(body, styles) {
+    for (const row of body.querySelectorAll("tr")) {
+      const cells = [...row.cells];
+      const heights = new Set(cells.map((cell) => styles.of(cell).get("vertical-align")));
+      const [common] = heights;
+      const shared = cells.length > 1 && heights.size === 1 && /^(top|middle|bottom)$/.test(common ?? "");
+      if (shared) row.setAttribute("valign", common);
+      for (const cell of cells) {
+        const map = styles.of(cell);
+        if (shared) {
+          map.delete("vertical-align");
+          cell.removeAttribute("valign");
+        }
+        if (map.get("text-align") === (cell.getAttribute("align") || "").toLowerCase()) cell.removeAttribute("align");
+        if (map.get("white-space") === "nowrap" && ONE_PIECE.test(cell.textContent.trim())) map.delete("white-space");
+      }
     }
   }
 
@@ -789,5 +882,5 @@
     return parts.join("");
   }
 
-  CS.paste.clean = { isDeep, known, removeHidden, boxes, fill, merge, clean, textHtml, textOf };
+  CS.paste.clean = { isDeep, known, removeHidden, boxes, fill, automaticColor, merge, commonSize, widen, lighten, clean, textHtml, textOf };
 })((globalThis.CS = globalThis.CS || {}));

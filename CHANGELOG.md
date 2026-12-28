@@ -22,6 +22,16 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   too: a line spacing without that second form, a table placed by margins alone, table cells with a font of their own, a
   picture border, list marks such as dashes and Greek letters, and the style sheet of a quoted message. The
   first three have **Fix**, and so has the picture border: it is drawn into the picture.
+- Tables pasted from Word have the line widths that Word shows (a thin line is 0.5 pt, no longer 1 pt).
+- A list copied from Word by itself has no gaps between its items where Word shows none.
+- A pasted picture is named after its bytes: a JPEG that Word calls PNG is stored as a JPEG.
+- The automatic black of Word and Excel is no longer written as a fixed colour, so pasted text can be read in a
+  dark editor. On a cell or text with a fill of its own the black stays.
+- "Keep source formatting" in a table cell or list item with a text colour of its own: text without a colour takes
+  the text colour of the message when the message sets one.
+- Pasted Word and Excel tables keep the proportions of their columns in a narrow cell and with larger text.
+- A pasted Excel range makes a smaller message (a sheet of 1,200 cells: 192,000 characters instead of 277,000) and
+  looks the same.
 - Both packages hold the licence and the list of third-party code (`LICENSE`, `THIRD_PARTY.md`).
 - English texts are British throughout ("Centre"); the border buttons of the picture tab say "Apply border".
 - A very large paste (above about 8,000 table cells, or about 50 to 200 pages of Word text) is left to the mail

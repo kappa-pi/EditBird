@@ -1,0 +1,4 @@
+Part	Μέλος	Length	Cost
+Pier P1	Βάθρο	12.50	1,200
+Span between piers	36.00	8,400
+Abutment	Ακρόβαθρο	7.25	960

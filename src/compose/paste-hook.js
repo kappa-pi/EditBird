@@ -88,6 +88,18 @@
     return found;
   }
 
+  // For "keep source" in a table cell or list item: the text colour that it hands on, and the one the
+  // message sets for all its text. The pasted text must not take the first.
+  function placeAt(range) {
+    const node = CS.state.typedIn(range), start = node.nodeType === 1 ? node : node.parentNode;
+    if (!start?.closest?.("td, th, li")) return undefined;
+    const declared = (el) => CS.cssText.getProp(el.getAttribute("style") || "", "color")
+      ?? (el.nodeName === "FONT" ? el.getAttribute("color") : null);
+    let color = null;
+    for (let el = start; el && el !== document.body && el.nodeType === 1; el = el.parentNode) color ??= declared(el);
+    return color ? { color, base: declared(document.body) ?? document.body.getAttribute("text") } : undefined;
+  }
+
   // Addresses that are in the message already may stay in it; the sanitiser never keeps file:.
   const addresses = () => [...document.body.querySelectorAll("img[src]")].map((img) => img.getAttribute("src"));
 
@@ -98,6 +110,7 @@
       return CS.paste.run({ html: clip.html, plain: clip.plain, rtf: clip.rtf, files: clip.pictures }, {
         window, mode, lists: "real", keepUrls: addresses(),
         target: mode === "merge" ? lookAt(range) : undefined,
+        place: mode === "keep" ? placeAt(range) : undefined,
       });
     } catch (e) {
       console.error(e);

@@ -923,6 +923,190 @@ async function suite() {
     }
   });
 
+  // ---- whole selections as Word and Excel put them on the clipboard ----
+  // Raw bytes (test/clips/real-*), given as the paste event carries them: the page without the header
+  // that counts its bytes, and for Excel the picture of the range beside it.
+  const page = async (name) => (await read(name + ".cfhtml")).replace(/^[\s\S]*?(?=<html)/, "");
+  const REAL = {
+    "real-word-document": { rtf: true, counts: "1 table, 4 rows, 15 cells, 14 items, 1 links, 1 pictures" },
+    "real-word-table": { counts: "1 table, 4 rows, 15 cells, 0 items, 0 links, 0 pictures" },
+    "real-word-list": { counts: "0 table, 0 rows, 0 cells, 8 items, 0 links, 0 pictures" },
+    "real-word-text": { counts: "0 table, 0 rows, 0 cells, 0 items, 0 links, 0 pictures" },
+    "real-excel-range": { rtf: true, counts: "1 table, 12 rows, 89 cells, 0 items, 0 links, 0 pictures" },
+  };
+  // An RTF is a file of bytes, not of UTF-8 text.
+  for (const [name, entry] of Object.entries(REAL)) {
+    entry.clip = { html: await page(name), plain: await read(name + ".txt"), rtf: entry.rtf ? readBinary(PathUtils.join(CLIPS, name + ".rtf")) : "" };
+    if (name === "real-excel-range") entry.clip.files = [{ name: "image.png", type: "image/png", b64: PNG }];
+  }
+  const css = (el) => el.ownerDocument.defaultView.getComputedStyle(el);
+  const pt = (value) => Math.round(parseFloat(value) * 75) / 100;
+  // The innermost element that holds the text.
+  const holding = (d, text) => [...d.body.querySelectorAll("*")].findLast((e) => e.textContent.replace(/\s+/g, " ").includes(text));
+  const ground = (el) => {
+    for (let e = el; e && e.nodeName !== "BODY"; e = e.parentNode) if (css(e).backgroundColor !== "rgba(0, 0, 0, 0)") return css(e).backgroundColor;
+    return "";
+  };
+  const seen = (d, text) => {
+    const el = holding(d, text), s = css(el);
+    return [s.fontFamily.split(",")[0].replace(/"/g, ""), pt(s.fontSize), +s.fontWeight >= 600 ? "bold" : "", s.fontStyle === "italic" ? "italic" : "", s.color === css(d.body).color ? "default" : s.color, ground(el)].join("|");
+  };
+  const LOOKS = {
+    "real-word-document": [["Georgia fourteen", "Georgia|14|||default|"], ["small nine", "Calibri|9|||default|"], ["boldword", "Calibri|11|bold||default|"],
+      ["italicword", "Calibri|11||italic|default|"], ["redtext", "Calibri|11|||rgb(192, 0, 0)|"], ["markedtext", "Calibri|11|||default|rgb(255, 255, 0)"],
+      ["Length", "Calibri|11|bold||rgb(255, 255, 255)|rgb(31, 78, 121)"], ["Pier P1", "Calibri|11|||default|"]],
+    "real-word-table": [["Cost", "Calibri|11|bold||rgb(255, 255, 255)|rgb(31, 78, 121)"], ["8,400", "Calibri|11|||default|"]],
+    "real-word-list": [["Pile caps", "Calibri|11|||default|"]],
+    "real-word-text": [["Georgia fourteen", "Georgia|14|||default|"], ["έντονα", "Calibri|11|bold||default|"]],
+    "real-excel-range": [["Bridge costs", "Cambria|16|bold||rgb(31, 78, 121)|"], ["Length m", "Calibri|11|bold||rgb(255, 255, 255)|rgb(46, 117, 182)"],
+      ["Βάθρο", "Calibri|11|||rgb(192, 0, 0)|"], ["12.50", "Calibri|11|||default|"]],
+  };
+  const squeeze = (text) => text.replace(/[\s\u00a0]+/g, "");
+  // The words of the plain text; a list shows its marks by itself.
+  const wordsOf = (name, mode) => (mode === "text" ? REAL[name].clip.plain
+    : REAL[name].clip.plain.replace(/^(?:\u2022|\d+\.|[a-z]+\.)\t/gm, ""));
+  for (const [name, { clip, counts }] of Object.entries(REAL)) {
+    for (const mode of ["keep", "merge", "text"]) {
+      const at = `${name} ${mode}`;
+      await step(at, async () => {
+        const win = await freshWin(), d = editorDoc(win);
+        fixture(win, "<p>alpha</p><p>beta</p><p>gamma</p>");
+        caretAt(d, "beta", 0);
+        const before = html(win);
+        await run(win, "paste.next", { mode });
+        const taken = await fire(win, clip);
+        const h1 = await changed(win, before);
+        const want = `alpha${squeeze(wordsOf(name, mode))}betagamma`, got = squeeze(d.body.textContent);
+        t.ok(at + ": taken, every word in its order, the text around it as it was", taken && got === want, sdiff(want, got));
+        const n = (what) => d.body.querySelectorAll(what).length;
+        const is = `${n("table")} table, ${n("tr")} rows, ${n("td, th")} cells, ${n("li")} items, ${n("a[href]")} links, ${n("img")} pictures`;
+        const should = mode === "text" ? "0 table, 0 rows, 0 cells, 0 items, 0 links, 0 pictures" : counts;
+        t.ok(at + ": structure", is === should, is);
+        t.ok(at + ": nothing of Office and no local address is left", !/\sclass=|<style|mso-(?!line-height-rule)|file:|<\/?[ovwmx]:|<!--|xmlns/i.test(clean(h1)), h1.match(/.{40}(?:mso-(?!line-height-rule)|file:|class=).{40}/i));
+        if (mode === "keep") {
+          const wrong = LOOKS[name].map(([text, look]) => [text, look, seen(d, text)]).filter(([, look, now]) => look !== now);
+          t.ok(`${at}: fonts, sizes, bold, italic, colours and fills of ${LOOKS[name].length} texts`, !wrong.length, wrong);
+        }
+        const steps = countUndo(win).n;
+        await undo(win);
+        t.ok(at + ": one undo step gives the message back", steps === 1 && html(win) === before, { steps, h: sdiff(before, html(win)) });
+        caretAt(d, "beta", 0);
+        await run(win, "paste.next", { mode });
+        await fire(win, clip);
+        const h2 = await changed(win, before);
+        t.ok(at + ": a second paste gives the same", clean(h2) === clean(h1), sdiff(clean(h1), clean(h2)));
+        if (mode !== "text") eml.push(await sendLaterTo(win, `paste-${name}-${mode}`));
+      });
+    }
+  }
+
+  // One case for each thing that these clips once showed wrong.
+  const BLUE = "font-family: Georgia, serif; font-size: 13pt; color: #1f497d";
+  const NARROW = `<p>start</p><table border="1" cellspacing="0" cellpadding="4" style="border-collapse: collapse; width: 480px"><tbody><tr><td style="${BLUE}">alpha beta</td><td>two</td></tr></tbody></table><p>end</p>`;
+  // clip: the name of a clip in REAL, or a clip.
+  async function put(clip, mode, source, within = () => {}) {
+    const win = await freshWin(), d = editorDoc(win);
+    fixture(win, source);
+    within(d);
+    caretAt(d, "beta", 0);
+    const was = new Set(d.body.querySelectorAll("*")), before = html(win);
+    await run(win, "paste.next", { mode });
+    await fire(win, REAL[clip]?.clip ?? clip);
+    await changed(win, before);
+    return { win, d, fresh: (what) => [...d.body.querySelectorAll(what)].filter((e) => !was.has(e)) };
+  }
+  const shares = (cells) => {
+    const widths = cells.map((c) => c.getBoundingClientRect().width), all = widths.reduce((a, b) => a + b, 0);
+    return widths.map((w) => w / all);
+  };
+  const near = (a, b) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.02);
+  const round = (list) => list.map((x) => x.toFixed(3)).join(" ");
+
+  await step("real clips, one by one", async () => {
+    for (const mode of ["keep", "merge"]) {
+      let { d, fresh } = await put("real-word-table", mode, SOURCE);
+      const widths = [...new Set(fresh("td").flatMap((c) => (c.getAttribute("style").match(/[\d.]+pt solid/g) || [])))].sort();
+      t.ok(`Word table lines, ${mode}: 0.5 pt inside, 2.25 pt around`, String(widths) === ".5pt solid,2.25pt solid", widths);
+      ({ d, fresh } = await put("real-word-list", mode, SOURCE));
+      const gaps = fresh("li").map((li) => css(li).marginTop + " " + css(li).marginBottom);
+      t.ok(`Word list copied by itself, ${mode}: no gap between items`, gaps.length === 8 && gaps.slice(0, -1).every((g) => g === "0px 0px"), gaps);
+      ({ d, fresh } = await put("real-word-document", mode, SOURCE));
+      const [img] = fresh("img");
+      t.ok(`Word picture, ${mode}: JPEG bytes are called image/jpeg and shown`, /^data:image\/jpeg;base64,\/9j\//.test(img.getAttribute("src"))
+        && img.naturalWidth > 0, [img.getAttribute("src").slice(0, 40), img.naturalWidth]);
+    }
+
+    const ITEM = `<ul><li>one</li><li style="${BLUE}">alpha beta</li></ul>`;
+    for (const [where, source] of [["cell", NARROW], ["list item", ITEM]]) {
+      const own = (d) => d.body.setAttribute("text", "#203040");
+      let { win, d } = await put("real-word-text", "keep", source, own);
+      const colors = () => ["Opening", "redtext", "alpha"].map((text) => css(holding(d, text)).color).join(" ");
+      t.ok(`text without a colour in a ${where}, keep: the text colour of the message`, colors() === "rgb(32, 48, 64) rgb(192, 0, 0) rgb(31, 73, 125)", colors());
+      d.body.removeAttribute("text");
+      ({ win, d } = await put("real-word-text", "merge", source, own));
+      t.ok(`text without a colour in a ${where}, merge: the colour of the place`, colors() === "rgb(31, 73, 125) rgb(31, 73, 125) rgb(31, 73, 125)", colors());
+      d.body.removeAttribute("text");
+    }
+
+    const sheet = await put("real-excel-range", "keep", "<p>alpha beta</p>");
+    const black = sheet.fresh("td").filter((c) => /[^-]color: #000000/.test(" " + c.getAttribute("style"))).length;
+    t.ok("Excel's fixed black is not written: the text has the colour of the message, on a fill its own", black === 0
+      && css(holding(sheet.d, "BR-003")).color === css(sheet.d.body).color && css(holding(sheet.d, "Pieces")).color === "rgb(255, 255, 255)", black);
+
+    for (const mode of ["keep", "merge"]) {
+      const { fresh } = await put("real-word-table", mode, NARROW);
+      const is = shares([...fresh("table")[0].rows[0].cells]), should = [113, 170, 94, 132].map((w) => w / 509);
+      t.ok(`Word table in a narrow cell, ${mode}: its columns keep their shares`, near(is, should), `${round(should)} -> ${round(is)}`);
+      const range = await put("real-excel-range", mode, `<p style="${BLUE}">alpha beta</p>`);
+      const now = shares([...range.fresh("table")[0].rows[1].cells]), wide = [176, 161, 59, 73, 66, 103, 88, 81].map((w) => w / 807);
+      t.ok(`Excel range in larger text, ${mode}: its columns keep their shares`, near(now, wide), `${round(wide)} -> ${round(now)}`);
+    }
+  });
+
+  // ---- a table without lines, and the widths of tables that are not from Word or Excel ----
+  await step("Word tables without lines", async () => {
+    const clip = { html: await read("made-word-tables.html"), plain: "Two tables\nName\tRole\n\nRuled\tBare" };
+    for (const mode of ["keep", "merge"]) {
+      const { win, d, fresh } = await put(clip, mode, SOURCE);
+      const at = `Word tables without lines, ${mode}`;
+      const warnings = await csEval(win, "return CS.paste.run(arg.clip, {window, mode: arg.mode, lists: 'real', keepUrls: [], target: arg.target}).warnings.map((w) => w.id)",
+        { clip, mode, target: mode === "merge" ? TARGET : undefined });
+      t.ok(at + ": every step of the engine ran", !warnings.length, warnings);
+      const cells = fresh("td");
+      t.ok(at + ": 2 tables, 4 cells", fresh("table").length === 2 && cells.length === 4, [fresh("table").length, cells.length]);
+      const looks = [seen(d, "Name"), seen(d, "Role")];
+      const should = mode === "keep" ? ["Calibri|11|bold||default|rgb(217, 217, 217)", "Calibri|11|||rgb(192, 0, 0)|"]
+        : ["Georgia|13|bold||rgb(31, 73, 125)|rgb(217, 217, 217)", "Georgia|13|||rgb(31, 73, 125)|"];
+      t.ok(at + ": fonts, sizes, colours and the fill", String(looks) === String(should), looks);
+      // In the style: border="1" of the table, which the clip brings, still draws the line of the program.
+      const lines = cells.map((c) => /border[^;]*solid/.test(c.getAttribute("style")));
+      t.ok(at + ": only the cell with lines has them in its style",String(lines) === "false,false,true,false", cells.map((c) => c.getAttribute("style")));
+    }
+  });
+
+  await step("a web table of fixed width keeps it in merge", async () => {
+    const web = "<table width=\"600\" style=\"font-size: 10pt\"><tr><td width=\"200\">one</td><td width=\"400\">two two two</td></tr></table>";
+    const { fresh } = await put({ html: web, plain: "one\ttwo two two" }, "merge", SOURCE);
+    const [table] = fresh("table");
+    const is = [table, ...table.rows[0].cells].map((e) => e.getAttribute("width"));
+    const shown = Math.round(table.getBoundingClientRect().width);
+    t.ok("web table of 600 px in 10 pt, merge into 13 pt: 600 px, cells 200 and 400", String(is) === "600,200,400" && shown === 600, { is, shown });
+  });
+
+  // A known limit (docs/paste.md): the default colour of a message cannot be written as a value.
+  await step("text without a colour, message without a text colour", async () => {
+    for (const [where, source] of [["cell", NARROW], ["list item", `<ul><li>one</li><li style="${BLUE}">alpha beta</li></ul>`]]) {
+      const { d } = await put("real-word-text", "keep", source);
+      t.ok(`message without a text colour of its own (${where})`, !d.body.hasAttribute("text") && !/(^|[\s;])color\s*:/.test(d.body.getAttribute("style") || ""), d.body.getAttribute("style"));
+      const colors = ["Opening", "redtext", "alpha"].map((text) => css(holding(d, text)).color).join(" ");
+      t.ok(`text without a colour in a ${where}, keep, message without a text colour: the colour of the place (known limit)`,
+        colors === "rgb(31, 73, 125) rgb(192, 0, 0) rgb(31, 73, 125)", colors);
+    }
+    const { d } = await put("real-excel-range", "keep", NARROW);
+    const black = css(holding(d, "BR-003")).color;
+    t.ok("Excel's black in such a cell stays black (known limit)", black === "rgb(0, 0, 0)", black);
+  });
+
   // ---- no stored message holds a local address ----
   await step("stored messages", async () => {
     const bad = eml.map((entry) => entry.path ?? entry).filter((path) => /file:|\btester\b/i.test(readBinary(path).replace(/=\r?\n/g, "")));

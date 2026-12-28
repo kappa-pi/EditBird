@@ -298,6 +298,9 @@ of output, run the tool again and read the difference.
 - Cropped pictures, and pictures of one size that are not all in the RTF, become placeholders.
 - Web pages: rules for elements inside others (`.a td`), ids and attributes are not read.
 - A colour that lets the ground through is mixed with white, also on a coloured cell.
+- `keep` in a table cell or list item with a text colour of its own, in a message that sets no text colour:
+  text without a colour takes the colour of that cell or item, and a black written by Word or Excel stays
+  black, because the default colour of a message cannot be written as a value.
 - `merge` gives headings the size of the message.
 - A line height "at least" has no counterpart and is dropped.
 - Large tables give large messages: 300 to 350 bytes of HTML per Excel cell.

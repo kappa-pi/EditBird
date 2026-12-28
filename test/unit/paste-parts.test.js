@@ -117,7 +117,8 @@ test("Excel: widths on every cell, hidden rows and columns gone, numbers to the 
   assert.equal(cells[3].innerHTML, "<br>");
   for (const cell of cells) {
     assert.match(cell.getAttribute("style"), /font-family: Calibri, /);
-    assert.match(cell.getAttribute("style"), /color: #000000/);
+    // Black is the automatic colour of a sheet: it is not written, and no other colour is.
+    assert.doesNotMatch(cell.getAttribute("style"), /color/);
   }
   assert.equal(body.querySelector("table").getAttribute("cellspacing"), "0");
 });

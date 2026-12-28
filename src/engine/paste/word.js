@@ -167,13 +167,85 @@
     }
   }
 
+  // The width all columns have together with the lines beside them, or null when no row says it.
+  // Without it on the table, a narrow place would press the columns together, each by another part
+  // of its width.
+  function fullWidth(table, styles) {
+    const line = (cell, side) => {
+      const width = cell && CS.paste.officeCss.borderSides(styles.of(cell))?.[side];
+      return (CS.cssText.toPt(/^[\d.]+pt/.exec(width || "")?.[0]) ?? 0) * 4 / 3;
+    };
+    const rows = [...table.querySelectorAll("tr")].filter((tr) => tr.closest("table") === table);
+    const sums = rows.map((tr) => {
+      const cells = [...tr.cells];
+      const widths = cells.map((c) => (/%/.test(c.getAttribute("width") || "") ? null : pxOf(c.getAttribute("width"))));
+      if (widths.includes(null)) return 0;
+      const lines = [...cells, null].map((c, i) => Math.max(line(cells[i - 1], "right"), line(c, "left")));
+      return [...widths, ...lines].reduce((a, b) => a + b, 0);
+    });
+    return Math.max(0, ...sums) || null;
+  }
+
   function tables(body, styles) {
     for (const table of body.querySelectorAll("table")) {
       table.setAttribute("cellspacing", "0");
-      styles.of(table).set("border-collapse", "collapse");
+      const map = styles.of(table);
+      map.set("border-collapse", "collapse");
+      const total = table.hasAttribute("width") || map.has("width") ? null : fullWidth(table, styles);
+      if (total !== null) {
+        table.setAttribute("width", String(Math.round(total)));
+        map.set("width", `${Math.round(total)}px`);
+      }
       for (const element of table.querySelectorAll("td, th")) {
         if (element.closest("table") === table) cell(element, table, styles, body);
       }
+    }
+  }
+
+  const STYLE_WORD = /\b(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)\b/i;
+  const ALT_BORDER = /^mso-(border(?:-(?:top|right|bottom|left))?)(-(?:width|style|color))?-alt$/;
+
+  // Word rounds thin lines up for browsers (1.0pt) and keeps the true width in mso-border-alt (.5pt).
+  // A side without a line stays without one: the cell beside it draws the line. A double line keeps
+  // the width of the whole, because the other one is that of a single stroke.
+  function trueBorders(body, styles) {
+    const { borderSides, writeBorders, expand } = CS.paste.officeCss;
+    for (const element of body.querySelectorAll("*")) {
+      const map = styles.of(element);
+      const given = new Map();
+      for (const [name, value] of map) {
+        const m = ALT_BORDER.exec(name);
+        if (!m) continue;
+        const whole = m[2] || STYLE_WORD.test(value) ? value : `${value} solid`;
+        for (const [longhand, v] of expand(m[1] + (m[2] ?? ""), whole)) {
+          given.delete(longhand);
+          given.set(longhand, v);
+        }
+      }
+      const drawn = given.size ? borderSides(map) : null;
+      const real = drawn && borderSides(given);
+      if (!real) continue;
+      for (const side of Object.keys(drawn)) {
+        const width = /^[\d.]+pt(?= )/.exec(real[side])?.[0];
+        if (!width || drawn[side] === "none" || /\bdouble\b/.test(drawn[side])) continue;
+        drawn[side] = `${width} ${drawn[side].replace(/^(?:[\d.]+[a-z]*|thin|medium|thick) /, "")}`;
+      }
+      writeBorders(map, drawn, false);
+    }
+  }
+
+  const styleName = (element) => (element.getAttribute("class") || "").trim().replace(/CxSp(?:First|Middle|Last)$/, "");
+
+  // "No space between paragraphs of the same style" (mso-add-space). Word writes the result into its
+  // classes, but gives every item of a list copied by itself the class of the last one.
+  function sameStyleSpacing(body, styles) {
+    const joins = (element) => /^auto$/i.test(styles.of(element).get("mso-add-space") ?? "");
+    for (const element of body.querySelectorAll(PARAGRAPHS)) {
+      const next = element.nextElementSibling;
+      if (!next || !joins(element) || !joins(next) || next.localName !== element.localName
+          || styleName(next) !== styleName(element)) continue;
+      styles.of(element).set("margin-bottom", "0pt");
+      styles.of(next).set("margin-top", "0pt");
     }
   }
 
@@ -190,6 +262,8 @@
   // options: lists (the @list rules of the clip), typed (keep every list as text), warn(id, n).
   CS.paste.word = function (body, styles, options) {
     const rules = options?.lists || {};
+    trueBorders(body, styles);
+    sameStyleSpacing(body, styles);
     const failed = !options?.typed && !realLists(body, styles, rules);
     const typed = typedLists(body, styles, rules);
     if (failed && typed) options.warn?.("lists-typed", typed);
