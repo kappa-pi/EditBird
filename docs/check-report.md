@@ -58,8 +58,9 @@ fonts, classes, margins, boxes, ignored effects, a picture border with sides of 
 `hsl()` or `currentcolor`, `list-marker`, and `quote-style` in the writer's signature or with a sheet that names its
 own scope. The fix of `line-height-word` leaves the line height as it is written and adds, corrects or
 takes away `mso-line-height-alt`; that of `line-height-percent` writes the number and that property, and takes away
-`mso-line-height-rule: exactly`. The fix of `row-empty` writes the height of one line of text in the font of the
-cell as `height`, attribute and CSS in px, on the cells of the row; no character is put into a cell. A half-transparent
+`mso-line-height-rule: exactly`. A percentage with `!important` keeps it on the number, and Word then gives the line the
+height that the mail program shows (23.06 pt in the case measured, 26.4 pt before). The fix of
+`row-empty` writes the height of one line of text in the font of the cell as `height`, attribute and CSS in px, on the cells of the row; no character is put into a cell. A half-transparent
 border is drawn in the colour it has on white. A rewrite that cannot read a value leaves it,
 and the finding stays. A table around `root` is not part of what is checked and gets no fix.
 
@@ -80,10 +81,12 @@ several findings is offered for those it takes away. A finding whose fix is not 
 | others | `checkReportFixRefused` | the engine refused |
 
 The fix of `quote-style` writes what the bare `@scope { }` of a quote gives to its elements as inline styles,
-the heavier and later rule first as in a browser, and only properties that Word reads. The style sheet stays,
+the heavier and later rule first as in a browser, and only properties that Word reads, `direction`
+(right-to-left text) among them. The style sheet stays,
 and a style the element has itself wins. Rules in `@media` and the like, and selectors such as `:hover`, are
 left out. A selector is matched as the mail program matches it: below the element that holds the sheet, that
-element itself only by `:scope`, and one with `&` not at all. The rule behind a `<!--` or `-->` inside the block
+element itself only by `:scope`. A rule with `&`, or with `:scope` elsewhere than at its start, is shown by Betterbird 153,
+but the check neither names nor writes it. The rule behind a `<!--` or `-->` inside the block
 is left out, as the mail program leaves it out. The colours of the system, such as `windowtext`, are written as
 they are; a half-transparent colour is written as it looks on white, also where the cell or block has a fill. A
 list item whose mark is named in that sheet (`mso-list: l0 level1 ...`) loses this property: Word then shows the

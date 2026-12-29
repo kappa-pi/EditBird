@@ -69,7 +69,7 @@
     "message": "Keep both"
   },
   "settingsIoConflict": {
-    "message": "Yours: \"$1\". In the file: \"$2\"."
+    "message": "Yours: “$1”. In the file: “$2”."
   },
   "settingsIoPartResult": {
     "message": "$1 added, $2 replaced, $3 kept, $4 left out."
@@ -78,13 +78,13 @@
     "message": "Already there: $1."
   },
   "settingsIoRemoved": {
-    "message": "Entries of yours that are not in the file and go: $1."
+    "message": "Entries of yours that are not in the file and will be removed: $1."
   },
   "settingsIoUnreadable": {
     "message": "Entries of yours that this version cannot read: $1."
   },
   "settingsIoFields": {
-    "message": "Details of entries that this version does not take, left out: $1."
+    "message": "Details of entries that this version cannot use, left out: $1."
   },
   "settingsIoRepaired": {
     "message": "Styles that named a missing style and now name Normal: $1."
@@ -93,16 +93,16 @@
     "message": "Quick Parts that came in without their short name or shortcut: $1."
   },
   "settingsIoLostShortName": {
-    "message": "\"$1\" has no short name now: another Quick Part has it."
+    "message": "“$1” has no short name now: another Quick Part has it."
   },
   "settingsIoLostKey": {
-    "message": "\"$1\" has no shortcut now: it is taken or cannot be used."
+    "message": "“$1” has no shortcut now: it is taken or cannot be used."
   },
   "settingsIoRemote": {
-    "message": "\"$1\" loads from the internet when a mail with it is read. Addresses: $2."
+    "message": "“$1” loads from the internet when a mail with it is read. Addresses: $2."
   },
   "settingsIoRemoteUnknown": {
-    "message": "\"$1\" was not searched for addresses on the internet."
+    "message": "“$1” was not searched for addresses on the internet."
   },
   "settingsIoUnknown": {
     "message": "Entries of the file that this version does not know, left out: $1."

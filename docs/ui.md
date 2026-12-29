@@ -71,14 +71,15 @@ keyboard, and leaves it. When the keyboard leaves the panel altogether (a
 click into the message), a value that was typed and not taken goes: the selection may be another one.
 
 A window that a button of the panel opens has the keyboard. When a window of the add-on closes, whatever opened it,
-the message has the keyboard at its old place (`ui/shared/give-back.js`): whoever opens a window stores which
-message it belongs to, and the background page focuses the compose window and sends its tab `{cs: "focus"}`.
+the message has the keyboard at its old place, also when the subject or an address field had it before
+(`ui/shared/give-back.js`): whoever opens a window stores which message it belongs to, and the background page focuses the compose window and sends its tab `{cs: "focus"}`.
 
 ## Updates
 
 An update closes the windows of the add-on, and what is not applied in them is lost. So an update that the mail
 program finds while a page of the add-on is open (a window, the panel, the options) waits until the last one closes
-(`ui/update-host.js`). At the next start of the mail program it goes in anyway.
+(`ui/update-host.js`). The closing of the panel's popup gives no event: after it the update goes in when the next window
+or tab of the mail program closes. At the next start of the mail program it goes in anyway.
 
 ## Pinned window
 
@@ -93,7 +94,8 @@ more and less, clear formatting, clear all formatting, copy and paste formatting
 group (border, no border, shadow, corners, original size), Paste (next paste and last paste again, each in three
 modes), Styles, Lists (inside a list only), and opening the pinned window. The entries act on the
 selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden, from the moment
-its window comes to the front. The entries do not show which formats are on.
+its window comes to the front; the first menu of a window that was brought to the front just then may show the add-on's
+entry for a moment. The entries do not show which formats are on.
 
 The entries that belong to a place (Picture, Lists, "Table properties…", saving a selection as a Quick Part) are
 hidden, but for the moment in which they are put into an open menu, when the message has said what is there. The

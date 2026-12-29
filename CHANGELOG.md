@@ -22,26 +22,35 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   in a second form for it (`mso-line-height-alt`), a table or caption on the right stands on the right there too,
   and tables, boxes and captions no longer name a font of their own when the message names none.
 - A table in a right-aligned line that another program wrote stays on the right when it is changed in the table window,
-  and the window shows it there. A picture in such a line that gets a caption stays on the right too. A table on the right that
+  and the window shows it there. A picture in such a line that gets a caption stays on the right too.
+  Words behind the picture after a line break follow the caption without an empty line. A table on the right that
   is selected and deleted leaves no empty right-aligned line behind.
 - Pasted text keeps a line spacing of this add-on in both forms, so classic Outlook shows it too.
 - "Check for Outlook" names nine more things that show in another way, most of them in classic Outlook, in old and
   pasted text too: a line spacing without that second form, one in per cent with larger letters in it, a table placed
-  by margins alone, one on the left of a right-aligned or centred block, a table row without text (classic Outlook
-  shows it lower than a line), table cells with a font of their own, a picture border, list marks such as dashes and
+  by margins alone, one on the left of a right-aligned or centred block, also in a header cell, which classic Outlook
+  centres, a table row without text (classic Outlook shows it lower than a line), table cells with a font of their own, a picture border, list marks such as dashes and
   Greek letters, and the style sheet of a quoted message. The first six have **Fix**, and so has the picture border:
   it is drawn into the picture. The **Fix** of a quoted message writes its fonts, colours and spacing into its text,
-  for every quote at once, and its list marks show again in place of numbers; it asks first, and "Fix all" leaves
-  quoted text alone.
+  for every quote at once, and its list marks show again in place of numbers. It also writes the direction of
+  right-to-left text. It asks first, and "Fix all" leaves quoted text alone.
 - A notice of the add-on is no longer lost when the background page goes to rest at that moment.
-- Tables pasted from Word have the line widths that Word shows (a thin line is 0.5 pt, no longer 1 pt).
+- Tables pasted from Word have the line widths that Word shows (a thin line is 0.5 pt, no longer 1 pt), also when the
+  copied text does not name Word.
+- In text copied from a displayed Outlook mail, only the tables that Word or Outlook wrote are read as theirs; another
+  table in the same mail keeps its width. Such a table is also recognised when a web mail has renamed its classes.
 - A list copied from Word by itself has no gaps between its items where Word shows none.
+- A list that Outlook wrote directly inside another list, such as a bullet below a number without a text of its own, keeps
+  its marks and its level when pasted, and becomes a true second level of the list before it where there is one. Before,
+  the bullet became a number one level up.
 - A pasted picture is named after its bytes: a JPEG that Word calls PNG is stored as a JPEG.
 - The automatic black of Word and Excel is no longer written as a fixed colour, so pasted text can be read in a
   dark editor. On a cell or text with a fill of its own the black stays.
 - "Keep source formatting" in a table cell or list item with a text colour of its own: text without a colour takes
   the text colour of the message when the message sets one.
-- Pasted Word and Excel tables keep the proportions of their columns in a narrow cell and with larger text.
+- Pasted Word and Excel tables keep the proportions of their columns in a narrow cell and with larger text, also in a
+  message that names no text size. They grow with the text up to the width of the message, or of the cell or list item
+  they are pasted into, and no further; an indent of the table counts too.
 - In a dark theme, text without a colour of its own can be read on a pale highlight, box or cell while you write:
   it is shown in black there, as the reader sees it. The message itself is not changed.
 - The context menu no longer shows "Lists" or "Table properties…" for a moment where there is no list or table.

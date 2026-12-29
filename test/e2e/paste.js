@@ -747,7 +747,7 @@ async function suite() {
       await click(again, "tab-insert");
       await sleep(400);
       await click(again, "paste-again-keep");
-      const sentence = lang === "el" ? "Πολύ μεγάλη για να επικολληθεί ξανά" : "Too large to paste again in another form";
+      const sentence = lang === "el" ? "πολύ μεγάλο για να επικολληθεί ξανά" : "too large to be pasted again in another form";
       let said = "";
       for (let i = 0; i < 40 && !said.includes(sentence); i += 1) {
         await sleep(100);

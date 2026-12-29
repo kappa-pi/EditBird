@@ -339,7 +339,7 @@
     "message": "This message is plain text, which has no formatting."
   },
   "errorNotReady": {
-    "message": "The compose window is not ready. Try again in a moment. If this stays, close the message window and open it again."
+    "message": "The compose window is not ready. Try again in a moment. If it goes on, close the compose window and open it again."
   },
   "errorBadArgument": {
     "message": "That value cannot be used. Check what you typed."
@@ -438,7 +438,7 @@
     "message": "The content was pasted as text, without its formatting."
   },
   "noticeEmpty": {
-    "message": "There was nothing in the clip that could be pasted."
+    "message": "There was nothing that could be pasted."
   },
   "noticeFallback": {
     "message": "The formatting of the pasted content could not be kept in full."
@@ -447,10 +447,10 @@
     "message": "Hidden rows, columns or text were left out of the paste."
   },
   "noticePictureReplaced": {
-    "message": "A picture of the paste was taken from the data that came with it."
+    "message": "A pasted picture was filled in from the data that came with the paste."
   },
   "noticePictureMissing": {
-    "message": "A picture could not be had. A placeholder stands where it was."
+    "message": "A picture could not be read. A placeholder stands in its place."
   },
   "noticePictureUnsized": {
     "message": "A picture from the web has no known size. Check how it looks."
@@ -612,7 +612,7 @@
     "message": "The message was not sent"
   },
   "sendText": {
-    "message": "Look at these pictures. To send all the same, press “Send anyway” and then Send again in the message."
+    "message": "Look at these pictures. To send the message anyway, press “Send anyway” and then Send again in the message."
   },
   "sendLate": {
     "message": "A pasted picture was still being read when you pressed Send. It is in the message now: press Send again."
@@ -630,7 +630,7 @@
     "message": "It is on the web and was not loaded here."
   },
   "sendFix": {
-    "message": "Write the sizes"
+    "message": "Add the sizes"
   },
   "sendGo": {
     "message": "Go to the picture"
@@ -648,7 +648,7 @@
     "message": "No such picture is left. The message can be sent."
   },
   "optionsSendCheck": {
-    "message": "Stop sending a message with pictures that will not arrive"
+    "message": "Hold back a message with pictures that will not arrive"
   },
   "optionOn": {
     "message": "On"
@@ -657,7 +657,7 @@
     "message": "Off"
   },
   "readingRestoring": {
-    "message": "Restoring winmail.dat ..."
+    "message": "Restoring winmail.dat…"
   },
   "readingAsk": {
     "message": "This message holds a winmail.dat."
@@ -1074,10 +1074,10 @@
     "message": "Level"
   },
   "listOutdent": {
-    "message": "Level out"
+    "message": "Decrease list level"
   },
   "listIndent": {
-    "message": "Level in"
+    "message": "Increase list level"
   },
   "listStart": {
     "message": "Start at"
@@ -1101,13 +1101,13 @@
     "message": "Legal numbering"
   },
   "legalScheme": {
-    "message": "Numbers"
+    "message": "Scheme"
   },
   "legalArticle": {
     "message": "Article 1"
   },
   "legalApply": {
-    "message": "Number"
+    "message": "Number paragraphs"
   },
   "legalRenumber": {
     "message": "Renumber"
@@ -1254,7 +1254,7 @@
     "message": "Scale (% of original)"
   },
   "pictureWinLock": {
-    "message": "Lock aspect ratio"
+    "message": "Keep the ratio"
   },
   "pictureWinEnlarge": {
     "message": "Allow larger than the original"
@@ -1458,7 +1458,7 @@
     "message": "A plain text message has no pictures to edit."
   },
   "pictureWinErrNotReady": {
-    "message": "The message window does not answer."
+    "message": "The compose window does not answer."
   },
   "pictureWinErrNotApplied": {
     "message": "The change could not be applied. The message is as it was."
@@ -1701,7 +1701,7 @@
     "message": "The change could not be made in the message; it is unchanged."
   },
   "tableWinErrNotReady": {
-    "message": "The message window does not answer."
+    "message": "The compose window does not answer."
   },
   "tableWinErrNotRestored": {
     "message": "The change failed and could not be fully undone. Press Ctrl+Z in the message and check it."
@@ -1803,7 +1803,7 @@
     "message": "The table is no longer in the message. Your changes stay here but cannot be applied."
   },
   "tableWinLostWindow": {
-    "message": "The message window was closed. Your changes stay here but cannot be applied."
+    "message": "The compose window was closed. Your changes stay here but cannot be applied."
   },
   "tableWinMerge": {
     "message": "Merge cells"
@@ -1812,7 +1812,7 @@
     "message": "Hidden and visible cells are not merged with each other."
   },
   "tableWinModelBad": {
-    "message": "This table cannot be kept or used as a saved table."
+    "message": "This table cannot be saved or used as a saved table."
   },
   "tableWinModelConfirmDelete": {
     "message": "Delete this saved table?"
@@ -1827,7 +1827,7 @@
     "message": "There is already a saved table with this name."
   },
   "tableWinModelFont": {
-    "message": "This table cannot be kept: a font list is not complete."
+    "message": "This table cannot be saved: a font list is not complete."
   },
   "tableWinModelFull": {
     "message": "No more tables can be saved. Delete one first."
@@ -1875,7 +1875,7 @@
     "message": "Saved tables that cannot be read and are not shown: $1."
   },
   "tableWinNeedsMeasure": {
-    "message": "The widths of this table are not known well enough for this."
+    "message": "The column widths of this table are not known. Set the table width first, in cm or pt."
   },
   "tableWinNewColumns": {
     "message": "Columns"
@@ -2247,7 +2247,7 @@
     "message": "New table…"
   },
   "tableWinApart": {
-    "message": "The chosen cells are apart: shading, borders, alignment, margins and header cells go on them only, other actions take the whole block."
+    "message": "The selected cells do not form a block: shading, borders, alignment, margins and header cells apply to them only; other actions take the whole block around them."
   },
   "tableSortValue": {
     "message": "The table cannot be sorted like this. Choose one to three columns, each with a direction."
@@ -2268,7 +2268,7 @@
     "message": "The first row is a header"
   },
   "tableSortUnread": {
-    "message": "Cells that could not be read like the rest of the column: $1. They stand after the others."
+    "message": "Cells that could not be read like the rest of the column: $1. They are placed after the others."
   },
   "libraryWinTitle": {
     "message": "Quick Parts"
@@ -2346,7 +2346,7 @@
     "message": "Short name"
   },
   "libraryWinShortHint": {
-    "message": "One word. It stands for the block when typed in a message."
+    "message": "One word. Typed in a message and followed by F3, it is replaced by the Quick Part."
   },
   "libraryWinCategory": {
     "message": "Category"
@@ -2574,10 +2574,10 @@
     "message": "A picture could not be taken along."
   },
   "libraryWinMsgNotReady": {
-    "message": "The message window does not answer."
+    "message": "The compose window does not answer."
   },
   "libraryWinMsgNoAnswer": {
-    "message": "The message window did not answer in time. Look in the message whether the text was inserted before you try again."
+    "message": "The compose window did not answer in time. Look in the message whether the text was inserted before you try again."
   },
   "libraryWinMsgNoSelection": {
     "message": "Select something in the message first."
@@ -2637,7 +2637,7 @@
     "message": "A linked picture has no size."
   },
   "libraryWinErrHiddenAddress": {
-    "message": "It loads a background picture, or a second version of a picture, from the internet. Such pictures cannot be kept."
+    "message": "It loads a background picture, or a second version of a picture, from the internet. Such pictures cannot be saved."
   },
   "libraryWinErrPictures": {
     "message": "It has more than 20 pictures."
@@ -2661,7 +2661,7 @@
     "message": "This Quick Part is no longer there."
   },
   "libraryWinErrOther": {
-    "message": "It cannot be kept."
+    "message": "It cannot be saved."
   },
   "libraryWinFileTooLarge": {
     "message": "The file is too large to be a file of Quick Parts."
@@ -2694,7 +2694,7 @@
     "message": "Insert by short name (F3)"
   },
   "errorNoShortName": {
-    "message": "No short name of a Quick Part stands before the cursor."
+    "message": "There is no short name of a Quick Part before the cursor."
   },
   "errorBlockNeedsWindow": {
     "message": "This Quick Part has fields that the message cannot fill. Insert it from the Quick Parts window."
@@ -2769,10 +2769,10 @@
     "message": "This fix changes the quoted message: it writes its fonts, colours and spacing into its text, so that classic Outlook shows them. The words stay the same."
   },
   "checkWinGone": {
-    "message": "The message window does not answer. Close this window and open it again."
+    "message": "The compose window does not answer. Close this window and open it again."
   },
   "checkWinNotReady": {
-    "message": "The message window is not ready yet. Check again in a moment."
+    "message": "The compose window is not ready yet. Check again in a moment."
   },
   "checkWinPlainText": {
     "message": "This message is written as plain text. There is nothing to check."
@@ -2784,7 +2784,7 @@
     "message": "The change failed and the message could not be put back. Use Undo in the message."
   },
   "checkWinNoAnswer": {
-    "message": "The message window did not answer in time. Check again."
+    "message": "The compose window did not answer in time. Check again."
   },
   "checkWinTooLarge": {
     "message": "The message is too large or too deeply nested to be checked."
@@ -2973,7 +2973,7 @@
     "message": "Keep both"
   },
   "settingsIoConflict": {
-    "message": "Yours: \"$1\". In the file: \"$2\"."
+    "message": "Yours: “$1”. In the file: “$2”."
   },
   "settingsIoPartResult": {
     "message": "$1 added, $2 replaced, $3 kept, $4 left out."
@@ -2982,13 +2982,13 @@
     "message": "Already there: $1."
   },
   "settingsIoRemoved": {
-    "message": "Entries of yours that are not in the file and go: $1."
+    "message": "Entries of yours that are not in the file and will be removed: $1."
   },
   "settingsIoUnreadable": {
     "message": "Entries of yours that this version cannot read: $1."
   },
   "settingsIoFields": {
-    "message": "Details of entries that this version does not take, left out: $1."
+    "message": "Details of entries that this version cannot use, left out: $1."
   },
   "settingsIoRepaired": {
     "message": "Styles that named a missing style and now name Normal: $1."
@@ -2997,16 +2997,16 @@
     "message": "Quick Parts that came in without their short name or shortcut: $1."
   },
   "settingsIoLostShortName": {
-    "message": "\"$1\" has no short name now: another Quick Part has it."
+    "message": "“$1” has no short name now: another Quick Part has it."
   },
   "settingsIoLostKey": {
-    "message": "\"$1\" has no shortcut now: it is taken or cannot be used."
+    "message": "“$1” has no shortcut now: it is taken or cannot be used."
   },
   "settingsIoRemote": {
-    "message": "\"$1\" loads from the internet when a mail with it is read. Addresses: $2."
+    "message": "“$1” loads from the internet when a mail with it is read. Addresses: $2."
   },
   "settingsIoRemoteUnknown": {
-    "message": "\"$1\" was not searched for addresses on the internet."
+    "message": "“$1” was not searched for addresses on the internet."
   },
   "settingsIoUnknown": {
     "message": "Entries of the file that this version does not know, left out: $1."
@@ -3093,7 +3093,7 @@
     "message": "Classic Outlook shows this picture without its border."
   },
   "checkReportListMarker": {
-    "message": "Classic Outlook shows this list with dots or with 1, 2, 3 instead of its own marks."
+    "message": "Classic Outlook shows this list with bullets or with 1, 2, 3 instead of its own marks."
   },
   "checkReportWordIgnored": {
     "message": "Classic Outlook ignores an effect used here, such as a shadow or rounded corners."
@@ -3207,7 +3207,7 @@
     "message": "Message: $1"
   },
   "libraryWinWithoutAddress": {
-    "message": "The address of a background picture was left out of the block."
+    "message": "The address of a background picture was left out of the Quick Part."
   },
   "sourceWinTitle": {
     "message": "HTML source"
@@ -3351,7 +3351,7 @@
     "message": "Another part of your text"
   },
   "sourceWinPartOther": {
-    "message": "Another part of your text: $1. To edit it, put the caret in it in the message and press Read again."
+    "message": "Another part of your text: $1. To edit it, put the cursor in it in the message and press Read again."
   },
   "sourceWinPartHolds": {
     "message": "Block that holds a part you did not write"
@@ -3609,7 +3609,7 @@
     "message": "Outlook ignores this property."
   },
   "sourceWinRuleBorderMax": {
-    "message": "A border is wider than Outlook shows."
+    "message": "A border is thicker than Outlook shows."
   },
   "sourceWinRuleFontStack": {
     "message": "A font has no substitute for recipients who do not have it."
@@ -3792,7 +3792,7 @@
     "message": "Sections of the panel"
   },
   "tableWinShowOther": {
-    "message": "The changes here are to another table than the one at the caret. Apply or discard them first, then choose “Table properties…” again."
+    "message": "The changes here are to another table than the one at the cursor. Apply or discard them first, then choose “Table properties…” again."
   },
   "tableWinShowDirty": {
     "message": "The new table you have set up is still here. Insert it or choose Reset, then choose “Table properties…” again."
@@ -3807,10 +3807,10 @@
     "message": "$1 rows, 1 column"
   },
   "noticePasteLarge": {
-    "message": "Too large to clean: the mail program pasted it as it is."
+    "message": "The pasted content is too large to be cleaned: the mail program pasted it as it is."
   },
   "noticePasteLargeAgain": {
-    "message": "Too large to paste again in another form: the message stays as it is."
+    "message": "The pasted content is too large to be pasted again in another form: the message stays as it is."
   },
   "noticeUndoSteps": {
     "message": "Undo in the message takes this back in $1 steps."

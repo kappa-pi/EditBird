@@ -81,7 +81,7 @@
     "message": "Classic Outlook shows this picture without its border."
   },
   "checkReportListMarker": {
-    "message": "Classic Outlook shows this list with dots or with 1, 2, 3 instead of its own marks."
+    "message": "Classic Outlook shows this list with bullets or with 1, 2, 3 instead of its own marks."
   },
   "checkReportWordIgnored": {
     "message": "Classic Outlook ignores an effect used here, such as a shadow or rounded corners."
@@ -225,10 +225,10 @@
     "message": "This fix changes the quoted message: it writes its fonts, colours and spacing into its text, so that classic Outlook shows them. The words stay the same."
   },
   "checkWinGone": {
-    "message": "The message window does not answer. Close this window and open it again."
+    "message": "The compose window does not answer. Close this window and open it again."
   },
   "checkWinNotReady": {
-    "message": "The message window is not ready yet. Check again in a moment."
+    "message": "The compose window is not ready yet. Check again in a moment."
   },
   "checkWinPlainText": {
     "message": "This message is written as plain text. There is nothing to check."
@@ -240,7 +240,7 @@
     "message": "The change failed and the message could not be put back. Use Undo in the message."
   },
   "checkWinNoAnswer": {
-    "message": "The message window did not answer in time. Check again."
+    "message": "The compose window did not answer in time. Check again."
   },
   "checkWinTooLarge": {
     "message": "The message is too large or too deeply nested to be checked."

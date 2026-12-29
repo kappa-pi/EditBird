@@ -341,7 +341,7 @@ sentence, and stays in the storage. The window opens also when the storage does 
 - A table that only a `<div align="right">` of another program puts on the right, and that says nothing of its
   place, is given to the window with the margins of a table on the right, so that the window shows it there. They
   are not written into the message unless the place is changed.
-- A table on the right that is selected and deleted, cut or typed over, takes its block along. "Delete Table" in
+- A table on the right that is selected and deleted or typed over takes its block along. "Delete Table" in
   the mail program's own menu leaves an empty right-aligned line: its event does not tell it from the deletion
   of a row.
 - "Left" for a table in a centred or right-aligned block or cell puts a `<div align="left">` round it, because Word

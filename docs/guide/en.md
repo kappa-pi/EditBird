@@ -12,9 +12,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - **Pin**, or Alt+Shift+W, opens the panel in a window of its own beside the message.
 - A right click in the message has many of the commands under **EditBird**.
 - Ctrl+Z takes back one action of the add-on in one step.
-- Font, size, colour, highlight, alignment, indents, line spacing and space before and after are under
-  **Format text**. **Whole message** on the **Styles** tab sets font, size and spacing for all your own text
-  at once.
+- Font, size, a step larger or smaller, subscript and superscript, letter case, colour, highlight, alignment,
+  indents, line spacing and space before and after are under **Format text**. **Whole message** on the **Styles**
+  tab sets font, size and spacing for all your own text at once. A horizontal line is on the **Insert** tab.
 - Keys: Alt+Shift+L, Alt+Shift+M, Alt+Shift+R and Alt+Shift+J align left, centre, right and justify;
   Alt+Shift+Y highlights in yellow, Alt+Shift+N removes the highlight, Alt+Shift+S strikes through,
   Alt+Shift+X clears the formatting. Ctrl+B, Ctrl+I and Ctrl+U stay as they are.
@@ -59,7 +59,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 
 - **Insert** > **Table** > **New table…**: pick the size on the grid, or type **Rows** and **Columns**, choose
   **Width** and **Start from**, then press **Insert**.
-- Put the caret in a table and press **Insert** > **Table** > **Table properties…**.
+- Put the cursor in a table and press **Insert** > **Table** > **Table properties…**.
 - The window has the tabs **Layout**, **Cells**, **Borders**, **Size** and **Styles**.
 - **Layout**: **Insert above**, **Insert below**, **Insert left**, **Insert right**, **Delete rows**,
   **Delete columns**, **Merge cells**, **Split cell**, **Unmerge**, **Distribute rows**,
@@ -67,11 +67,11 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - **Cells** sets **Shading**, **Alignment**, **Vertical alignment** and **Cell margins**. **Borders** sets the
   **Borders of the selection**. **Size** sets **Column width**, **Table width** and **Row height**.
 - **Styles** has ready looks under **Table style**, and **Saved tables** keeps your own to insert again.
-- You can choose cells apart from each other in the message, with Ctrl and a click, before you open the window.
-  Shading, borders, alignment, cell margins and header cells then go on those cells only. A border on such a
-  cell is also the border of its neighbour on that side.
-- **Merge cells** and the other table actions take the whole block around cells chosen apart, and the window
-  says so. After such an action the whole block is chosen, no longer the single cells.
+- You can select single cells in the message, also apart from each other, with Ctrl and a click, before you open
+  the window. Shading, borders, alignment, cell margins and header cells then apply to those cells only. A border
+  on such a cell is also the border of its neighbour on that side.
+- **Merge cells** and the other table actions take the whole block around single cells, and the window says so.
+  After such an action the whole block is selected, no longer the single cells.
 - **Apply** shows the result in the message, **OK** also closes. In the window Ctrl+Z and Ctrl+Y undo and redo.
 - The text of the cells is typed in the message, not in this window.
 
@@ -91,22 +91,22 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 ## Lists <!-- lists -->
 
 - **Lists** > **Bullets** or **Numbering**, then choose the look under **Kind**.
-- Tab goes a level in and Shift+Tab a level out, as do **Level in** and **Level out**.
+- Tab goes a level in and Shift+Tab a level out, as do **Increase list level** and **Decrease list level**.
 - Enter on an empty sub-item goes one level out; Backspace at the start of an item works as in Word.
 - **Start at**, **Restart at 1** and **Continue numbering** control the numbers.
 - **Multi-level scheme** sets the look of all levels together.
-- For contract numbering such as 1.1.1. use **Legal numbering**: choose under **Numbers**, then press
-  **Number**. These numbers are typed text.
+- For contract numbering such as 1.1.1. use **Legal numbering**: choose under **Scheme**, then press
+  **Number paragraphs**. These numbers are typed text.
 - After you add or delete numbered paragraphs, press **Renumber**. **Remove numbers** takes them away.
 
 ## Format painter <!-- painter -->
 
-- Put the caret in the text whose look you want.
+- Put the cursor in the text whose look you want.
 - Click the brush button under **Format text** > **Clipboard**, then select the text that should get the look.
 - Double-click the brush to paint several places. Escape, or the button again, ends it.
 - Keys: Alt+Shift+G is **Copy formatting**, Alt+Shift+B is **Paste formatting**.
-- A click with only the caret gives the look to the word and its paragraph.
-- It works from one message window to another.
+- A click with only the cursor gives the look to the word and its paragraph.
+- It works from one compose window to another.
 - A heading whose font, size and colour are written nowhere in the message gives only its bold: the rest comes
   from the program that shows it. A heading made with a style of the add-on gives all of it.
 
@@ -126,7 +126,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 
 ## Mentions <!-- mentions -->
 
-- Type @ and at least one letter. A list of names from your address books opens at the caret.
+- Type @ and at least one letter. A list of names from your address books opens at the cursor.
 - Move with the arrows, take a name with Enter, Tab or a click. Escape closes the list.
 - The person is added to the **To** line, unless you choose otherwise on the options page under
   **Add a mentioned person to**: **To**, **Cc** or **Do not add**.
@@ -164,8 +164,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 
 ## HTML source window <!-- source -->
 
-- **Format text** > **Edit HTML source**, or Alt+Shift+U. The window opens at the place of your caret.
-- **Show** chooses **Own text only** (the part with the caret) or **Whole message**.
+- **Format text** > **Edit HTML source**, or Alt+Shift+U. The window **HTML source** opens at the place
+  of your cursor.
+- **Show** chooses **Own text only** (the part with the cursor) or **Whole message**.
 - **Find** (Ctrl+F), **Replace…** (Ctrl+H), F3 for the next place, **Go to line** (Ctrl+G).
 - Tab indents. To leave the text field press Escape, then Tab.
 - **Check** lists problems, **Apply** writes the change into the message, **OK** also closes.
@@ -191,14 +192,14 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   asks once for all quotes, and the words stay the same.
 - A table row without text is lower in classic Outlook than here. **Fix** gives it the height of one line.
 - When you send, a message with pictures that would not arrive is held: **The message was not sent**, with
-  **Go to the picture**, **Remove it**, **Write the sizes**, **Send anyway** and **Cancel**.
-- The same window names pictures without a size. **Write the sizes** gives them one; when some are left, it
-  says how many were written and how many were left. A picture with no size at all does not stop the sending.
+  **Go to the picture**, **Remove it**, **Add the sizes**, **Send anyway** and **Cancel**.
+- The same window names pictures without a size. **Add the sizes** gives them one; when some are left, it
+  says how many got a size and how many were left. A picture with no size at all does not stop the sending.
 - A picture whose width is in percent is no finding before sending; **Check for Outlook** lists its missing
   height.
 - A picture sized by its style only is listed by **Check for Outlook**, because classic Outlook needs width and
   height on the picture itself.
-- Switch this off with **Stop sending a message with pictures that will not arrive** on the options page.
+- Switch this off with **Hold back a message with pictures that will not arrive** on the options page.
 
 ## Export and import of settings <!-- settings -->
 
@@ -228,7 +229,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - In a dark theme the message is written on a dark page. Text without a colour of its own is shown there in black
   on a pale highlight, box or cell, as the reader sees it. A colour you choose is shown as it is: a dark
   one is hard to read on the dark page and fine for a reader on white. The mail program's button for the dark message
-  mode, in the message window, shows the message on white.
+  mode, in the compose window, shows the message on white.
 
 ## Known limits <!-- limits -->
 
@@ -240,18 +241,18 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   that address shows the path of the folder. **Check for Outlook** names it, and when you send, the message is
   held and the picture is named: press **Remove it** and insert the picture again as a file.
 - If the mail program says that a script of the add-on makes it unresponsive and you choose Stop script, the
-  add-on no longer works in that message window. The message can still be sent from it: after 10 seconds it
+  add-on no longer works in that compose window. The message can still be sent from it: after 10 seconds it
   goes without the check before sending. To have the add-on again, save it as a draft, close the window and
   open the draft.
 - **Recent colours** holds text colours and colours typed in the table window, not highlight colours.
 - A double click on a picture opens the mail program's own dialog; the picture window opens from the panel
   or the right-click menu.
 - Only pictures held inside the message can be cropped.
-- A picture without a size is sent as it is, unless a command rewrites its part, or **Write the sizes** or
+- A picture without a size is sent as it is, unless a command rewrites its part, or **Add the sizes** or
   **Fix** in **Check for Outlook** writes the size.
 - Text copied from another mail can bring hidden style elements with it. Formatting works on such lines and can
   be undone. In a few places, such as letter case across such an element, the change is refused with the
-  reason: take the element out in the HTML source window, then make the change again.
+  reason: take the element out in the window "HTML source", then make the change again.
 - **Whole message** on the **Styles** tab takes one Ctrl+Z for each stretch of your own text between quotes;
   the panel says how many.
 - **Fix all that need no measuring** takes one Ctrl+Z for each stretch of your own text between quotes.
@@ -282,8 +283,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 
 ## Not tested <!-- nottested -->
 
-- Thunderbird itself: the add-on was tested in Betterbird 153 only.
-- How real Outlook and Gmail show the messages.
+- Versions other than Betterbird 153 and Thunderbird 161, in which the add-on was tested.
+- How Gmail and the new Outlook for Windows show the messages. In classic Outlook a set of test messages was looked at.
 - A real paste from the system clipboard out of Word and Excel.
 - A screen reader.
 - A press of a real mouse for the format painter.
@@ -307,7 +308,7 @@ Keep an old add-on until you have seen that EditBird does what you used it for.
   covered: column width and row height by dragging, and its saved models are not read. Bold and text
   colour of cells are set in the message with **Format text**.
 - HTML Source Editor and ThunderHTMLedit: covered by the source window, also for quoted text. Not covered:
-  colours for tags in the source, and a source tab inside the message window.
+  colours for tags in the source, and a source tab inside the compose window.
 - Quicktext and Clippings: covered are snippets, categories and fields. Not covered: scripts, a key for one
   part, and reading their files.
 - LookOut (fix version): covered is reading winmail.dat inside the message. Not covered: what Known limits

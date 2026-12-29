@@ -7,7 +7,7 @@ EditBird collects no data.
 - Clipboard content is held in memory only, for the paste that is being done. It is never stored,
   logged or sent. The add-on has no permission to read the clipboard by itself: it sees what you
   paste, when you paste it.
-- For "Last paste again", what you pasted last stays in the memory of that message window until the
+- For "Last paste again", what you pasted last stays in the memory of that compose window until the
   message is changed next (by typing, a command or an undo), another paste takes its place, or the
   window is closed.
 - Settings, and later your own styles and text blocks, are kept in the add-on's local storage

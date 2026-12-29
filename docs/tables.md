@@ -275,5 +275,5 @@ mail program shows only its padding, as low as Word does.
 
 Word 16 shows a row whose cells hold no text, `<br>` or not, only as high as their padding (6.5 pt with 3 pt above
 and below, against 20.3 pt with a line of text). New tables and new rows keep their empty cells; "Check for
-Outlook" names such a table (`row-empty`), and its Fix writes a height of one line on the cells (`holdRows`). The
-table window then shows that row height.
+Outlook" names a table with such a row once (`row-empty`; not a row with a picture or a height of its own), and its Fix
+writes the height of one line on the cells of each such row (`holdRows`). The table window then shows that row height.

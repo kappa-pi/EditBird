@@ -141,7 +141,7 @@
     "message": "Another part of your text"
   },
   "sourceWinPartOther": {
-    "message": "Another part of your text: $1. To edit it, put the caret in it in the message and press Read again."
+    "message": "Another part of your text: $1. To edit it, put the cursor in it in the message and press Read again."
   },
   "sourceWinPartHolds": {
     "message": "Block that holds a part you did not write"
@@ -399,7 +399,7 @@
     "message": "Outlook ignores this property."
   },
   "sourceWinRuleBorderMax": {
-    "message": "A border is wider than Outlook shows."
+    "message": "A border is thicker than Outlook shows."
   },
   "sourceWinRuleFontStack": {
     "message": "A font has no substitute for recipients who do not have it."

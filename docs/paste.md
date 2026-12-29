@@ -17,7 +17,7 @@ const result = CS.paste.run(
 |---|---|
 | `window` | the window whose `DOMParser` and sanitiser are used |
 | `mode` | `keep` (default), `merge` or `text` |
-| `target` | used by `merge`: the font of the message. `shownPt`: the size its text is shown in when it names none; it is not written, only the columns of a table grow with it. `roomPx`: the width of the place in px; no table grows beyond it |
+| `target` | used by `merge`: the font of the message. `shownPt`: the size its text is shown in when it names none; it is not written, only the columns of a table grow with it. `roomPx`: the width of the place in px; no table grows beyond it, its own indent counted |
 | `lists` | `real` (default): Word lists become `<ul>` and `<ol>`; `typed`: they stay text |
 | `keepUrls` | array or `Set` of addresses the sanitiser keeps as they are |
 | `pictureSizes` | `Map` or object: picture address to `{ width, height }` in px, for pictures without a size in the clip |
@@ -51,9 +51,11 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    padding and the font is repeated on each cell. Lines have the width of `mso-border-alt`, which is the
    one Word shows, in every clip that has this property for a line of the same style. Mail that Outlook
    wrote, copied from the reading window, names no program. Its text is read as Word's. So is each table
-   in it with a class `Mso...`, an `mso-yfti-` property, or a cell with a `windowtext` line and the
-   padding `0cm 5.4pt`: Word and Outlook write these, and the last one stays where a web mail has renamed
-   the classes. The widths of other tables in it stay.
+   in it with a class `Mso...`, an `mso-yfti-` property, or a cell with a `windowtext` line and
+   Word's padding with all four sides and their units (`0cm 5.4pt 0cm 5.4pt`): Word and Outlook write these, and the last one stays where a web mail has renamed
+   the classes. The widths of other tables in it stay. A table of Outlook without lines, or one that a web mail has
+   rewritten (another colour in place of `windowtext`, the padding in px), has none of these signs and is read as an
+   ordinary table.
 4. **Excel** (`excel.js`). Column widths and row heights go onto the cells, hidden rows and
    columns are removed, merged cells are kept, numbers are aligned as Excel shows them. One single
    cell becomes a piece of text with the font of the cell.
@@ -99,9 +101,12 @@ cannot undo an insertion with most of it loose between blocks:
 - `dt`, `dd`, `figcaption` and `legend` become paragraphs, a `dd` indented by 30pt. A bold term stays
   bold.
 - A list item outside a list gets a `<ul>`; a list with bare content gets an item around it.
-- A list directly in a list, with no item before it (Outlook writes an item without one above it so), comes
-  out before the outer list. It keeps its marks and gets 36pt of left margin for the level. An item around
-  it would be a line of its own in Word 16, with a number, whatever `list-style-type` says.
+- A list directly in a list, with no item before it (Outlook writes an item without one above it so), goes into the
+  last item of the list that stands directly before the outer one, as a true level. Where no such list stands there,
+  or it does not end with an item, or that item holds a list already (Word counts and places a second list in one item
+  wrongly) or would hand on a colour or font, the inner list comes out before the outer one: it keeps its marks and gets
+  36pt of left margin for the level. An item around it would be a line of its own in Word 16, with a number, whatever
+  `list-style-type` says.
 - Every other element goes and its content stays.
 
 If a step fails, the result is the sanitised fragment, brought into the output form when that

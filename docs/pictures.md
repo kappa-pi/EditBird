@@ -122,7 +122,7 @@ or selection, and not what is sent. `presend()` answers `{pictures, stop, passed
 | `remote` | the writer's, from the web, that did not load here | no |
 
 The window (`ui/send/`) lists them with the reason: go to it, remove it, write the sizes, send anyway,
-cancel. "Write the sizes" writes `width` and `height` as shown, as one undo step. A picture that did not
+cancel. "Add the sizes" writes `width` and `height` as shown, as one undo step. A picture that did not
 load never gets a size, whatever its address: the box in its place says nothing about it. The same holds for the
 "Fix" of "Check for Outlook" and for a command that rewrites the picture. The window says how many sizes were written
 and how many pictures were left. An empty `width=""` counts as none.
@@ -130,7 +130,7 @@ and how many pictures were left. An empty `width=""` counts as none.
 Two differences from "Check for Outlook" remain: a width in percent is no finding here, while that window lists the
 missing height; and a picture sized by its style alone, `width` and `height` both, is listed by that window only.
 
-A `bare` picture stops nothing, and "Write the sizes" writes it too. "Check for Outlook" shows it as a
+A `bare` picture stops nothing, and "Add the sizes" writes it too. "Check for Outlook" shows it as a
 finding with "Fix", which writes `width` and `height` in one undo step. A compose script can change the
 message only as an undo step, so without one of the two its size is written by the next command that
 rewrites the part it stands in, inside that command's step (`compose/replace.js`); until then, and where

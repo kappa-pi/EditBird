@@ -3,7 +3,7 @@
 `src/engine/reply-header.js` (`CS.replyHeader`) writes the header block above the original in a reply
 or a forward, as Outlook has it: a rule line, then From, Sent, To, Cc and Subject with bold labels.
 It also says where Thunderbird put its own line or table. It is pure: nothing is read from or written
-to a message window here. Load order: `purify.min.js`, `css-text.js`, `output-rules.js`, `sanitize.js`,
+to a compose window here. Load order: `purify.min.js`, `css-text.js`, `output-rules.js`, `sanitize.js`,
 `reply-header.js`.
 
 ## `build(message, opts)` -> `{html, text, warnings}`

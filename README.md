@@ -14,8 +14,8 @@ The interface is in English and Greek.
 
 ## Versions
 
-Thunderbird or Betterbird 153 or newer. It is tested in Betterbird 153 only; it has not been tried in
-Thunderbird itself. The guides name what else has not been tried and what the add-on does not do.
+Thunderbird or Betterbird 153 or newer. It is tested in Betterbird 153 and Thunderbird 161. The guides name
+what else has not been tried and what the add-on does not do.
 
 ## Install
 
@@ -25,9 +25,8 @@ Thunderbird itself. The guides name what else has not been tried and what the ad
    "Install Add-on From File".
 3. Choose the file. The **Format** button appears on the formatting toolbar of the compose window.
 
-The version in this repository is 1.0.0. The package from GitHub looks for new versions in
-[`updates.json`](updates.json) of <https://github.com/kappa-pi/EditBird>, which lists no release
-yet.
+The version in this repository is 1.0.0. The package from GitHub looks for new versions once a day
+in [`updates.json`](updates.json) of <https://github.com/kappa-pi/EditBird> and updates itself.
 
 ## Permissions
 
@@ -82,9 +81,12 @@ The same source gives the same bytes on every build.
 A release adds one entry to the `updates` list of [`updates.json`](updates.json) in the main branch.
 
 1. Set the version in `package.json`, `package-lock.json` and `src/manifest.json`, then run
-   `npm run build`. It prints the sha256 of each package.
-2. Publish a release tagged `v<version>` with `dist/editbird-<version>-github.xpi`.
-3. Add the entry and push it. `strict_min_version` is the one of `src/manifest.json`.
+   `npm run build`. It prints the sha256 of each package. Every package that is given out has a version
+   number of its own: the same number is never updated. Add the version to `CHANGELOG.md`.
+2. Publish a release tagged `v<version>` with `dist/editbird-<version>-github.xpi`. Publish it before
+   step 3, not as a draft.
+3. Add the entry and push it. `strict_min_version` is the one of `src/manifest.json`. A version
+   that asks for a new permission is installed only after the user agrees.
 
 ```json
 {

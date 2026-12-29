@@ -510,7 +510,7 @@ async function suite() {
     load(ul(items("abc", "def")) + p("x"));
     let ours = await shown("li", "abc");
     const inside = ours.map((e) => e.getAttribute("label"));
-    t.ok("menu: inside a list it has the list entries", ["Lists", "Level in", "Level out", "Restart at 1", "Continue numbering"].every((x) => inside.includes(x)), inside);
+    t.ok("menu: inside a list it has the list entries", ["Lists", "Increase list level", "Decrease list level", "Restart at 1", "Continue numbering"].every((x) => inside.includes(x)), inside);
     menu.hidePopup();
     await waitFor(() => menu.state === "closed", "the menu to close", 8000, 100);
     // the next menu, elsewhere, does not begin with what this one had
@@ -536,7 +536,7 @@ async function suite() {
     t.ok("menu: an entry changes the level", b.innerHTML === ul(li("abc" + made("ul", "circle", li("def")))) + p("x") && steps() === 1, [b.innerHTML, steps()]);
     ours = await shown("body > p", "x");
     const outside = ours.map((e) => e.getAttribute("label"));
-    t.ok("menu: outside a list it has none", !outside.includes("Lists") && !outside.includes("Level in") && outside.length > 0, outside);
+    t.ok("menu: outside a list it has none", !outside.includes("Lists") && !outside.includes("Increase list level") && outside.length > 0, outside);
     menu.hidePopup();
   });
 

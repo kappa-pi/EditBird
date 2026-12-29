@@ -75,7 +75,7 @@
     "message": "Short name"
   },
   "libraryWinShortHint": {
-    "message": "One word. It stands for the block when typed in a message."
+    "message": "One word. Typed in a message and followed by F3, it is replaced by the Quick Part."
   },
   "libraryWinCategory": {
     "message": "Category"
@@ -303,10 +303,10 @@
     "message": "A picture could not be taken along."
   },
   "libraryWinMsgNotReady": {
-    "message": "The message window does not answer."
+    "message": "The compose window does not answer."
   },
   "libraryWinMsgNoAnswer": {
-    "message": "The message window did not answer in time. Look in the message whether the text was inserted before you try again."
+    "message": "The compose window did not answer in time. Look in the message whether the text was inserted before you try again."
   },
   "libraryWinMsgNoSelection": {
     "message": "Select something in the message first."
@@ -366,7 +366,7 @@
     "message": "A linked picture has no size."
   },
   "libraryWinErrHiddenAddress": {
-    "message": "It loads a background picture, or a second version of a picture, from the internet. Such pictures cannot be kept."
+    "message": "It loads a background picture, or a second version of a picture, from the internet. Such pictures cannot be saved."
   },
   "libraryWinErrPictures": {
     "message": "It has more than 20 pictures."
@@ -390,7 +390,7 @@
     "message": "This Quick Part is no longer there."
   },
   "libraryWinErrOther": {
-    "message": "It cannot be kept."
+    "message": "It cannot be saved."
   },
   "libraryWinFileTooLarge": {
     "message": "The file is too large to be a file of Quick Parts."
@@ -414,7 +414,7 @@
     "message": "Message: $1"
   },
   "libraryWinWithoutAddress": {
-    "message": "The address of a background picture was left out of the block."
+    "message": "The address of a background picture was left out of the Quick Part."
   },
   "errorHiddenStyle": {
     "message": "A hidden element from another mail, such as a style, stands here. The change could not be undone, so it was not made. Take the element out in the window “HTML source”."

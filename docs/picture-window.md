@@ -206,6 +206,8 @@ escapes it.
 
 - New: the picture with its `<a>` goes into the first cell. When it was all that its paragraph held,
   the block takes the place of the paragraph; else it goes directly before the paragraph, and the text
+  stays. The break that ended the line of the picture goes when the caption is written, also with words behind it, so no
+  empty line stands between the block and the words. A break between words before and after the picture in one paragraph
   stays. Font and size of the second cell are those of the paragraph; what it does not declare is the
   font of Normal (the style, once it was changed; else what the message names for the text there; else none).
 - There is one already (`captionOf`): the block is written anew round the same picture. With `text`

@@ -200,7 +200,7 @@ async function suite() {
       + `<p>two <style>p{}</style><img src="${DATA}" width="40" style="display: none"></p>`);
     const answer = await csEval(win, "const before = await CS.sendCheck.presend(); return [before.pictures.length, await CS.sendCheck.size()]");
     const left = answer[0] - (answer[1].wrote ?? 0);
-    t.ok("Write the sizes says how many it wrote and left", answer[1].left === left && answer[1].ok === (left === 0), answer);
+    t.ok("Add the sizes says how many it wrote and left", answer[1].left === left && answer[1].ok === (left === 0), answer);
     t.note("sizes that are left: " + JSON.stringify(answer));
     closeAll();
   });

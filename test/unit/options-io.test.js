@@ -380,7 +380,7 @@ test("the section: export with its counts, the preview, the import and its resul
   assert.deepEqual(page.$$(".preview fieldset").map((f) => f.dataset.part), ["settings", "styles", "borderStyles", "blocks"]);
   assert.deepEqual(page.$$(".addresses li").map((li) => li.textContent), ["https://tracker.invalid/open.png"]);
   assert.equal(page.$$("section img, section b, section a[href]").length, 0, "names and addresses are text");
-  assert.ok(page.$(".preview").textContent.includes("Yours: \"Letter\". In the file: \"Letter\"."));
+  assert.ok(page.$(".preview").textContent.includes("Yours: “Letter”. In the file: “Letter”."));
   checkControls(page);
 
   const one = page.$("select[data-id^=\"one:styles\"]");
