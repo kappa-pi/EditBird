@@ -72,7 +72,9 @@
   }
 
   // ---- the look of the text at the caret, for "merge" ----
-  // Declared values only: what the message does not say, the pasted text gets from it anyway.
+  // Declared values only: what the message does not say, the pasted text gets from it anyway. shownPt is
+  // the size it then has here; it is not written, the columns of a table grow with it. roomPx is the width
+  // they can grow to.
   function lookAt(range) {
     const node = CS.state.typedIn(range);
     const found = {};
@@ -85,7 +87,16 @@
       found.color ??= CS.cssText.getProp(style, "color") ?? (font ? el.getAttribute("color") : null) ?? undefined;
       if (el === document.body) break;
     }
+    if (found.sizePt === undefined) found.shownPt = parseFloat(getComputedStyle(document.body).fontSize) * 0.75;
+    found.roomPx = roomAt(node.nodeType === 1 ? node : node.parentNode);
     return found;
+  }
+
+  // The width inside the cell, item or other box around the caret, in px. A table leaves the paragraph.
+  function roomAt(element) {
+    const box = element?.closest("td, th, li, blockquote, div, body") ?? document.body, style = getComputedStyle(box);
+    return ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+      .reduce((rest, side) => rest - (parseFloat(style[side]) || 0), box.getBoundingClientRect().width);
   }
 
   // For "keep source" in a table cell or list item: the text colour that it hands on, and the one the

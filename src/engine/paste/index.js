@@ -137,7 +137,7 @@
   function convert(clip, options, mode, warn) {
     const { window, target, place, keepUrls, pictureSizes } = options;
     const html = String(clip.html ?? "");
-    const { source } = CS.paste.detect(html);
+    const { source, named } = CS.paste.detect(html);
     const parts = CS.paste.split(html);
     if (isTooDeepToParse(parts.wrapped)) {
       if (mode !== "text") warn("too-deep", 1);
@@ -158,11 +158,13 @@
     const rules = CS.paste.officeCss.inline(body, parts.styleText, styles);
     unwrapMarked(body, styles, parts.marker);
 
-    const fromWord = source === "word" || (source === "office" && /mso-list|\bMso/.test(html));
+    const fromWord = source === "word" || (source === "office" && CS.paste.isFromWord(body, styles));
+    // A mail holds tables of other origin beside those of Word; a clip that Word names as its own does not.
+    const ownTable = (table) => named || source === "excel" || CS.paste.isWordTable(table, styles);
     if (source === "excel") CS.paste.excel(body, styles);
     else if (fromWord) {
-      CS.paste.word(body, styles, { lists: parts.lists, typed: options.lists === "typed", warn });
-    }
+      CS.paste.word(body, styles, { lists: parts.lists, typed: options.lists === "typed", warn, ownTable });
+    } else if (/mso-border[a-z-]*-alt/i.test(html)) CS.paste.trueBorders(body, styles);
     const hidden = CS.paste.clean.removeHidden(body, styles, { office: OFFICE_PROGRAMS.has(source) });
     if (hidden) warn("hidden-removed", hidden);
     const gone = CS.paste.clean.known(body, styles);
@@ -178,7 +180,9 @@
     if (mode === "merge") {
       const size = CS.paste.clean.commonSize(body, styles);
       CS.paste.clean.merge(body, styles, target);
-      if (size && (fromWord || source === "excel")) CS.paste.clean.widen(body, styles, Number(target?.sizePt) / size);
+      if (size && (fromWord || source === "excel")) {
+        CS.paste.clean.widen(body, styles, Number(target?.sizePt ?? target?.shownPt) / size, ownTable, target?.roomPx);
+      }
     } else {
       const font = new Map([...base].filter(([name]) => name === "font-family" || name === "font-size"));
       CS.paste.clean.fill(body, styles, font, source === "excel" ? ["th"] : []);

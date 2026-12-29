@@ -260,6 +260,52 @@ test("merge widens the tables of Word and Excel only", async () => {
   assert.deepEqual(merged(await file("made-word-tables.html"), 22), ["1000", "402", "372", "572", "172", "172"]);
 });
 
+test("merge: without a size in the message the columns grow to the size that it shows", async () => {
+  const clip = await real("excel-range");
+  const merged = (target) => {
+    const { html } = paste(clip, { mode: "merge", target });
+    return { html, widths: [...bodyOf(html).querySelectorAll("col")].map((col) => Number(col.getAttribute("width"))) };
+  };
+  const own = [176, 161, 59, 73, 66, 103, 88, 81];
+  const shown = merged({ shownPt: 22 });
+  assert.deepEqual(shown.widths, own.map((w) => 2 * w));
+  assert.doesNotMatch(shown.html, /font-size/);
+  for (const shownPt of [9, 11, 0, NaN, undefined]) assert.deepEqual(merged({ shownPt }).widths, own);
+  assert.deepEqual(merged({ sizePt: 11, shownPt: 22 }).widths, own);
+});
+
+test("a mail copied from the reading window: only the tables of Word and Outlook are read as theirs", () => {
+  const cells = "<td width=100 style='padding:0cm 5.4pt 0cm 5.4pt;font-size:11.0pt'><p class=MsoNormal>one</p></td><td width=50 style='font-size:11.0pt'><p class=MsoNormal>two</p></td>";
+  const clip = (table, row = "") => `<div class="WordSection1"><p class="MsoNormal" style="margin:0cm;font-size:11.0pt">Dear all</p><table ${table}><tr ${row}>${cells}</tr></table></div>`;
+  const widths = (html, options) => {
+    const { html: result, warnings } = paste(html, options);
+    assert.deepEqual(warnings, []);
+    return [...tablesOf(bodyOf(result)), ...cellsOf(bodyOf(result))];
+  };
+  const large = { mode: "merge", target: { sizePt: 22 } };
+  for (const [table, row] of [["class=MsoNormalTable", ""], ["class='MsoTableGrid'", ""], ["", "style='mso-yfti-irow:0'"], ["style='mso-yfti-tbllook:1184'", ""]]) {
+    assert.deepEqual(widths(clip(table, row)), ["150", "86", "50"], table + row);
+    assert.deepEqual(widths(clip(table, row), large), ["300", "172", "100"], table + row);
+  }
+  // A table of a web page in the same mail: its widths are without the padding, and nothing widens it.
+  assert.deepEqual(widths(clip("class=offer")), [null, "100", "50"]);
+  assert.deepEqual(widths(clip("width=150"), large), ["150", "100", "50"]);
+  // A clip that names Word as its program holds only tables of Word.
+  assert.deepEqual(widths(WORD(clip(""))), ["150", "86", "50"]);
+  // Without any class the rows still say who wrote the table.
+  const bare = "<table><tr style='mso-yfti-irow:0'><td width=100 style='font-size:11.0pt'>one</td></tr></table>";
+  assert.equal(CS.paste.detect(bare).source, "office");
+  assert.deepEqual(widths(bare, large), ["200", "200"]);
+});
+
+test("the true line width counts in every clip that states it", () => {
+  const clip = "<table><tr><td style='border:solid #000 1.0pt;mso-border-alt:solid #000 .5pt'>x</td></tr></table>";
+  assert.equal(CS.paste.detect(clip).source, "office");
+  for (const mode of ["keep", "merge"]) {
+    assert.equal(CS.paste.officeCss.borderSides(styleOf(bodyOf(paste(clip, { mode }).html).querySelector("td"))).top, ".5pt solid #000000");
+  }
+});
+
 test("a width never leaves the numbers", async () => {
   const widths = (html, sizePt) => {
     const result = paste(html, { mode: "merge", target: { sizePt } }).html;
@@ -289,4 +335,162 @@ test("a cell does not repeat what its row says or what changes nothing", async (
   for (const text of ["a-b", "13/06/2026", "1 200"]) {
     assert.equal(styleOf(row(`<tr><td>${text}</td><td>x</td></tr>`).cells[0]).get("white-space"), "nowrap", text);
   }
+});
+
+// ---- mails that classic Outlook wrote (test/clips/real-outlook-*), as a selection copied from the reading window ----
+const outlook = (name) => file(`real-outlook-${name}.html`);
+const cut = (text, from, to) => text.slice(text.indexOf(from), text.lastIndexOf(to) + to.length);
+// The same after a web mail: classes renamed, or gone.
+const renamed = (html) => html.replace(/class="(Mso\w+)"/g, 'class="x_$1"');
+const classless = (html) => html.replace(/ class="Mso\w+"/g, "");
+const TARGET = { fontFamily: "Georgia", sizePt: 13, color: "#1f497d" };
+
+test("tables of an Outlook mail are told as Outlook's, also from the selection alone and with renamed classes", async () => {
+  const page = await outlook("tables");
+  const selection = cut(page, "<table", "</table>");
+  assert.doesNotMatch(selection, /mso-/);
+  assert.deepEqual(CS.paste.detect(page), { source: "word", hasStyle: true, named: true });
+  const styles = CS.paste.officeCss.createStyles();
+  for (const clip of [selection, renamed(selection), classless(selection)]) {
+    assert.deepEqual(CS.paste.detect(clip), { source: "word", hasStyle: false, named: false });
+    const tables = [...bodyOf(clip).querySelectorAll("table")];
+    assert.deepEqual(tables.map((table) => CS.paste.isWordTable(table, styles)), [true, true, true]);
+  }
+  for (const mode of ["keep", "merge"]) {
+    const { html, warnings } = paste(selection, { mode, target: TARGET });
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(CS.out.lintHtml(html, { window }).filter((f) => f.severity === "error"), []);
+    assert.equal(paste(renamed(selection), { mode, target: TARGET }).html, html);
+    assert.equal(paste(classless(selection), { mode, target: TARGET }).html, html);
+    const body = bodyOf(html);
+    // 147 px less the padding of 2 x 5.4 pt; the table with its lines of 1 pt
+    assert.deepEqual(tablesOf(body), ["446", "244", "244"]);
+    const [table] = body.querySelectorAll("table");
+    assert.deepEqual([...table.rows].map((tr) => tr.cells.length), [3, 3, 3, 2, 3, 2]);
+    assert.deepEqual([...table.rows[0].cells].map((c) => c.getAttribute("width")), ["133", "133", "133"]);
+    const line = "1.0pt solid #000000";
+    assert.deepEqual(CS.paste.officeCss.borderSides(styleOf(table.rows[0].cells[0])), { top: line, right: line, bottom: line, left: line });
+    assert.equal(CS.paste.officeCss.borderSides(styleOf(table.rows[5].cells[1])).bottom, "2.25pt double #ff0000");
+    assert.deepEqual([0, 2, 3, 4].map((i) => styleOf(table.rows[i].cells[0]).get("background-color")), ["#2f5597", "#dae3f3", "#fff2cc", "#e2f0d9"]);
+    assert.equal(colorOf([...table.rows[0].cells[0].querySelectorAll("*")].at(-1)), "#ffffff");
+  }
+  // The page brings the size of its text, so its tables grow; the selection does not say one.
+  const large = { mode: "merge", target: { sizePt: 24 } };
+  assert.deepEqual(tablesOf(bodyOf(paste(page, large).html)), ["892", "488", "488"]);
+  assert.deepEqual(tablesOf(bodyOf(paste(selection, large).html)), ["446", "244", "244"]);
+});
+
+test("one of the two signs of a Word cell alone does not make a web table Word's", async () => {
+  const cell = (style) => `<table><tr><td width=200 style="${style}">x</td></tr></table>`;
+  for (const style of ["border: 1px solid windowtext; padding: 4px", "border: 1px solid #000; padding: 0cm 5.4pt 0cm 5.4pt",
+    "border: 1px solid windowtext; padding: 0cm 5.4pt 3pt", "color: windowtext; padding: 0cm 5.4pt"]) {
+    assert.equal(CS.paste.detect(cell(style)).source, "other", style);
+  }
+  for (const style of ["border:solid windowtext 1.0pt;padding:0in 5.4pt 0in 5.4pt", "padding: 0cm 5.4pt; border-width: 1pt; border-top: 1pt solid windowtext;"]) {
+    assert.equal(CS.paste.detect(cell(style)).source, "word", style);
+  }
+  assert.equal(CS.paste.detect("<p>border: windowtext; padding: 0cm 5.4pt</p><table><tr><td>x</td></tr></table>").source, "other");
+});
+
+// One line for each item: its text, its mark, how many lists it stands in and its left margin.
+const outline = (body) => [...body.querySelectorAll("li")].map((li) => {
+  let depth = 0;
+  for (let node = li.parentElement; node; node = node.parentElement) if (node.matches("ul, ol")) depth += 1;
+  const own = [...li.childNodes].filter((node) => !node.matches?.("ul, ol")).map((node) => node.textContent).join("").trim();
+  const margin = (styleOf(li).get("margin-left") ?? "").replace(/^0pt$/, "");
+  return `${own}|${styleOf(li.parentElement).get("list-style-type") ?? li.parentElement.localName}|${depth}|${margin}`;
+});
+
+test("lists of an Outlook mail keep their marks and levels", async () => {
+  const page = await outlook("lists");
+  const selection = cut(page, "<ol", "</ol>");
+  assert.deepEqual([CS.paste.detect(page).source, CS.paste.detect(selection).source, CS.paste.detect(renamed(selection)).source], ["word", "word", "office"]);
+  for (const clip of [page, selection, renamed(selection)]) {
+    for (const mode of ["keep", "merge"]) {
+      const { html, warnings } = paste(clip, { mode, target: TARGET });
+      assert.deepEqual(warnings, []);
+      assert.deepEqual(CS.out.lintHtml(html, { window }), []);
+      const body = bodyOf(html);
+      assert.equal(CS.list.read(body).valid, true);
+      assert.deepEqual(outline(body), ["First step|decimal|1|", "Second step|decimal|1|", "Third step|decimal|1|", "Apples|disc|1|", "Pears|disc|1|",
+        "Level one|decimal|1|", "Level two|lower-alpha|2|", "Level three|lower-roman|3|", "Level two again|lower-alpha|2|", "Level one again|decimal|1|",
+        "a bullet below a number|circle|1|36pt"]);
+    }
+  }
+});
+
+test("a list directly in a list, without an item before it, keeps its marks and its level", () => {
+  for (const [html, lines] of [
+    ['<ol start="2" type="1"><ul type="circle"><li>a</li></ul></ol>', ["a|circle|1|36pt"]],
+    ['<ul><ol type="a"><li>a</li><li>b</li></ol></ul>', ["a|lower-alpha|1|36pt", "b|lower-alpha|1|36pt"]],
+    ['<ol start="2"><ol type="a"><li>a</li></ol></ol>', ["a|lower-alpha|1|36pt"]],
+    ['<ol start="4"><!-- x --> <ol type="a"><li>a</li></ol><li>four</li><li>five</li></ol>', ["a|lower-alpha|1|36pt", "four|ol|1|", "five|ol|1|"]],
+    ['<ol><ol type="a"><ol type="i"><li>a</li></ol></ol></ol>', ["a|lower-roman|1|72pt"]],
+    ['<ol><ul type="circle"><li>a</li></ul><ol type="a"><li>b</li></ol><li>c</li></ol>', ["a|circle|1|36pt", "b|lower-alpha|1|36pt", "c|ol|1|"]],
+    // Without a kind of its own a bullet follows its level.
+    ["<ul><ul><li>a<ul><li>b</li></ul></li></ul></ul>", ["a|circle|1|36pt", "b|square|2|"]],
+    ["<ol><li>one</li><ul><ol type='i'><li>a</li></ol></ul><li>two</li></ol>", ["one|ol|1|", "a|lower-roman|2|36pt", "two|ol|1|"]],
+    // What was right stays as it was.
+    ["<ol><li>one</li><ul type='circle'><li>a</li></ul><li>two</li></ol>", ["one|ol|1|", "a|circle|2|", "two|ol|1|"]],
+    ["<ol style='margin-left:18pt'><ul type='circle'><li style='margin-left:6pt'>a</li></ul></ol>", ["a|circle|1|60pt"]],
+  ]) {
+    for (const mode of ["keep", "merge"]) {
+      const { html: result, warnings } = paste(html, { mode });
+      assert.deepEqual(warnings, [], html);
+      assert.deepEqual(CS.out.lintHtml(result, { window }), [], html);
+      assert.deepEqual(outline(bodyOf(result)), lines, html);
+      assert.equal(CS.list.read(bodyOf(result)).valid, true);
+    }
+  }
+  const [four] = [...bodyOf(paste('<ol start="4"><ol type="a"><li>a</li></ol><li>four</li></ol>').html).querySelectorAll("li")].slice(1);
+  assert.equal(four.getAttribute("value"), "4");
+  const rtl = bodyOf(paste('<ol dir="rtl" style="color:#c00000"><ul type="circle"><li>a</li></ul></ol>').html);
+  assert.equal(rtl.querySelector("ul").getAttribute("dir"), "rtl");
+  assert.equal(styleOf(rtl.querySelector("li")).get("margin-right"), "36pt");
+  assert.equal(colorOf(rtl.querySelector("li")), "#c00000");
+});
+
+test("merge: a table grows no wider than its place, and its columns keep their shares", async () => {
+  const merged = async (name, target) => {
+    const body = bodyOf(paste(await real(name), { mode: "merge", target }).html);
+    return { table: Number(tablesOf(body)[0]), cols: [...body.querySelectorAll("col")].map((c) => Number(c.getAttribute("width"))), cells: cellsOf(body).slice(0, 4).map(Number) };
+  };
+  const own = [176, 161, 59, 73, 66, 103, 88, 81], total = 807;
+  const { cols } = await merged("excel-range", { shownPt: 12.75, roomPx: 874 });
+  assert.ok(cols.reduce((a, b) => a + b, 0) <= 874 && cols.reduce((a, b) => a + b, 0) > 874 - cols.length);
+  cols.forEach((w, i) => assert.ok(Math.abs(w / own[i] - 874 / total) < 0.02, `${w}`));
+  // Enough room: as without a limit. Less than the table has: its own width.
+  assert.deepEqual((await merged("excel-range", { sizePt: 22, roomPx: 5000 })).cols, own.map((w) => 2 * w));
+  for (const roomPx of [807, 300, 1]) assert.deepEqual((await merged("excel-range", { sizePt: 22, roomPx })).cols, own);
+  for (const roomPx of [0, -5, NaN, undefined]) assert.deepEqual((await merged("excel-range", { sizePt: 22, roomPx })).cols, own.map((w) => 2 * w));
+  assert.equal((await merged("word-table", { sizePt: 22, roomPx: 700 })).table, 700);
+  assert.equal((await merged("word-table", { sizePt: 22, roomPx: 500 })).table, 517);
+  // A table in a table grows as the one around it.
+  const inner = "<table class=MsoNormalTable><tr><td width=100 style='font-size:11.0pt'>in</td></tr></table>";
+  const clip = WORD(`<table class=MsoNormalTable><tr><td width=400 style='font-size:11.0pt'>${inner}</td></tr></table>`);
+  assert.deepEqual(tablesOf(bodyOf(paste(clip, { mode: "merge", target: { sizePt: 22, roomPx: 600 } }).html)), ["600", "150"]);
+});
+
+test("only a property says that Word wrote a clip, not its words", () => {
+  const table = "<table width=300><tr><td width=300 style='padding:0 10pt;font-size:10pt'>x</td></tr></table>";
+  for (const words of ["mso-yfti-irow", "mso-list", "MsoNormal"]) {
+    const { html, source } = paste(`<p style='mso-margin-top-alt:auto'>about ${words}</p>${table}`, { mode: "merge", target: { sizePt: 20 } });
+    assert.equal(source, "office");
+    assert.doesNotMatch(html, /<p[^>]*margin/, words);
+    assert.deepEqual(tablesOf(bodyOf(html)), ["300"], words);
+  }
+  for (const mark of ["<p style='mso-list:l0 level1 lfo1'>x</p>", "<p class='a MsoNormal' style='mso-margin-top-alt:auto'>x</p>"]) {
+    assert.match(paste(mark).html, /margin-top: 0pt/, mark);
+  }
+});
+
+test("the true width of a line counts only for a line of the same style", () => {
+  const top = (style) => CS.paste.officeCss.borderSides(styleOf(bodyOf(paste(`<table><tr><td style='${style}'>x</td></tr></table>`).html).querySelector("td"))).top;
+  assert.equal(top("border:solid #333 1.0pt;mso-border-alt:double #333 1.5pt"), "1.0pt solid #333333");
+  assert.equal(top("border:dashed #333 1.0pt;mso-border-alt:solid #333 .5pt"), "1.0pt dashed #333333");
+  assert.equal(top("border:dashed #333 1.0pt;mso-border-alt:dashed #333 .5pt"), ".5pt dashed #333333");
+  // A line that only Word has, or none named: the width still counts.
+  assert.equal(top("border:dashed #333 1.0pt;mso-border-alt:dash-small-gap #333 .5pt"), ".5pt dashed #333333");
+  assert.equal(top("border:dashed #333 1.0pt;mso-border-alt:#333 .5pt"), ".5pt dashed #333333");
+  assert.equal(top("border:dashed #333 1.0pt;mso-border-alt:#333 .5pt;mso-border-top-alt:solid #333 .25pt"), "1.0pt dashed #333333");
 });

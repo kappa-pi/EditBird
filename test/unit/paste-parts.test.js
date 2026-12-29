@@ -28,6 +28,8 @@ test("detect names the program that wrote the clip", async () => {
   assert.equal(CS.paste.detect('<p style="mso-margin-top-alt:auto">x</p>').source, "office");
   assert.equal(CS.paste.detect("<p>x</p>").source, "other");
   assert.equal(CS.paste.detect("<p>x</p>").hasStyle, false);
+  assert.equal(CS.paste.detect(meta("Word.Document")).named, true);
+  assert.equal(CS.paste.detect('<p class="MsoNormal">x</p>').named, false);
   assert.equal((await readClip("word")).html.startsWith("Version:"), true);
   for (const name of ["word", "excel"]) {
     assert.equal(CS.paste.detect(await received(name)).source, name);

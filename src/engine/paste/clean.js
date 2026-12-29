@@ -110,6 +110,61 @@
     else unwrap(element);
   }
 
+  const LEVEL_PT = 36;
+  const BULLETS = ["disc", "circle", "square"];
+  const HANDED_ON = /^(font-|color$|line-height$|mso-line-height-|text-align$|direction$)/;
+  const points = (map, name) => Math.max(0, CS.cssText.toPt(map.get(name) ?? "") ?? 0);
+
+  // The lists that stand directly in a list before anything else in it.
+  function leading(list) {
+    const found = [];
+    for (const node of list.childNodes) {
+      if (node.nodeType === 8 || (node.nodeType === 3 && isSpace(node.data))) continue;
+      if (node.nodeType !== 1 || !node.matches("ul, ol")) break;
+      found.push(node);
+    }
+    return found;
+  }
+
+  // Outlook writes an item without one above it as a list directly in a list. An item around the inner
+  // list would be a line of its own in Word, with a number, whatever its style says. So the inner list
+  // comes out, before the outer one, and its items keep their place as a margin, as in
+  // paste/word-lists.js.
+  function liftLists(body, styles) {
+    const lists = [...body.querySelectorAll("ul, ol")];
+    const lifted = new Set(lists.flatMap(leading));
+    if (!lifted.size) return;
+    // The bullet that a list has from its level alone is said before the level changes.
+    for (const list of lists) {
+      if (list.localName !== "ul" || list.hasAttribute("type") || styles.of(list).has("list-style-type")) continue;
+      const around = [];
+      for (let node = list; node !== body; node = node.parentElement) if (node.matches("ul, ol")) around.push(node);
+      if (around.some((one) => lifted.has(one))) list.setAttribute("type", BULLETS[Math.min(around.length, 3) - 1]);
+    }
+    // Inner lists first: one that stands two levels in comes out twice.
+    for (const outer of lists.reverse()) {
+      for (const list of leading(outer)) {
+        // What the inner list has from the outer one goes with it.
+        for (const name of ["dir", "lang"]) {
+          if (outer.hasAttribute(name) && !list.hasAttribute(name)) list.setAttribute(name, outer.getAttribute(name));
+        }
+        const above = styles.of(outer);
+        const own = styles.of(list);
+        for (const [name, value] of above) if (HANDED_ON.test(name) && !own.has(name)) own.set(name, value);
+        const rtl = list.closest("[dir]")?.getAttribute("dir").toLowerCase() === "rtl";
+        const side = rtl ? "margin-right" : "margin-left";
+        const further = LEVEL_PT + points(above, side);
+        for (const item of list.children) {
+          if (item.localName !== "li") continue;
+          const map = styles.of(item);
+          map.set(side, CS.cssText.fmtPt(points(map, side) + further));
+        }
+        outer.before(list);
+      }
+      if (!outer.firstElementChild && isSpace(outer.textContent)) outer.remove();
+    }
+  }
+
   // An item outside a list is as harmful as an element off the list, and with the caret in an item the
   // editor never comes back from a list that holds text without an item.
   function completeLists(body) {
@@ -161,6 +216,7 @@
       else if (styles.of(element).size) rename(element, isBlock(element) ? "div" : "span", styles);
       else unwrap(element);
     }
+    liftLists(body, styles);
     completeLists(body);
     return gone;
   }
@@ -460,16 +516,40 @@
   // 36pt over 9pt. Above it the size that was read is not that of the text.
   const MAX_WIDEN = 4;
 
+  // The width in px that an element has in its style or its attribute, else 0.
+  const pixels = (element, map) => Number(/^([\d.]+)px$/.exec(map.get("width") ?? "")?.[1]
+    ?? /^\d+$/.exec(element.getAttribute("width") || "")?.[0]) || 0;
+
+  // The width in px that a table says it has: its own, else that of its columns or of its widest row.
+  function saidWidth(table, styles) {
+    const own = (what) => [...table.querySelectorAll(what)].filter((element) => element.closest("table") === table);
+    const sum = (list) => list.reduce((a, b) => a + b, 0);
+    const padding = (map) => sum(["padding-left", "padding-right"].map((name) => CS.cssText.toPt(map.get(name) ?? "") ?? 0)) * PX_PER_PT;
+    return pixels(table, styles.of(table)) || Math.max(
+      sum(own("col").map((col) => pixels(col, styles.of(col)) * Math.max(1, parseInt(col.getAttribute("span"), 10) || 1))),
+      ...own("tr").map((tr) => sum([...tr.cells].map((cell) => pixels(cell, styles.of(cell)) + padding(styles.of(cell))))),
+    );
+  }
+
   // Merge with larger text: the columns grow with it. Else the longest words push some of them wider
-  // and the others get less.
-  function widen(body, styles, factor) {
+  // and the others get less. chosen(table): whether the table takes part. room: the width in px of the
+  // place; no table grows beyond it, and one in another grows as that one does.
+  function widen(body, styles, factor, chosen, room) {
     if (!(factor > 1 && factor <= MAX_WIDEN)) return;
+    const factors = new Map();
+    for (const table of [...body.querySelectorAll("table")].filter(chosen)) {
+      let around = table.parentElement.closest("table");
+      while (around && !factors.has(around)) around = around.parentElement.closest("table");
+      const most = room > 0 ? room / saidWidth(table, styles) : factor;
+      factors.set(table, factors.get(around) ?? (most < factor ? most : factor));
+    }
     for (const element of body.querySelectorAll("table, col, colgroup, td, th")) {
+      const times = factors.get(element.closest("table"));
+      if (!(times > 1)) continue;
       const map = styles.of(element);
-      const width = /^([\d.]+)px$/.exec(map.get("width") ?? "")?.[1]
-        ?? /^\d+$/.exec(element.getAttribute("width") || "")?.[0];
-      if (!(Number(width) > 0)) continue;
-      const wider = Math.round(Number(width) * factor);
+      const width = pixels(element, map);
+      if (!(width > 0)) continue;
+      const wider = times < factor ? Math.floor(width * times) : Math.round(width * times);
       if (!Number.isSafeInteger(wider)) continue;
       element.setAttribute("width", String(wider));
       map.set("width", `${wider}px`);

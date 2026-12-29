@@ -4,7 +4,7 @@
 
 // CS.paste.word: what only Word clips need. Works on the elements of an inert document and on
 // the style maps of CS.paste.officeCss. Needs css-text.js, paste/office-css.js and
-// paste/word-lists.js loaded first.
+// paste/word-lists.js loaded first, and paste/detect.js.
 (function (CS) {
   "use strict";
 
@@ -140,8 +140,26 @@
     return points === null ? null : points * PX_PER_PT;
   };
 
-  // Word's cell width includes the padding; in HTML the padding comes on top of it.
-  function cell(element, table, styles, body) {
+  const hasWordClass = (element) => /(^|\s)Mso/.test(element.getAttribute("class") || "");
+
+  // Word and Outlook give every table that they write a class of theirs, and its rows a place in the
+  // table style; where both are gone, the cells tell. A mail can hold other tables besides: those of a
+  // web page or of another program.
+  function isWordTable(table, styles) {
+    if (hasWordClass(table)) return true;
+    const own = (what) => [...table.querySelectorAll(what)].filter((element) => element.closest("table") === table);
+    return [table, ...own("tr")].some((element) => [...styles.of(element).keys()].some((name) => name.startsWith("mso-yfti-")))
+      || own("td, th").some((cell) => CS.paste.isWordCell(cell.getAttribute("style") || ""));
+  }
+
+  // Whether an element of a clip that names no program was written by Word: by its class, its place in a
+  // list or its table. The visible text says nothing.
+  const isFromWord = (body, styles) => [...body.querySelectorAll("*")].some((element) => hasWordClass(element)
+    || styles.of(element).has("mso-list") || (element.localName === "table" && isWordTable(element, styles)));
+
+  // Word's cell width includes the padding; in HTML the padding comes on top of it. own: Word wrote
+  // the table.
+  function cell(element, table, styles, body, own) {
     const map = styles.of(element);
     const alt = CS.cssText.splitValue(styles.of(table).get("mso-padding-alt") ?? "");
     if (alt.length && !["top", "right", "bottom", "left"].some((s) => map.has(`padding-${s}`))) {
@@ -150,7 +168,7 @@
       }
     }
     const total = pxOf(element.getAttribute("width")) ?? pxOf(map.get("width"));
-    if (total !== null) {
+    if (total !== null && own) {
       const padding = ((ptOf(map.get("padding-left")) ?? 0) + (ptOf(map.get("padding-right")) ?? 0))
         * PX_PER_PT;
       const width = Math.max(1, Math.round(total - padding));
@@ -186,41 +204,47 @@
     return Math.max(0, ...sums) || null;
   }
 
-  function tables(body, styles) {
+  function tables(body, styles, ownTable) {
     for (const table of body.querySelectorAll("table")) {
       table.setAttribute("cellspacing", "0");
       const map = styles.of(table);
+      const own = ownTable(table);
       map.set("border-collapse", "collapse");
-      const total = table.hasAttribute("width") || map.has("width") ? null : fullWidth(table, styles);
+      const total = !own || table.hasAttribute("width") || map.has("width") ? null : fullWidth(table, styles);
       if (total !== null) {
         table.setAttribute("width", String(Math.round(total)));
         map.set("width", `${Math.round(total)}px`);
       }
       for (const element of table.querySelectorAll("td, th")) {
-        if (element.closest("table") === table) cell(element, table, styles, body);
+        if (element.closest("table") === table) cell(element, table, styles, body, own);
       }
     }
   }
 
   const STYLE_WORD = /\b(none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)\b/i;
+  const styleWord = (line) => STYLE_WORD.exec(line)?.[1].toLowerCase();
   const ALT_BORDER = /^mso-(border(?:-(?:top|right|bottom|left))?)(-(?:width|style|color))?-alt$/;
 
   // Word rounds thin lines up for browsers (1.0pt) and keeps the true width in mso-border-alt (.5pt).
   // A side without a line stays without one: the cell beside it draws the line. A double line keeps
-  // the width of the whole, because the other one is that of a single stroke.
+  // the width of the whole, because the other one is that of a single stroke. A width given for another
+  // kind of line than the one written is not used; one given for a line that only Word has is.
   function trueBorders(body, styles) {
     const { borderSides, writeBorders, expand } = CS.paste.officeCss;
     for (const element of body.querySelectorAll("*")) {
       const map = styles.of(element);
       const given = new Map();
+      const open = new Set(); // the sides whose true line names no style that others know
       for (const [name, value] of map) {
         const m = ALT_BORDER.exec(name);
         if (!m) continue;
-        const whole = m[2] || STYLE_WORD.test(value) ? value : `${value} solid`;
-        for (const [longhand, v] of expand(m[1] + (m[2] ?? ""), whole)) {
+        const says = m[2] || STYLE_WORD.test(value);
+        for (const [longhand, v] of expand(m[1] + (m[2] ?? ""), says ? value : `${value} solid`)) {
           given.delete(longhand);
           given.set(longhand, v);
         }
+        if (m[2] && m[2] !== "-style") continue;
+        for (const side of m[1] === "border" ? ["top", "right", "bottom", "left"] : [m[1].slice(7)]) open[says ? "delete" : "add"](side);
       }
       const drawn = given.size ? borderSides(map) : null;
       const real = drawn && borderSides(given);
@@ -228,6 +252,7 @@
       for (const side of Object.keys(drawn)) {
         const width = /^[\d.]+pt(?= )/.exec(real[side])?.[0];
         if (!width || drawn[side] === "none" || /\bdouble\b/.test(drawn[side])) continue;
+        if (!open.has(side) && styleWord(real[side]) !== styleWord(drawn[side])) continue;
         drawn[side] = `${width} ${drawn[side].replace(/^(?:[\d.]+[a-z]*|thin|medium|thick) /, "")}`;
       }
       writeBorders(map, drawn, false);
@@ -259,7 +284,8 @@
     }
   }
 
-  // options: lists (the @list rules of the clip), typed (keep every list as text), warn(id, n).
+  // options: lists (the @list rules of the clip), typed (keep every list as text), warn(id, n),
+  // ownTable(table) (whether Word wrote this table; without it, all of them).
   CS.paste.word = function (body, styles, options) {
     const rules = options?.lists || {};
     trueBorders(body, styles);
@@ -268,6 +294,9 @@
     const typed = typedLists(body, styles, rules);
     if (failed && typed) options.warn?.("lists-typed", typed);
     margins(body, styles);
-    tables(body, styles);
+    tables(body, styles, options?.ownTable ?? (() => true));
   };
+  CS.paste.isWordTable = isWordTable;
+  CS.paste.isFromWord = isFromWord;
+  CS.paste.trueBorders = trueBorders;
 })((globalThis.CS = globalThis.CS || {}));

@@ -8,7 +8,7 @@ that follows `docs/output-rules.md`. It is synchronous, has no side effects and 
 ```js
 const result = CS.paste.run(
   { html, plain, rtf, files: [{ name, type, dataUrl }] },
-  { window, mode: "keep", target: { fontFamily, sizePt, color }, lists, keepUrls, pictureSizes },
+  { window, mode: "keep", target: { fontFamily, sizePt, color, shownPt, roomPx }, lists, keepUrls, pictureSizes },
 );
 // { html, source, mode, warnings: [{ id, count }], pictures: [{ index, status }], cells }
 ```
@@ -17,7 +17,7 @@ const result = CS.paste.run(
 |---|---|
 | `window` | the window whose `DOMParser` and sanitiser are used |
 | `mode` | `keep` (default), `merge` or `text` |
-| `target` | used by `merge`: the font of the message |
+| `target` | used by `merge`: the font of the message. `shownPt`: the size its text is shown in when it names none; it is not written, only the columns of a table grow with it. `roomPx`: the width of the place in px; no table grows beyond it |
 | `lists` | `real` (default): Word lists become `<ul>` and `<ol>`; `typed`: they stay text |
 | `keepUrls` | array or `Set` of addresses the sanitiser keeps as they are |
 | `pictureSizes` | `Map` or object: picture address to `{ width, height }` in px, for pictures without a size in the clip |
@@ -48,7 +48,12 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    alone gets the replacements of `CS.out.fontStack`.
 3. **Word** (`word.js`, `word-lists.js`). List paragraphs become real lists (see below). Items of
    a real list are left alone. Paragraphs have both margins. Table widths are reduced by the cell
-   padding and the font is repeated on each cell.
+   padding and the font is repeated on each cell. Lines have the width of `mso-border-alt`, which is the
+   one Word shows, in every clip that has this property for a line of the same style. Mail that Outlook
+   wrote, copied from the reading window, names no program. Its text is read as Word's. So is each table
+   in it with a class `Mso...`, an `mso-yfti-` property, or a cell with a `windowtext` line and the
+   padding `0cm 5.4pt`: Word and Outlook write these, and the last one stays where a web mail has renamed
+   the classes. The widths of other tables in it stay.
 4. **Excel** (`excel.js`). Column widths and row heights go onto the cells, hidden rows and
    columns are removed, merged cells are kept, numbers are aligned as Excel shows them. One single
    cell becomes a piece of text with the font of the cell.
@@ -64,8 +69,14 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
 7. **Mode** (`clean.js`). First a paragraph or `<div>` with a border becomes a table of one cell
    with that border, padding and fill, marked `data-cs-style="box"`. `keep` fills a missing font from `MsoNormal` (Word) or from
    the `td` rule (Excel, header cells too), but not on headings. `merge` removes family, size and colour and sets
-   those of `target` on every block and cell; bold, italic, fills and borders stay, and text on a
-   fill of the clip keeps the colour it has there. `text` uses `text/plain` only (Excel columns are
+   those of `target` on every block and cell, also from single words with a size of their own; bold,
+   italic, fills and borders stay, and text on a fill of the clip keeps the colour it has there. In larger
+   text the columns of Word and Excel tables grow, up to four times, so that they keep their shares, but
+   not beyond the width of the place: the message, or the cell or list item with the caret. There, a
+   column whose text no longer fits on its line takes a little from the others. A table
+   that is wider in the clip keeps its width. Without a size in the clip nothing grows: a selection from a
+   displayed Outlook mail names none, because its style sheet does not come with it.
+   `text` uses `text/plain` only (Excel columns are
    tabs), drops one line end at the end, and skips steps 2 to 9.
 8. **Clean** (`clean.js`). Comments, Office elements and attributes, classes, `mso-*` properties
    except `mso-line-height-rule` and empty spans are removed; `mso-line-height-alt` stays where it is the per cent of
@@ -88,6 +99,9 @@ cannot undo an insertion with most of it loose between blocks:
 - `dt`, `dd`, `figcaption` and `legend` become paragraphs, a `dd` indented by 30pt. A bold term stays
   bold.
 - A list item outside a list gets a `<ul>`; a list with bare content gets an item around it.
+- A list directly in a list, with no item before it (Outlook writes an item without one above it so), comes
+  out before the outer list. It keeps its marks and gets 36pt of left margin for the level. An item around
+  it would be a line of its own in Word 16, with a number, whatever `list-style-type` says.
 - Every other element goes and its content stays.
 
 If a step fails, the result is the sanitised fragment, brought into the output form when that
@@ -158,9 +172,9 @@ window is converted like any other clip.
 
 | Source | Mode without a choice | Key in `settings` |
 |---|---|---|
-| Word | keep | `pasteWord` |
+| Word, and mail that Word or classic Outlook wrote | keep | `pasteWord` |
 | Excel | keep | `pasteExcel` |
-| web pages, mail, PowerPoint, other | merge | `pasteOther` |
+| web pages, other mail, PowerPoint, other | merge | `pasteOther` |
 
 `merge` takes the declared font family, size and colour around the caret.
 
@@ -301,10 +315,15 @@ of output, run the tool again and read the difference.
 - A colour that lets the ground through is mixed with white, also on a coloured cell.
 - `keep` in a table cell or list item with a text colour of its own, in a message that sets no text colour:
   text without a colour takes the colour of that cell or item, and a black written by Word or Excel stays
-  black, because the default colour of a message cannot be written as a value.
+  black. No value stands for the default colour everywhere (measured in Betterbird 153 and Word 16):
+  `windowtext` is black in the dark editor, `initial` too, and Word does not read `initial`;
+  `color-scheme: light dark` with `windowtext` turns light under a dark system also where the message is
+  shown on white, or on a light fill, and cannot be read there.
 - `merge` gives headings the size of the message.
 - A line height "at least" has no counterpart and is dropped.
-- Large tables give large messages: 300 to 350 bytes of HTML per Excel cell.
+- Large tables give large messages: about 160 bytes of HTML per Excel cell in a sheet of 1,200 plain cells (with
+  `merge` about 90 in a message that names no font, about 170 in one that names font, size and colour), about
+  270 in a small range with fills and lines.
 - The result of the `fallback` step is sanitised but may break some output rules.
 - A picture of a received message (`mailbox:`, `imap:`) keeps its address, as with the mail program's own
   paste. That address is not turned into a part of the message: the recipient does not see the picture, and

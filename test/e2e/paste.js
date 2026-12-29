@@ -1032,7 +1032,7 @@ async function suite() {
   async function put(clip, mode, source, within = () => {}) {
     const win = await freshWin(), d = editorDoc(win);
     fixture(win, source);
-    within(d);
+    await within(d);
     caretAt(d, "beta", 0);
     const was = new Set(d.body.querySelectorAll("*")), before = html(win);
     await run(win, "paste.next", { mode });
@@ -1082,9 +1082,89 @@ async function suite() {
       const { fresh } = await put("real-word-table", mode, NARROW);
       const is = shares([...fresh("table")[0].rows[0].cells]), should = [113, 170, 94, 132].map((w) => w / 509);
       t.ok(`Word table in a narrow cell, ${mode}: its columns keep their shares`, near(is, should), `${round(should)} -> ${round(is)}`);
-      const range = await put("real-excel-range", mode, `<p style="${BLUE}">alpha beta</p>`);
+      let size;
+      // A window in which the grown table has room: 807 px in 11 pt are 954 px in 13 pt.
+      const range = await put("real-excel-range", mode, `<p style="${BLUE}">alpha beta</p>`, async (doc) => {
+        const chrome = doc.defaultView.browsingContext.topChromeWindow;
+        size = [chrome.outerWidth, chrome.outerHeight];
+        chrome.resizeTo(1300, 900);
+        await waitFor(() => doc.body.getBoundingClientRect().width > 960, "a wider window", 4000, 50);
+      });
       const now = shares([...range.fresh("table")[0].rows[1].cells]), wide = [176, 161, 59, 73, 66, 103, 88, 81].map((w) => w / 807);
       t.ok(`Excel range in larger text, ${mode}: its columns keep their shares`, near(now, wide), `${round(wide)} -> ${round(now)}`);
+      // The next windows open in the size of this one.
+      range.win.resizeTo(...size);
+      await sleep(300);
+    }
+  });
+
+  // The message names no size: the text gets the one that the program shows, and the columns grow with it,
+  // as far as the place is wide.
+  await step("merge into a message without a size of its own", async () => {
+    const inside = (el) => ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
+      .reduce((rest, side) => rest - parseFloat(css(el)[side]), el.getBoundingClientRect().width);
+    const cases = [
+      ["real-word-table", "<p>alpha beta</p>", 517, [113, 170, 94, 132], (d) => d.body],
+      ["real-excel-range", "<p>alpha beta</p>", 807, [176, 161, 59, 73, 66, 103, 88, 81], (d) => d.body],
+      ["real-word-table", '<table border="1" cellspacing="0" cellpadding="8" width="560"><tbody><tr><td>alpha beta</td></tr></tbody></table>', 517, [113, 170, 94, 132],
+        (d) => d.querySelector("td")],
+    ];
+    for (const [name, source, own, columns, place] of cases) {
+      let room = 0;
+      const { win, d, fresh } = await put(name, "merge", source, async (doc) => {
+        // A window too narrow for the Excel range in the size of this text.
+        const chrome = doc.defaultView.browsingContext.topChromeWindow;
+        chrome.resizeTo(888, chrome.outerHeight);
+        await waitFor(() => Math.abs(doc.defaultView.innerWidth - 874) <= 20, "the narrower window", 4000, 50);
+        room = inside(place(doc));
+      });
+      const pt = parseFloat(css(d.body).fontSize) * 0.75, [table] = fresh("table"), at = `${name} in ${place(d).nodeName}, merge`;
+      if (name === "real-excel-range") t.ok(`${at}: the place is narrower than the grown table`, room < (own * pt) / 11, room);
+      // In 11 pt or less no column has to grow, and nothing below would show that one does.
+      t.ok(`${at}: the program shows text in more than 11 pt`, pt > 11, pt);
+      const free = (own * pt) / 11, should = Math.max(own, Math.min(free, room)), is = table.getBoundingClientRect().width;
+      t.ok(`${at}: ${own} px grow to ${Math.round(free)} px for ${pt} pt, at most to the ${Math.round(room)} px of the place`, Math.abs(is - should) <= 4, is);
+      t.ok(`${at}: nothing runs out of the place`, own > room || is <= room + 1, { is, room });
+      const row = name === "real-excel-range" ? 1 : 0, sum = columns.reduce((a, b) => a + b, 0);
+      const now = shares([...table.rows[row].cells]), wide = columns.map((w) => w / sum);
+      t.ok(`${at}: the columns keep their shares`, near(now, wide), `${round(wide)} -> ${round(now)}`);
+      t.ok(`${at}: no size is written, one undo step`, !/font-size/.test(table.outerHTML) && countUndo(win).n === 1);
+    }
+  });
+
+  await step("merge in larger text than the place has room for", async () => {
+    let room = 0;
+    const { fresh } = await put("real-excel-range", "merge", `<table border="0" cellspacing="0" cellpadding="0" width="850"><tbody><tr><td style="${BLUE}">alpha beta</td></tr></tbody></table>`,
+      (d) => { room = d.querySelector("td").getBoundingClientRect().width; });
+    const own = [176, 161, 59, 73, 66, 103, 88, 81], [table] = fresh("table");
+    const cols = fresh("col").map((c) => Number(c.getAttribute("width"))), sum = cols.reduce((a, b) => a + b, 0);
+    t.ok(`Excel range, 807 px, merge into 13 pt in a cell of ${room} px: the columns together have that width`, room === 850 && sum <= room && sum > room - 8, sum);
+    t.ok("and the shares that Excel gave them", near(cols.map((w) => w / sum), own.map((w) => w / 807)), cols);
+    t.ok("and the table stays in the cell", table.getBoundingClientRect().width <= room + 1, table.getBoundingClientRect().width);
+  });
+
+  // ---- a mail that Outlook wrote, copied from the reading window: the selection alone, without its style sheet ----
+  await step("lists and tables of an Outlook mail", async () => {
+    const lists = await read("real-outlook-lists.html"), tables = await read("real-outlook-tables.html");
+    const cut = (text, from, to) => text.slice(text.indexOf(from), text.lastIndexOf(to) + to.length);
+    const plainOf = (h) => h.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ");
+    const list = cut(lists, "<ol", "</ol>"), table = cut(tables, "<table", "</table>");
+    const own = "<ol><li>one<ul><li>nested</li></ul></li></ol>";
+    for (const mode of ["keep", "merge"]) {
+      let { win, d, fresh } = await put({ html: list, plain: plainOf(list) }, mode, `${own}<p>alpha beta</p>`);
+      const textLeft = (el) => { const r = d.createRange(); r.selectNodeContents(el); return Math.round(r.getClientRects()[0].left); };
+      const nested = textLeft(d.querySelector("ul li")), items = fresh("li");
+      const looks = items.map((li) => css(li).listStyleType);
+      t.ok(`Outlook lists, ${mode}: every item with its own mark`, String(looks)
+        === "decimal,decimal,decimal,disc,disc,decimal,lower-alpha,lower-roman,lower-alpha,decimal,circle", looks);
+      t.ok(`Outlook lists, ${mode}: the bullet below a number stands one level in`, Math.abs(textLeft(items.at(-1)) - nested) <= 12, [textLeft(items.at(-1)), nested]);
+      t.ok(`Outlook lists, ${mode}: no list directly in a list, one undo step`, !fresh("ol > ol, ol > ul, ul > ol, ul > ul").length && countUndo(win).n === 1);
+      eml.push(await sendLaterTo(win, `paste-outlook-lists-${mode}`));
+      ({ win, d, fresh } = await put({ html: table, plain: plainOf(table) }, mode, SOURCE));
+      const [first] = fresh("table"), widths = [...first.rows[0].cells].map((c) => Math.round(c.getBoundingClientRect().width));
+      t.ok(`Outlook tables, ${mode}: 3 tables, merged cells, the columns of 110 pt`, fresh("table").length === 3 && first.querySelectorAll("[colspan='2'], [rowspan='2']").length === 2
+        && widths.every((w) => Math.abs(w - 147) <= 3), widths);
+      eml.push(await sendLaterTo(win, `paste-outlook-tables-${mode}`));
     }
   });
 
