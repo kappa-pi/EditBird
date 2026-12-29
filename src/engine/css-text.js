@@ -15,7 +15,7 @@
   // unquoted url(). Returns the text without comments, the positions of the
   // top level separators, whether anything unusual was seen, and how many
   // comments were left out.
-  function walk(text, separators, dropMarkers) {
+  function walk(text, separators, dropMarkers, marker = "") {
     let out = "";
     const cuts = [];
     let quote = "";
@@ -48,7 +48,7 @@
         continue;
       }
       if (dropMarkers && (text.startsWith("<!--", i) || text.startsWith("-->", i))) {
-        out += " ";
+        out += ` ${marker} `;
         i += c === "<" ? 4 : 3;
         continue;
       }
@@ -214,9 +214,10 @@
     return text.length;
   }
 
-  function parseRules(cssText) {
-    const text = walk(String(cssText ?? ""), "", true).out;
-    const rules = [];
+  // The blocks of a style sheet: [{ prelude, body }]. marker stands for each "<!--" and "-->".
+  function blocksOf(cssText, marker) {
+    const text = walk(String(cssText ?? ""), "", true, marker).out;
+    const blocks = [];
     let i = 0;
     while (i < text.length) {
       const end = findPreludeEnd(text, i);
@@ -227,14 +228,33 @@
       }
       const block = readBlock(text, end);
       i = block.next;
+      blocks.push({ prelude, body: block.body });
+    }
+    return blocks;
+  }
+
+  function parseRules(cssText) {
+    const rules = [];
+    for (const { prelude, body } of blocksOf(cssText)) {
       if (prelude.startsWith("@")) {
         const list = /^@list (.+)$/i.exec(prelude);
-        if (list) rules.push({ atList: list[1], decls: parseDecls(block.body) });
+        if (list) rules.push({ atList: list[1], decls: parseDecls(body) });
       } else if (prelude) {
-        rules.push({ selectors: splitValue(prelude, ","), decls: parseDecls(block.body) });
+        rules.push({ selectors: splitValue(prelude, ","), decls: parseDecls(body) });
       }
     }
     return rules;
+  }
+
+  // The rules in the blocks "@scope { ... }", as the mail program writes the style sheet of a message
+  // that it quotes. null when a block names a scope of its own: that one is not read. "<!--" and "-->" are
+  // nothing in a sheet, but in a block they belong to the next rule, and the mail program leaves that one out.
+  function scopedRules(cssText) {
+    const MARKER = "\u0001";
+    const scopes = blocksOf(cssText, MARKER).map(({ prelude, body }) => ({ prelude: prelude.replaceAll(MARKER, "").trim(), body }))
+      .filter(({ prelude }) => /^@scope\b/i.test(prelude));
+    return scopes.some(({ prelude }) => prelude.length > "@scope".length) ? null
+      : scopes.flatMap(({ body }) => parseRules(body)).filter(({ selectors }) => !selectors?.some((s) => s.includes(MARKER)));
   }
 
   // tag, .class, tag.class, tag.a.b. Anything else is null.
@@ -385,6 +405,28 @@
     return `#${rgb.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
   }
 
+  // The colour as it looks on a white page: one that lets it through becomes the solid one that is
+  // seen. null for what cannot be read.
+  function colorOnWhite(value) {
+    const solid = normalizeColor(value);
+    if (solid) return solid;
+    const text = String(value ?? "").trim().toLowerCase();
+    const hex = /^#(?:([0-9a-f]{3})([0-9a-f])|([0-9a-f]{6})([0-9a-f]{2}))$/.exec(text);
+    const parts = /^rgba?\(([^()]*)\)$/.exec(text)?.[1].split(/[\s,/]+/).filter((p) => p !== "") ?? [];
+    let color = null, alpha = null;
+    if (hex) {
+      color = normalizeColor(`#${hex[1] ?? hex[3]}`);
+      alpha = parseInt(hex[2] ? hex[2] + hex[2] : hex[4], 16) / 255;
+    } else if (parts.length === 4) {
+      const m = /^(\d+(?:\.\d+)?|\.\d+)(%?)$/.exec(parts[3]);
+      color = normalizeColor(`rgb(${parts.slice(0, 3).join(" ")})`);
+      alpha = m && Number(m[1]) / (m[2] ? 100 : 1);
+    }
+    if (color === null || alpha === null) return null;
+    const seen = [1, 3, 5].map((i) => Math.round(255 + (parseInt(color.slice(i, i + 2), 16) - 255) * alpha));
+    return `#${seen.map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+  }
+
   CS.cssText = {
     scan,
     parseDecls,
@@ -393,6 +435,7 @@
     setProps,
     splitValue,
     parseRules,
+    scopedRules,
     matchSimple,
     specificity,
     toPt,
@@ -403,6 +446,7 @@
     lineHeightOf,
     dropsBorder,
     normalizeColor,
+    colorOnWhite,
     colorNames: () => [...NAMED_COLORS.keys()],
   };
 })((globalThis.CS = globalThis.CS || {}));

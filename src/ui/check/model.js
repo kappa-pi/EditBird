@@ -81,8 +81,8 @@ export function groupsOf(report, most = SHOWN_MOST) {
 export const listed = (report) => groupsOf(report).groups.flatMap((group) => group.entries);
 
 // How many findings with a fix are of the kind of this one; none for a kind that is drawn, one picture
-// at a time.
-export const sameKind = (report, item) => (item.id === "" || item.needs === "drawn"
+// at a time, or that changes quoted text.
+export const sameKind = (report, item) => (item.id === "" || item.needs === "drawn" || item.needs === "quote"
   ? 0 : report.items.filter((other) => other.fixable && other.id === item.id).length);
 // How many findings have a fix that needs no measurement.
 export const plainFixes = (report) => report.items.filter((item) => item.fixable && item.needs === null).length;
@@ -161,7 +161,8 @@ export function createSession({ send, draw, onChange = () => {}, wait = WAIT_MS,
     busy: false,
     notice: null, // [name of the message, ...substitutions]
     // {op, index, possible, unseen}: the message changed, and the writer is asked; unseen is how
-    // many findings would be fixed that he has not seen
+    // many findings would be fixed that he has not seen. quote: nothing changed, the fix would change
+    // quoted text
     ask: null,
     focusAt: null, // the place in the list that gets the keyboard
   };
@@ -221,9 +222,10 @@ export function createSession({ send, draw, onChange = () => {}, wait = WAIT_MS,
   }
 
   // op: "show" one place, "fix" one finding, "fixAll" its kind, or all that need no measurement
-  // (index null). force: the writer asked for it although the message changed.
-  function act(op, index, force) {
-    if (!state.report || (state.ask && !force)) return Promise.resolve(false);
+  // (index null). force: the writer asked for it although the message changed. isAgreed: he was asked
+  // about the quoted text.
+  function act(op, index, force, isAgreed = force) {
+    if (!state.report || state.busy || (state.ask && !isAgreed)) return Promise.resolve(false);
     // Only "Fix all" can be asked for without a finding.
     if (index === null && op !== "fixAll") return Promise.resolve(false);
     const item = index === null ? null : itemAt(index);
@@ -231,6 +233,12 @@ export function createSession({ send, draw, onChange = () => {}, wait = WAIT_MS,
     if (op === "fix" && !item.fixable) return Promise.resolve(false);
     if (op === "fixAll" && (item ? sameKind(state.report, item) === 0 : plainFixes(state.report) === 0)) {
       return Promise.resolve(false);
+    }
+    if (op === "fix" && item.needs === "quote" && !isAgreed) {
+      state.ask = { op, index, possible: true, unseen: 0, quote: true };
+      state.notice = null;
+      tell();
+      return Promise.resolve(true);
     }
     const place = item ? placeOf(index) : 0;
     return alone(async () => {
@@ -290,16 +298,16 @@ export function createSession({ send, draw, onChange = () => {}, wait = WAIT_MS,
     show: (index) => act("show", index, false),
     fix: (index) => act("fix", index, false),
     fixAll: (index = null) => act("fixAll", index, false),
-    // The answers to the question after "the message changed".
+    // The answers to the question.
     applyNow() {
       const asked = state.ask;
-      return asked?.possible ? act(asked.op, asked.index, true) : Promise.resolve(false);
+      return asked?.possible ? act(asked.op, asked.index, !asked.quote, true) : Promise.resolve(false);
     },
     cancel() {
       if (!state.ask || state.busy) return false;
       state.focusAt = state.ask.index === null ? 0 : placeOf(state.ask.index);
+      state.notice = state.ask.quote ? null : ["checkWinChanged"];
       state.ask = null;
-      state.notice = ["checkWinChanged"];
       tell();
       return true;
     },

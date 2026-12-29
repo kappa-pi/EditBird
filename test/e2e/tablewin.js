@@ -237,8 +237,27 @@ async function suite() {
     oneStep("place on the left again", win, held);
   });
 
+  // Word leaves a table where such a block puts it, so the place on the left needs a block of its own there.
+  await step("place on the left of a right-aligned block", async () => {
+    for (const [name, open] of [["a style", '<div align="right" style="color: #333333">'], ["text-align", '<div style="text-align: right">']]) {
+      const win = await fixture(`<p>before</p>${open}${TABLE.replace('style="', 'style="margin: 0pt 0pt 0pt auto; ')}</div><p>after</p>`), before = body(win);
+      const text = () => csEval(win, "const c = document.querySelector('td'), r = document.createRange(); r.selectNodeContents(c); return r.getBoundingClientRect().left - c.getBoundingClientRect().left");
+      const stood = await text(), view = await openWindow(win);
+      await press(view, "tab('size'); click('tableWinAlignLeft');");
+      await okay(view);
+      await sleep(200);
+      const table = editorDoc(win).querySelector("table");
+      t.ok(`left in a block with ${name}: a block of its own holds the table`, table.parentNode.getAttribute("align") === "left" && table.parentNode.parentNode.outerHTML.startsWith(open), body(win));
+      t.ok(`left in a block with ${name}: the table stands on the left, its text on the side where it was`, Math.abs(await text() - stood) < 1
+        && await csEval(win, "return Math.abs(document.querySelector('table').getBoundingClientRect().left - document.querySelector('p').getBoundingClientRect().left) < 2"), body(win));
+      oneStep(`left in a block with ${name}`, win, before);
+      t.ok(`left in a block with ${name}: the check names nothing`, !(await csEval(win, "return CS.checkReport.build(document.body).items.map((i) => i.id)")).some((id) => /^table-(side|held)$/.test(id)), body(win));
+      await closeEverything();
+    }
+  });
+
   await step("typing beside a table on the right", async () => {
-    const win = await fixture(MESSAGE.replace("<table", '<div align="right"><table').replace("</table>", "</table></div>"));
+    const win = await fixture(MESSAGE.replace("<table", '<div align="right"><table').replace("</table>", "</table></div>").replace("width: 300px;", "width: 300px; margin: 0pt 0pt 0pt auto;"));
     const d = editorDoc(win), div = () => [...d.querySelectorAll("div[align]")];
     d.defaultView.getSelection().collapse(div()[0], 1);
     typeText(win, "typed");
@@ -248,7 +267,7 @@ async function suite() {
     t.ok("typing beside: the mail program puts it into the block", div().length === 1 && div()[0].textContent.endsWith("typed"), before);
     d.defaultView.getSelection().collapse(d.querySelector("td").firstChild, 0);
     const view = await openWindow(win);
-    await press(view, "tab('size'); click('tableWinAlignRight');");
+    await press(view, "pick(0); tab('layout'); click('tableWinInsertBelow');");
     await okay(view);
     await sleep(200);
     t.ok("typing beside: a block for the table and one for the text", div().length === 2 && div()[0].children.length === 1 && div()[0].firstChild.nodeName === "TABLE"
@@ -282,6 +301,55 @@ async function suite() {
         .map((e) => e.textContent).join("|") === words, body(win));
       oneStep("right-aligned line, " + name, win, before);
       await closeEverything();
+    }
+  });
+
+  await step("where a table of another program stands", async () => {
+    const PLACES = "tab('size'); await rest(); return ['Left', 'Center', 'Right'].filter((k) => byKey('tableWinAlign' + k).getAttribute('aria-pressed') === 'true').join();";
+    const OTHER = TABLE.replace(/ width: 300px;"/, ' width: 300px; margin-top: 3pt;"');
+    for (const [name, message, want] of [
+      ["in a right-aligned block", `<p>before</p><div align="right">${OTHER}</div><p>after</p>`, "Right"],
+      ["in such a block with a style", `<p>before</p><div style="color: #333333" align="right">${OTHER}</div><p>after</p>`, "Right"],
+      ["in a block that aligns its text only", `<p>before</p><div style="text-align: right">${OTHER}</div><p>after</p>`, "Left"],
+      ["on the left inside it", `<p>before</p><div align="right">${TABLE.replace("300px;", "300px; margin: 0pt auto 0pt 0pt;")}</div><p>after</p>`, "Left"],
+    ]) {
+      const win = await fixture(message), before = body(win), view = await openWindow(win);
+      const says = await inView(view, PLACES);
+      t.ok(`a table ${name}: the window shows it there`, says === want, says);
+      if (want === "Right") {
+        await press(view, "tab('size'); click('tableWinAlignRight');");
+        await okay(view);
+        await sleep(200);
+        t.ok(`a table ${name}: choosing the right changes nothing`, body(win) === before && !editorOf(win).canUndo, body(win));
+      }
+      await closeEverything();
+    }
+    // two in one block: a change of each leaves the block one block
+    const right = TABLE.replace("300px;", "300px; margin: 0pt 0pt 0pt auto;");
+    const win = await fixture(`<p>before</p><div align="right">${right}${right}</div><p>after</p>`), d = editorDoc(win);
+    for (const i of [0, 1]) {
+      d.defaultView.getSelection().collapse(d.querySelectorAll("table")[i].querySelector("td").firstChild, 0);
+      const view = await openWindow(win);
+      await press(view, "pick(0); tab('layout'); click('tableWinInsertBelow');");
+      await okay(view);
+      await sleep(200);
+    }
+    t.ok("two tables in one right-aligned block: no second block in it", d.querySelectorAll("div").length === 1 && [...d.querySelectorAll("table")].every((x) => x.rows.length === 3 && x.parentNode.nodeName === "DIV"), body(win));
+  });
+
+  await step("a table on the right is deleted by the keyboard", async () => {
+    const right = TABLE.replace("300px;", "300px; margin: 0pt 0pt 0pt auto; text-align: left;");
+    for (const [name, inside, key, want] of [["Delete", right, "Delete", "<p>before</p><br><p>after</p>"], ["Backspace", right, "Backspace", "<p>before</p><br><p>after</p>"],
+      ["Delete beside words", "words " + right, "Delete", null]]) {
+      const win = await fixture(`<p>before</p><div align="right">${inside}</div><p>after</p>`), d = editorDoc(win), before = body(win);
+      const table = d.querySelector("table"), at = [...table.parentNode.childNodes].indexOf(table);
+      d.defaultView.focus();
+      d.defaultView.getSelection().setBaseAndExtent(table.parentNode, at, table.parentNode, at + 1);
+      pressKey(win, key);
+      await sleep(200);
+      if (want) t.ok(`${name}: no empty right-aligned line is left`, body(win) === want, body(win));
+      else t.ok(`${name}: the words stay on the right`, d.querySelector("div[align]")?.textContent.trim() === "words" && !d.querySelector("table"), body(win));
+      oneStep(name, win, before);
     }
   });
 

@@ -22,7 +22,7 @@
 
   const fail = (error) => ({ ok: false, steps: 0, notice: null, error });
   const done = (notice = null, steps = 0) => ({ ok: true, steps, notice, error: null });
-  const send = (message) => Promise.resolve(globalThis.browser?.runtime?.sendMessage(message)).catch(() => null);
+  const send = (message) => CS.commands.send(message).catch(() => null);
 
   // ---- what the message declares ---------------------------------------------------
   // Nothing here asks what the window shows: its colours and its font are the writer's own, and a

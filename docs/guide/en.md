@@ -185,6 +185,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Gmail cuts a message above 102 kB; the window shows the size.
 - Quoted and forwarded text is only counted, and the signature gets no **Fix**. One thing is named for a quote:
   a style sheet in it, which classic Outlook leaves out, so the quote loses its fonts and colours there.
+  Its **Fix** writes them into the quoted text, and bullets that Outlook would show as numbers are bullets again. It
+  asks once for all quotes, and the words stay the same.
+- A table row without text is lower in classic Outlook than here. **Fix** gives it the height of one line.
 - When you send, a message with pictures that would not arrive is held: **The message was not sent**, with
   **Go to the picture**, **Remove it**, **Write the sizes**, **Send anyway** and **Cancel**.
 - The same window names pictures without a size. **Write the sizes** gives them one; when some are left, it

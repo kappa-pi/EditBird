@@ -371,11 +371,20 @@
   "sourceWinRuleLineHeightWord": {
     "message": "Το Outlook δεν διαβάζει αυτό το διάστιχο χωρίς τη δική του τιμή."
   },
+  "sourceWinRuleLineHeightPercent": {
+    "message": "Ένα διάστιχο σε ποσοστό είναι χαμηλό για τα μεγαλύτερα γράμματα μέσα του."
+  },
   "sourceWinRuleQuoteStyle": {
     "message": "Το φύλλο στυλ ενός μηνύματος που παρατίθεται δεν το διαβάζει το Outlook."
   },
   "sourceWinRuleTableSide": {
     "message": "Η θέση ενός πίνακα δεν έχει οριστεί εκεί που τη διαβάζει το Outlook."
+  },
+  "sourceWinRuleTableHeld": {
+    "message": "Ο πίνακας είναι αριστερά, αλλά το Outlook τον δείχνει όπου τον βάζει το μπλοκ γύρω του."
+  },
+  "sourceWinRuleRowEmpty": {
+    "message": "Μια γραμμή χωρίς κείμενο δεν έχει ύψος που διαβάζει το Outlook."
   },
   "sourceWinRuleCellOwnFont": {
     "message": "Ένα κελί πίνακα ορίζει μόνο είδος γραμματοσειράς, και το μήνυμα δεν ορίζει καμία."

@@ -371,11 +371,20 @@
   "sourceWinRuleLineHeightWord": {
     "message": "Outlook does not read this line spacing without its own value."
   },
+  "sourceWinRuleLineHeightPercent": {
+    "message": "A line spacing in per cent is too low for the larger letters in it."
+  },
   "sourceWinRuleQuoteStyle": {
     "message": "The style sheet of a quoted message is not read by Outlook."
   },
   "sourceWinRuleTableSide": {
     "message": "The place of a table is not set where Outlook reads it."
+  },
+  "sourceWinRuleTableHeld": {
+    "message": "The table is on the left, but Outlook shows it where the block around it puts it."
+  },
+  "sourceWinRuleRowEmpty": {
+    "message": "A row without text has no height that Outlook reads."
   },
   "sourceWinRuleCellOwnFont": {
     "message": "A table cell names only a kind of font, and the message names none."

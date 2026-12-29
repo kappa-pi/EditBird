@@ -426,11 +426,12 @@
     return table;
   }
 
-  // The caption's part of a change. False when the block cannot be written.
-  function recaption(img, view, table, caption, paragraph, normal) {
+  // The caption's part of a change. False when the block cannot be written. A block that is placed as it
+  // was stays where the block round it puts it. outer: CS.out.sideAround() of the place of the change.
+  function recaption(img, view, table, caption, paragraph, normal, outer) {
     if (table) {
       if (caption === null) return true;
-      const unit = unitOf(img, view), old = table.rows[1].cells[0];
+      const was = CS.picture.captionOf(img), unit = unitOf(img, view), old = table.rows[1].cells[0];
       if (caption === "") {
         const p = view.ownerDocument.createElement("p");
         p.append(unit);
@@ -448,7 +449,7 @@
         next.rows[1].cells[0].replaceWith(old);
       }
       table.replaceWith(next);
-      CS.table.seat(next, { isMoved: true });
+      CS.table.seat(next, { isMoved: was?.align !== caption.align, around: outer });
       return true;
     }
     if (caption.text === null) return false;
@@ -458,6 +459,13 @@
     unit.before(mark);
     const block = captionBlock(caption, unit, font);
     if (!block) return false;
+    // the break that ended the line of the picture would make an empty line behind the block
+    if (p) {
+      let at = mark;
+      while (at.parentNode !== p) at = at.parentNode;
+      const behind = [...p.childNodes].slice([...p.childNodes].indexOf(at) + 1).filter((n) => !CS.island.isWs(n));
+      if (behind.length === 1 && CS.island.isBr(behind[0])) behind[0].remove();
+    }
     if (!p || (HOLDS_TABLE.test(p.nodeName) && !aloneAfter(p))) mark.replaceWith(block);
     else {
       mark.remove();
@@ -465,7 +473,7 @@
       else if (p.nodeName === "P" || /^H[1-6]$/.test(p.nodeName) || p.nodeName === "PRE") p.replaceWith(block);
       else p.prepend(block);
     }
-    CS.table.seat(block, { isMoved: true });
+    CS.table.seat(block, { around: outer });
     return true;
   }
   // Nothing is left in the block the picture was taken out of.
@@ -499,6 +507,7 @@
     const ahead = images(document.body).filter((other) => !first.contains(other)
       && first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING).length;
     let within = -1, written = true;
+    const outer = CS.out.sideAround(first);
     const normal = normalFont(img);
     const report = CS.door.replace(where, (view, map) => {
       const copy = map(img);
@@ -506,7 +515,7 @@
       patch(copy, attrs, style);
       if (link !== null) relink(copy, link, view);
       const table = existing && map(existing);
-      if (table || (caption !== null && caption !== "")) written = recaption(copy, view, table, caption, paragraph, normal);
+      if (table || (caption !== null && caption !== "")) written = recaption(copy, view, table, caption, paragraph, normal, outer);
       else if (paragraph !== "keep") {
         let p = paragraphOf(copy, view);
         if (!p && paragraph !== "none") {
@@ -545,7 +554,7 @@
       const img = target();
       if (!img) return answer(false, "no-picture");
       waiting = new WeakRef(img);
-      browser.runtime.sendMessage({ cs: "picture-window" }).catch((error) => console.error(error));
+      CS.commands.send({ cs: "picture-window" }).catch((error) => console.error(error));
       return answer(true);
     },
   });

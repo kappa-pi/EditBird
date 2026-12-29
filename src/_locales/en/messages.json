@@ -2756,6 +2756,9 @@
   "checkWinUnseen": {
     "message": "It would also fix findings that are not in this list: $1."
   },
+  "checkWinAskQuote": {
+    "message": "This fix changes the quoted message: it writes its fonts, colours and spacing into its text, so that classic Outlook shows them. The words stay the same."
+  },
   "checkWinGone": {
     "message": "The message window does not answer. Close this window and open it again."
   },
@@ -3059,11 +3062,20 @@
   "checkReportLineHeightWord": {
     "message": "Classic Outlook shows this line spacing as single."
   },
+  "checkReportLineHeightPercent": {
+    "message": "The line spacing here is in per cent, so the larger letters may run into the line above."
+  },
   "checkReportQuoteStyle": {
     "message": "Classic Outlook shows the quoted message without the colours, fonts and spacing of its style sheet."
   },
   "checkReportTableSide": {
     "message": "Classic Outlook shows this table on the left."
+  },
+  "checkReportTableHeld": {
+    "message": "Classic Outlook does not show this table on the left."
+  },
+  "checkReportRowEmpty": {
+    "message": "A row of this table has no text. Classic Outlook shows it lower than a line."
   },
   "checkReportCellOwnFont": {
     "message": "Classic Outlook may show the text of this table in another font than the rest of the message."
@@ -3560,11 +3572,20 @@
   "sourceWinRuleLineHeightWord": {
     "message": "Outlook does not read this line spacing without its own value."
   },
+  "sourceWinRuleLineHeightPercent": {
+    "message": "A line spacing in per cent is too low for the larger letters in it."
+  },
   "sourceWinRuleQuoteStyle": {
     "message": "The style sheet of a quoted message is not read by Outlook."
   },
   "sourceWinRuleTableSide": {
     "message": "The place of a table is not set where Outlook reads it."
+  },
+  "sourceWinRuleTableHeld": {
+    "message": "The table is on the left, but Outlook shows it where the block around it puts it."
+  },
+  "sourceWinRuleRowEmpty": {
+    "message": "A row without text has no height that Outlook reads."
   },
   "sourceWinRuleCellOwnFont": {
     "message": "A table cell names only a kind of font, and the message names none."

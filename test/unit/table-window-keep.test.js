@@ -57,6 +57,8 @@ test("an action leaves every other cell byte for byte, and no more faults than b
       assert.equal(result.ok, true, `${table} ${name} ${result.reason}`);
       const now = copy.html();
       for (const [rule, n] of Object.entries(faults(now))) {
+        // new rows are empty: "Check for Outlook" names them until something is typed
+        if (rule === "row-empty" && name === "insertRows") continue;
         assert.ok(n <= (before[rule] ?? 0), `${table} ${name}: ${rule} ${n}`);
       }
       if (reach === "widths") continue;

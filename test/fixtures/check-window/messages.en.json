@@ -59,11 +59,20 @@
   "checkReportLineHeightWord": {
     "message": "Classic Outlook shows this line spacing as single."
   },
+  "checkReportLineHeightPercent": {
+    "message": "The line spacing here is in per cent, so the larger letters may run into the line above."
+  },
   "checkReportQuoteStyle": {
     "message": "Classic Outlook shows the quoted message without the colours, fonts and spacing of its style sheet."
   },
   "checkReportTableSide": {
     "message": "Classic Outlook shows this table on the left."
+  },
+  "checkReportTableHeld": {
+    "message": "Classic Outlook does not show this table on the left."
+  },
+  "checkReportRowEmpty": {
+    "message": "A row of this table has no text. Classic Outlook shows it lower than a line."
   },
   "checkReportCellOwnFont": {
     "message": "Classic Outlook may show the text of this table in another font than the rest of the message."
@@ -211,6 +220,9 @@
   },
   "checkWinUnseen": {
     "message": "It would also fix findings that are not in this list: $1."
+  },
+  "checkWinAskQuote": {
+    "message": "This fix changes the quoted message: it writes its fonts, colours and spacing into its text, so that classic Outlook shows them. The words stay the same."
   },
   "checkWinGone": {
     "message": "The message window does not answer. Close this window and open it again."

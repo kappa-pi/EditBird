@@ -154,6 +154,28 @@ const commands = () => {
   return context.CS.commands;
 };
 
+test("a message that meets the background page going to rest is sent again, any other error is not", async () => {
+  const LOST = "Could not establish connection. Receiving end does not exist.";
+  const tried = async (errors) => {
+    const sent = [], left = [...errors];
+    const sendMessage = async (message) => {
+      sent.push(message);
+      if (left.length) throw new Error(left.shift());
+      return "an answer";
+    };
+    const context = vm.createContext({ CS: {}, console: { error() {} }, setTimeout: (f) => setTimeout(f, 0), browser: { runtime: { sendMessage } } });
+    vm.runInContext(read("compose/commands.js"), context);
+    const got = await context.CS.commands.send({ cs: "x" }).catch((e) => e.message);
+    left.splice(0, left.length, ...errors);
+    await context.CS.commands.say({ ok: true });
+    return [got, sent.map((m) => m.cs).join()];
+  };
+  assert.deepEqual(await tried([]), ["an answer", "x,report"]);
+  assert.deepEqual(await tried([LOST]), ["an answer", "x,x,report,report"]);
+  assert.deepEqual(await tried([LOST, LOST, LOST]), [LOST, "x,x,x,report,report,report"]);
+  assert.deepEqual(await tried(["another"]), ["another", "x,report"]);
+});
+
 test("every action runs a command that exists and has a title", () => {
   const known = commands();
   for (const [name, [id]] of Object.entries(ACTIONS)) {

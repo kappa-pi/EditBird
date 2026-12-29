@@ -133,6 +133,11 @@ test("a fix takes its finding away: what Word shows in another way", () => {
   const table = (style, cells) => `<table cellspacing="0" cellpadding="0" width="200" style="border-collapse: collapse; width: 200px${style}"><tbody><tr>${cells}</tr></tbody></table>`;
   const cases = {
     "line-height-word": ['<p style="line-height: 1.15">a</p>', (b) => b.innerHTML === '<p style="line-height: 1.15; mso-line-height-alt: 115%">a</p>'],
+    "line-height-percent": ['<p style="line-height: 115%; margin: 0pt">a <span style="font-size: 20pt">b</span></p>',
+      (b) => b.firstChild.getAttribute("style") === "line-height: 1.15; margin: 0pt; mso-line-height-alt: 115%"],
+    "table-held": [`<div align="right" lang="en">${table("; margin: 0pt auto 0pt 0pt", cell(""))}</div>`, (b) => /^<div align="right" lang="en"><div align="left"><table [^>]*text-align: left"/.test(b.innerHTML)],
+    "row-empty": [table("", `${cell("font: 11pt Calibri, sans-serif").replace(">a<", "><br><")}${cell("").replace(">a<", '><p style="font-size: 9pt; line-height: 200%; margin: 0pt"><br></p><')}`),
+      (b) => [...b.querySelectorAll("td")].map((n) => [n.getAttribute("height"), CS.cssText.getProp(n.getAttribute("style"), "height"), n.textContent].join()).join(" ") === "28,28px, 28,28px,"],
     "table-side": [table("; margin: 0pt 0pt 0pt auto", cell("")), (b) => b.firstChild.outerHTML.startsWith('<div align="right"><table ')],
     "cell-own-font": [table("", cell("font-family: sans-serif; font-size: 12.75pt") + cell("font-family: Arial, sans-serif; font-size: 9pt")),
       (b) => [...b.querySelectorAll("td")].map((n) => /font/.test(n.getAttribute("style"))).join() === "false,true"],
@@ -156,6 +161,12 @@ test("the fix of a line spacing leaves what is written, and takes away a value t
   }
 });
 
+test("the fix of a line height in per cent keeps its weight, and takes the rule away that makes single lines of a number", () => {
+  const { body, left } = fixAll('<p style="line-height: 115% !important; mso-line-height-rule: exactly; margin: 0pt">a <span style="font-size: 24pt">b</span></p>');
+  assert.equal(body.firstChild.getAttribute("style"), "line-height: 1.15 !important; margin: 0pt; mso-line-height-alt: 115%");
+  assert.deepEqual(left, []);
+});
+
 test("no fix where there is nothing to fix: exact spacing, a border that is not seen", () => {
   const html = '<p style="line-height: 1.5; mso-line-height-rule: exactly">a</p><p><img src="cid:a@example.com" width="9" height="9" border="3" style="border-color: transparent">'
     + '<img src="cid:a@example.com" width="9" height="9" style="border: 1pt solid transparent"></p>';
@@ -173,12 +184,89 @@ test("the fix of a cell font keeps a size that is not the one shown round the ta
   assert.equal(style(), "width: 100px; font-size: 9pt", "not known");
 });
 
-test("a list mark, a quote and a border that is not the same all round are named without a fix", () => {
+test("a list mark, and a border that is not the same all round or has a colour that cannot be read, are named without a fix", () => {
   const quote = '<blockquote type="cite"><style>@scope { p { color: #ff0000 } }</style><p style="font-size: 9px">x</p></blockquote>';
   const report = R.build(bodyOf('<p><img src="cid:a@example.com" width="9" height="9" style="border-left: 1pt solid #000000"></p>'
     + `<ul style="list-style-type: '– '"><li>a</li></ul>${quote}`));
-  assert.deepEqual(report.items.map((i) => [i.id, i.fix, i.fenced]), [["box-on-cell", null, false], ["picture-border", null, false], ["list-marker", null, false], ["quote-style", null, false]]);
+  assert.deepEqual(report.items.map((i) => [i.id, i.fix, i.fenced]), [["box-on-cell", null, false], ["picture-border", null, false], ["list-marker", null, false],
+    ["quote-style", { call: "CS.out.writeQuoteStyles", path: [], args: [], needs: "quote" }, false]]);
   assert.equal(report.counts.fenced, 2, "the rest of a quote is only counted");
+  for (const [border, has] of [["1pt solid rgba(255, 0, 0, 0.5)", true], ["1pt solid #ff000080", true], ["1pt solid", true], ["1pt solid hsl(0, 50%, 50%)", false], ["1pt solid var(--c)", false]]) {
+    const [item] = R.build(bodyOf(`<p><img src="cid:a@example.com" width="9" height="9" style="border: ${border}"></p>`)).items.filter((i) => i.id === "picture-border");
+    assert.equal(!!item.fix, has, border);
+  }
+});
+
+test("the fix of a quote writes what its style sheet gives into its elements, as Word reads it", () => {
+  const sheet = (css) => `<style>@scope { ${css} }</style>`;
+  const styleOf = (css, html, more = "") => {
+    const { body, left, report } = fixAll(`<p>mine</p><blockquote type="cite">${sheet(css)}${html}${more}</blockquote>`);
+    assert.deepEqual([report.items.map((i) => [i.id, i.fix?.needs]), left], [[["quote-style", "quote"]], []], css);
+    assert.ok(body.innerHTML.includes(sheet(css)), "the sheet stays");
+    return [...body.querySelectorAll("blockquote *:not(style)")].map((n) => n.getAttribute("style"));
+  };
+  for (const [css, html, want] of [
+    ['p.MsoNormal{margin:0cm;margin-bottom:.0001pt;font-size:11.0pt;font-family:"Calibri",sans-serif}', '<p class="MsoNormal">x</p>',
+      ["margin: 0pt; margin-bottom: .0001pt; font-size: 11.0pt; font-family: 'Calibri',sans-serif"]],
+    ["td.q{background:#ddebf7 url(a.png);width:80px} p{color:rgba(255,0,0,.5)}", '<table><tbody><tr><td class="q"><p>x</p></td></tr></tbody></table>',
+      [null, null, null, "background-color: #ddebf7; width: 80px", "color: #ff8080"]],
+    // what the element says itself wins, an "important" of the sheet wins over that
+    ["p{color:red;font-size:9pt} p{margin:0 !important}", '<p style="font-size: 12pt; margin: 4pt">x</p>', ["color: #ff0000; font-size: 12pt; margin: 0"]],
+    // the heavier selector, then the later one
+    [".a{color:#111111} p{color:#222222} p{font-weight:bold} p{font-weight:normal}", '<p class="a">x</p>', ["font-weight: normal; color: #111111"]],
+    // what Word cannot be told is no reason to say something else
+    ["p{color:red} p.a{color:inherit} p{text-align:center}", '<p class="a">x</p>', ["text-align: center"]],
+    ["p{line-height:1.15;font:italic 10px/1.5 Arial}", "<p>x</p>", ["font-style: italic; font-weight: normal; font-size: 7.5pt; line-height: 1.5; font-family: Arial; mso-line-height-alt: 150%"]],
+    ["p{list-style:url(https://example.com/a.png);background:url(https://example.com/b.png) #eeeeee}", "<p>x</p>", ["background-color: #eeeeee"]],
+    ["*{margin:0;color:#010203}", "<p>x<b>y</b><br></p>", ["margin: 0; color: #010203", "color: #010203", null]],
+    ["@media print{p{color:red}} p:hover{color:red} p::before{color:red} p >{color:red} p{box-shadow:none;text-indent:1em}", "<p>x</p>", ["text-indent: 1em"]],
+  ]) assert.deepEqual(styleOf(css, html), want, css);
+  // the sheet of a quote in a quote holds for that one, and is nearer than the one outside
+  assert.deepEqual(styleOf("p{color:#111111;margin:0}", "<p>a</p>", `<blockquote type="cite">${sheet("p{color:#222222}")}<p>b</p></blockquote><p>c</p>`),
+    ["color: #111111; margin: 0", null, "margin: 0; color: #222222", "color: #111111; margin: 0"]);
+});
+
+test("the rules of a quote's sheet begin below the element that holds it, which only :scope names", () => {
+  const fixed = (css, inner = "<p>x</p>") => {
+    const { body, left } = fixAll(`<p>mine</p><blockquote type="cite" style="margin: 0pt"><style>@scope { ${css} }</style>${inner}</blockquote>`);
+    assert.deepEqual(left, [], css);
+    const quote = body.querySelector("blockquote");
+    return [quote.getAttribute("style"), ...[...quote.querySelectorAll("p, li")].map((n) => n.getAttribute("style"))];
+  };
+  assert.deepEqual(fixed("*{margin:0;padding:0} blockquote{border-left:3pt solid #ff0000} blockquote p{color:#111111} p{color:#222222} & p{color:#333333}"),
+    ["margin: 0pt", "margin: 0; padding: 0; color: #222222"]);
+  assert.deepEqual(fixed(":scope{color:#111111} :scope > p{color:#222222} > p{font-weight:bold}"), ["color: #111111; margin: 0pt", "font-weight: bold; color: #222222"]);
+  // the colours of the system are Word's own
+  assert.deepEqual(fixed("p{color:windowtext;background:Window}"), ["margin: 0pt", "color: windowtext; background-color: Window"]);
+  // without the sheet a mark that is named in it is a number: the item shows that of its list again
+  assert.deepEqual(fixed("@list l0:level1{mso-level-number-format:bullet} li.k{margin:0}",
+    '<ul type="disc"><li class="k" style="mso-list: l0 level1 lfo1; color: #111111">a</li><li style="mso-list:l0 level1 lfo1">b</li></ul>'), ["margin: 0pt", "margin: 0; color: #111111", null]);
+});
+
+test("every quote and forwarded message is written by one fix, the signature by none", () => {
+  const part = (attrs, css) => `<div ${attrs}><style>@scope { p { ${css} } }</style><p>x</p></div>`;
+  const { report, body, left } = fixAll(`${part('class="moz-signature"', "color: #111111")}<div>${part('class="moz-forward-container"', "color: #222222")}</div>`
+    + `<blockquote type="cite"><style>@scope { p { color: #333333 } }</style><p>x</p></blockquote>`);
+  assert.deepEqual(report.items.filter((i) => i.id === "quote-style").map((i) => [i.path, i.fix.path]), [[[1, 0], []]]);
+  assert.deepEqual([...body.querySelectorAll("p")].map((n) => n.getAttribute("style")), [null, "color: #222222", "color: #333333"]);
+  assert.deepEqual(left, ["quote-style", "inline-only"], "that of the signature stays, without a fix");
+});
+
+test("the style sheets of quotes are read once for a report", () => {
+  const { quoteStyles, sheets } = { quoteStyles: CS.cssText.scopedRules, sheets: [] };
+  CS.cssText.scopedRules = (text) => { sheets.push(text); return quoteStyles(text); };
+  try {
+    R.build(bodyOf('<p style="line-height: 1.5">a</p><blockquote type="cite"><style>@scope { p { color: red } }</style><style>@scope { b { color: red } }</style><p>x</p></blockquote>'));
+  } finally { CS.cssText.scopedRules = quoteStyles; }
+  assert.equal(sheets.length, 2);
+});
+
+test("the style sheet in a signature of one's own, or with a scope that is not read, has no fix", () => {
+  for (const html of ['<div class="moz-signature"><style>@scope { p { color: red } }</style><p>x</p></div>',
+    '<blockquote type="cite"><style>@scope (.k) { p { color: red } }</style><p>x</p></blockquote>']) {
+    const [item] = R.build(bodyOf(`<p>a</p>${html}`)).items.filter((i) => i.id === "quote-style");
+    assert.equal(item.fix, null, html);
+  }
 });
 
 test("the border of a picture is drawn in by the caller, and what he sends is checked", () => {

@@ -130,13 +130,16 @@ async function suite() {
     ["line-height-word", true, '<p style="line-height: 1.5">one</p>'],
     ["line-height-word", true, '<p style="font: 11pt/1.5 Arial, Helvetica, sans-serif">one</p>'],
     ["table-side", true, table('<td width="300" style="width: 300px">a</td>', "; margin-top: 0pt; margin-bottom: 0pt; margin-left: auto; margin-right: 0pt")],
+    ["table-held", true, `<div align="right">${table('<td width="300" style="width: 300px">a</td>', "; margin-top: 0pt; margin-bottom: 0pt; margin-left: 0pt; margin-right: auto")}</div>`],
+    ["row-empty", true, table('<td width="300" style="width: 300px">a</td></tr><tr><td width="300" style="width: 300px"><br></td>')],
     ["cell-own-font", true, cell("font-family: sans-serif; font-size: 12.75pt")],
     ["picture-border", true, `<p><img src="${PX}" width="20" height="20" style="border: 1pt solid #000000"></p>`],
     ["picture-border", true, `<p><img src="${PX}" width="20" height="20" border="3"></p>`],
     ["picture-border", false, `<p><img src="${PX}" width="20" height="20" style="border-top: 1pt solid #000000"></p>`],
     ["list-marker", false, `<ul style="list-style-type: '– '"><li>one</li></ul>`],
     ["list-marker", false, '<ul style="list-style: lower-greek"><li>one</li></ul>'],
-    ["quote-style", false, '<blockquote type="cite"><style>@scope { p { color: #ff0000 } }</style><p>one</p></blockquote>'],
+    ["line-height-percent", true, '<p style="line-height: 115%">one <span style="font-size: 20pt">two</span></p>'],
+    ["quote-style", true, '<blockquote type="cite"><style>@scope { p { color: #ff0000 } }</style><p>one</p></blockquote>'],
     ["picture-data", false, `<p><img src="${PX}" width="20" height="20"></p>`],
     ["picture-wide", true, `<p><img src="${PX}" width="900" height="90"></p>`],
     ["font-unsafe", false, `<p style="font-family: 'Invented Sans', serif">one</p>`],
@@ -176,6 +179,11 @@ async function suite() {
       const expected = items[index].fix.needs ? null : await csEval(win,
         "const copy = document.body.cloneNode(true); const opts = {sizeOf: () => 12.75}; const done = CS.checkReport.applyFix(copy, CS.checkReport.build(document.body, opts).items[arg].fix, null, opts); return done.ok ? copy.innerHTML : done", index);
       await onFinding(view, index, "fix");
+      // the fix of a quote asks first
+      if (id === "quote-style") {
+        t.ok(`${id}: asks before it changes the quote`, (await page(view)).ask && html(win) === before, html(win));
+        await press(view, "#ask-apply");
+      }
       const after = html(win), seen = await page(view), next = await report(win);
       const undo = countUndo(win);
       const same = next.filter((i) => i.id === id).length;
@@ -222,7 +230,9 @@ async function suite() {
       + "const at = (px, py) => [...x.getImageData(Math.round(px * k), Math.round(py * k), 1, 1).data]; "
       + "return {natural: [img.naturalWidth, img.naturalHeight], line: at(2, 14), edge: at(5.5, 14), middle: at(24, 14), corner: at(47, 27), type: img.src.slice(0, 15)}");
     const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 40);
-    for (const [type, attrs] of [["image/png", 'style="border: 3pt solid #c00000"'], ["image/jpeg", 'border="4" style="border-color: #c00000"']]) {
+    const RED = [192, 0, 0, 255];
+    for (const [type, attrs, colour, kind] of [["image/png", 'style="border: 3pt solid #c00000"', RED, "image/png"], ["image/jpeg", 'border="4" style="border-color: #c00000"', RED, "image/jpeg"],
+      ["image/png", 'style="border: 3pt solid rgba(192, 0, 0, 0.5)"', [223, 128, 128, 255], "half-transparent"]]) {
       const win = await freshWin(), d = editorDoc(win);
       write(win, `<p>Before <img src="${await make(win, type)}" width="40" height="20" ${attrs} alt="invented"> after.</p>`);
       const view = await openWindow(win);
@@ -230,15 +240,73 @@ async function suite() {
       const before = html(win), items = await report(win), index = items.findIndex((i) => i.id === "picture-border");
       await onFinding(view, index, "fix");
       const img = d.querySelector("img"), after = html(win), left = (await report(win)).map((i) => i.id), seen = await pixels(win);
-      t.ok(`border of a ${type}: the picture is larger by the border and has none in its style`, img.getAttribute("width") === "48" && img.getAttribute("height") === "28"
+      t.ok(`border of a ${kind}: the picture is larger by the border and has none in its style`, img.getAttribute("width") === "48" && img.getAttribute("height") === "28"
         && !img.hasAttribute("border") && !/border/.test(img.getAttribute("style") ?? "") && img.alt === "invented" && !left.includes("picture-border"), [after.replace(/base64,[^"]*/, ""), left, (await page(view)).notice]);
-      t.ok(`border of a ${type}: drawn round all of the picture, with its own pixels`, seen.natural.join() === "96,56" && near(seen.line, [192, 0, 0, 255]) && near(seen.corner, [192, 0, 0, 255])
+      t.ok(`border of a ${kind}: drawn round all of the picture, with its own pixels`, seen.natural.join() === "96,56" && near(seen.line, colour) && near(seen.corner, colour)
         && near(seen.edge, [0, 0, 255, 255]) && near(seen.middle, [0, 255, 0, 255]) && seen.type.startsWith("data:" + type), seen);
       const undo = countUndo(win);
-      t.ok(`border of a ${type}: one undo step, undo exact, redo exact`, undo.n === 1 && clean(undo.first[0] ?? "") === before && html(win) === after, undo.n);
-      eml.push(await sendLaterTo(win, "checkwin-border-" + type.slice(6)));
+      t.ok(`border of a ${kind}: one undo step, undo exact, redo exact`, undo.n === 1 && clean(undo.first[0] ?? "") === before && html(win) === after, undo.n);
+      eml.push(await sendLaterTo(win, "checkwin-border-" + kind.split("/").at(-1)));
       await closeEverything();
     }
+  });
+
+  // The style sheet of a quoted message, as the mail program quotes one of Outlook.
+  await step("quote style", async () => {
+    const win = await freshWin();
+    const quote = "<div class=\"moz-cite-prefix\">On a day, somebody wrote:<br></div><blockquote type=\"cite\"><meta http-equiv=\"content-type\" content=\"text/html; charset=UTF-8\">"
+      + "<style>@scope { p.MsoNormal{margin:0cm;font-size:11.0pt;font-family:\"Calibri\",sans-serif} p.x{color:#1f4e79} td.q{background:#ddebf7} }</style>"
+      + "<p class=\"MsoNormal\">Dear all,</p><p class=\"x\">A blue <b>line</b></p><table border=\"1\"><tbody><tr><td class=\"q\">Q1</td></tr></tbody></table></blockquote>";
+    write(win, `<p style="font-size: 14px">mine</p>${quote}<p>end</p>`);
+    const view = await openWindow(win), before = html(win), held = body(win).querySelector("blockquote").textContent;
+    const looks = () => csEval(win, "return [...document.querySelectorAll('blockquote p, blockquote td, blockquote b')].map((e) => { const s = getComputedStyle(e); "
+      + "return [s.fontFamily, s.fontSize, s.color, s.backgroundColor, s.margin, s.fontWeight].join(); }).join(' | ')");
+    const shown = await looks();
+    let index = (await report(win)).findIndex((i) => i.id === "quote-style");
+    t.ok("quote style: no Fix all of this kind", (await buttons(view, index)).join() === "show,fix", await buttons(view, index));
+    await press(view, "#fix-plain");
+    t.ok("quote style: Fix all leaves the quote as it is", html(win).includes(clean(quote)) && html(win) !== before, html(win));
+    index = (await report(win)).findIndex((i) => i.id === "quote-style");
+    const mine = html(win);
+    clearUndo(win);
+    await onFinding(view, index, "fix");
+    t.ok("quote style: Fix asks first", (await page(view)).ask && html(win) === mine);
+    await press(view, "#ask-cancel");
+    t.ok("quote style: Cancel changes nothing", !(await page(view)).ask && html(win) === mine);
+    await onFinding(view, index, "fix");
+    await press(view, "#ask-apply");
+    const after = html(win), styles = [...body(win).querySelectorAll("blockquote [style]")].map((e) => e.getAttribute("style"));
+    t.ok("quote style: written into the quoted elements, the sheet stays", styles.some((s) => /Calibri/.test(s) && /11\.0pt/.test(s) && /margin: 0/.test(s)) && styles.some((s) => /#1f4e79/.test(s))
+      && styles.some((s) => /background-color: #ddebf7/.test(s)) && after.includes("@scope { p.MsoNormal{margin:0cm"), styles);
+    t.ok("quote style: the words are the same, and the mail program shows them the same", body(win).querySelector("blockquote").textContent === held && await looks() === shown, [shown, await looks()]);
+    const undo = countUndo(win);
+    t.ok("quote style: one undo step, undo exact, redo exact", undo.n === 1 && clean(undo.first[0] ?? "") === mine && html(win) === after, undo.n);
+    t.ok("quote style: nothing more is named", (await report(win)).length === 0, (await report(win)).map((i) => i.id));
+    eml.push(await sendLaterTo(win, "checkwin-quote-style"));
+  });
+
+  // Two quoted messages apart from each other, one of them in a block, with rules the mail program does not
+  // apply: one finding, one question, one undo step.
+  await step("two quotes", async () => {
+    const win = await freshWin();
+    const sheet = (css) => `<style>@scope { ${css} }</style>`;
+    const strict = "*{padding:0} blockquote{border-left:3pt solid #ff0000} blockquote p{color:#ff0000} & p{color:#ff0000} body p{color:#ff0000} ";
+    write(win, `<p>mine</p><div><blockquote type="cite">${sheet(strict + "p.a{color:#1f4e79} :scope > p{margin:0} :scope{color:#333333}")}<p class="a">one</p>`
+      + '<ul type="disc"><li style="mso-list: l0 level1 lfo1">item</li></ul></blockquote></div><p>between</p>'
+      + `<div class="moz-forward-container">${sheet("<!-- p{margin:30pt} p{font-size:9.0pt;color:windowtext} -->")}<p>two</p></div><p>end</p>`);
+    const looks = () => csEval(win, "return [...document.querySelectorAll('blockquote, blockquote *, .moz-forward-container, .moz-forward-container *')].filter((e) => !/STYLE|META/.test(e.nodeName))"
+      + ".map((e) => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return [e.nodeName, s.color, s.fontSize, s.margin, s.padding, s.borderLeft, s.listStyleType, r.left, r.top, r.width, r.height].join(); })");
+    const view = await openWindow(win), before = html(win), shown = await looks(), items = (await report(win)).filter((i) => i.id === "quote-style");
+    t.ok("two quotes: one finding", items.length === 1 && !!items[0].fix, items);
+    await onFinding(view, (await report(win)).findIndex((i) => i.id === "quote-style"), "fix");
+    await press(view, "#ask-apply");
+    const styles = [...body(win).querySelectorAll("blockquote, blockquote p, li, .moz-forward-container p")].map((e) => e.getAttribute("style"));
+    t.ok("two quotes: both are written, the element that holds a sheet only by :scope", JSON.stringify(styles)
+      === JSON.stringify(["color: #333333", "padding: 0; color: #1f4e79; margin: 0", "padding: 0", "font-size: 9.0pt; color: windowtext"]), styles);
+    t.ok("two quotes: the mail program shows both the same", JSON.stringify(await looks()) === JSON.stringify(shown), [shown, await looks()]);
+    const after = html(win), undo = countUndo(win);
+    t.ok("two quotes: one undo step, undo exact, redo exact", undo.n === 1 && clean(undo.first[0] ?? "") === before && html(win) === after, undo.n);
+    t.ok("two quotes: nothing more is named", !(await report(win)).some((i) => i.id === "quote-style"));
   });
 
   await step("quote", async () => {

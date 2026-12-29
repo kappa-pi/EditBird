@@ -321,11 +321,53 @@ test("only a block that is nothing but the place of a table counts as one", () =
     assert.equal(T.seatOf(table), table, attrs);
     assert.equal(T.position(table, "left").ok, true);
     T.seat(table);
-    assert.equal(read(), before, attrs);
+    // Word keeps the table where such a block puts it, so on the left it gets one of its own
+    assert.equal(read(), /"(right|center)"/.test(attrs) ? before.replace("[]", '<div align="left">[]</div>') : before, attrs);
     T.position(table, "right");
     T.seat(table);
-    assert.equal(read(), before.replace("[]", '<div align="right">[]</div>'), attrs);
+    // one that is right-aligned already puts the table there: no second one goes into it
+    assert.equal(read(), /"right"/.test(attrs) ? before : before.replace("[]", '<div align="right">[]</div>'), attrs);
+    assert.equal(M.getStyle(table, "text-align"), "left", attrs);
   }
+});
+
+test("two tables in one right-aligned block stay in it, and each says where its text stands", () => {
+  const right = ONE.replace("<table>", '<table style="margin: 0pt 0pt 0pt auto">');
+  const holder = tableOf(`<section><div align="right">${right}${right}</div></section>`).closest("section");
+  const tables = [...holder.querySelectorAll("table")];
+  for (const table of [...tables, ...tables]) assert.equal(T.seat(table), table);
+  assert.equal(holder.querySelectorAll("div").length, 1);
+  assert.deepEqual(tables.map((t) => M.getStyle(t, "text-align")), ["left", "left"]);
+  assert.equal(CS.out.lintTree(holder).filter((f) => f.rule === "table-side").length, 0);
+  // a copy of the table alone does not show the block
+  const alone = tableOf(`<section>${right}</section>`);
+  assert.deepEqual([T.isInRight(tables[0]), T.isInRight(alone), T.seat(alone, { around: CS.out.sideAround(tables[0]) }) === alone, T.seat(alone).nodeName], [true, false, true, "DIV"]);
+});
+
+test("a table on the left of a block that is centred or right-aligned gets a block for Word, whatever says the side", () => {
+  const LEFT = ONE.replace("<table>", '<table style="margin: 0pt auto 0pt 0pt">');
+  for (const [open, close, side] of [['<div align="right" id="k">', "</div>", "left"], ["<center>", "</center>", "left"], ['<div style="text-align: right">', "</div>", "left"], ['<div align="right"><div class="k">', "</div></div>", "left"]]) {
+    const holder = tableOf(`<section>${open}${LEFT}${close}</section>`).closest("section"), table = holder.querySelector("table"), read = () => holder.innerHTML.replace(/<table.*<\/table>/, "[]");
+    assert.equal(T.seat(table).getAttribute("align"), "left", open);
+    assert.equal(read(), `${open}<div align="left">[]</div>${close}`);
+    assert.equal(M.getStyle(table, "text-align"), side, "the text stays where the editor and Word show it");
+    T.seat(table);
+    assert.equal(read(), `${open}<div align="left">[]</div>${close}`, "a second time changes nothing");
+    T.position(table, "center");
+    T.seat(table);
+    assert.equal(read(), `${open}[]${close}`, "in the centre the attribute of the table is enough");
+  }
+  const alone = tableOf(`<section>${LEFT}</section>`);
+  assert.equal(T.seat(alone), alone, "nothing round it puts it elsewhere");
+  assert.equal(T.seat(alone, { around: "right" }).getAttribute("align"), "left");
+});
+
+test("a row without text gets the height of a line, on the cells that are its own", () => {
+  const table = tableOf('<table style="font: 12pt Arial, sans-serif"><tbody><tr><td rowspan="2">a</td><td>b</td></tr><tr><td><br></td></tr><tr><td></td><td></td></tr></tbody></table>');
+  assert.deepEqual(T.holdRows(table), { ok: true, reason: null });
+  assert.deepEqual([...table.querySelectorAll("td")].map((c) => [c.getAttribute("height"), M.getStyle(c, "height"), c.innerHTML]),
+    [[null, null, "a"], [null, null, "b"], ["18", "18px", "<br>"], [null, null, ""], [null, null, ""]]);
+  assert.equal(T.holdRows(table).ok, false, "nothing is left to do");
 });
 
 test("a table that only the block round it puts on the right stays there until it is moved", () => {

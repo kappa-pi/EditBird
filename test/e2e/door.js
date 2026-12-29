@@ -277,6 +277,33 @@ async function suite() {
     t.ok("insert: undo, exact", html() === "<p>a</p><!-- c --><p>b</p>" && !editor.canUndo, html());
   });
 
+  // The background page rests after a while without work. What a compose script says in that moment used to be lost.
+  await step("a notice while the background page goes to rest", async () => {
+    const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+    const extension = ExtensionParent.GlobalManager.getExtension(ENV.addonId), scope = contentScriptContext(win).cloneScope;
+    const round = async (code, delay) => {
+      await extension.wakeupBackground();
+      await sleep(120);
+      Cu.evalInSandbox("globalThis.__said = null; (async () => { try { await " + code + "; globalThis.__said = 'sent'; } catch (e) { globalThis.__said = String(e.message); } })()", scope);
+      await new Promise((r) => win.setTimeout(r, delay));
+      await extension.terminateBackground();
+      return waitFor(() => Cu.evalInSandbox("globalThis.__said", scope), "an answer", 10000, 10);
+    };
+    const result = "{ ok: true, steps: 0, notice: 'paste-large', error: null }";
+    let lost = 0;
+    const errors = [];
+    // console.error is what say() does with a message that is lost for good
+    Cu.evalInSandbox("globalThis.__errors = 0; globalThis.__real = console.error; console.error = (e) => { globalThis.__errors += 1; globalThis.__real(e); }", scope);
+    for (let i = 0; i < 20; i++) {
+      if (/Receiving end/.test(await round(`browser.runtime.sendMessage({ cs: 'report', result: ${result} })`, 1 + (i % 3)))) lost++;
+      const got = await round(`CS.commands.say(${result})`, 1 + (i % 3));
+      if (got !== "sent") errors.push(got);
+    }
+    const failed = Cu.evalInSandbox("console.error = globalThis.__real; globalThis.__errors", scope);
+    t.note(`sent once, ${lost} of 20 were lost`);
+    t.ok("a notice sent while the page goes to rest arrives", errors.length === 0 && failed === 0, { errors, failed });
+  });
+
   closeAll();
   return t.result();
 }

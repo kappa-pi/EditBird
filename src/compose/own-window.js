@@ -19,7 +19,7 @@
       return false;
     }
     if (url.protocol !== "moz-extension:" || url.pathname !== `/${page}`) return false;
-    ids[by] ??= browser.runtime.sendMessage({ cs: `own-${by}` }).catch(() => null);
+    ids[by] ??= CS.commands.send({ cs: `own-${by}` }).catch(() => null);
     const id = await ids[by];
     if (!Number.isInteger(id)) {
       ids[by] = null;

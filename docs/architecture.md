@@ -85,6 +85,9 @@ commands do, which is why those are level B.
 - Gecko reports every command as enabled in a plain-text window too. The compose script asks the
   background page once, `{cs: "hello"}`; without an answer it looks at the style of the body
   (`white-space: pre-wrap`).
+- The background page rests after a while without work. A message that reaches it in that moment fails with
+  "Receiving end does not exist", and the next one wakes it. `CS.commands.send` sends it again, at most twice;
+  `CS.commands.say(result)` hands the background page what came of a command.
 - Level B replaces the content of the block that holds the selection, not the bare selection: over
   the bare selection Gecko turns the spaces beside it into non-breaking ones.
 - At a caret, a character command inserts an empty `<span>` with the style and puts the caret in it. The

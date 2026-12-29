@@ -488,8 +488,7 @@
     event.preventDefault();
     // the editor takes no command while it asks
     setTimeout(() => {
-      const result = CS.commands.run(id);
-      browser.runtime.sendMessage({ cs: "report", result }).catch((e) => console.error(e));
+      CS.commands.say(CS.commands.run(id));
     }, 0);
   }, true);
 

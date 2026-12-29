@@ -144,6 +144,22 @@ test("the message changed: the question, its three answers, Escape and Enter", a
   assert.equal(page.closed, 1);
 });
 
+test("the question before the quoted text is changed: Cancel has the keyboard, and Fix makes it", async () => {
+  const tab = composeTab('<p>a</p><blockquote type="cite"><style>@scope { p { color: red } }</style><p>quoted</p></blockquote>');
+  const page = await openPage(tab), sent = page.sent.length;
+  await click($(page, "#list button[data-do=fix]"));
+  assert.deepEqual([$(page, "#ask").hidden, $(page, "#ask-text").textContent, $(page, "#ask-apply").textContent, $(page, "#ask-read").hidden],
+    [false, en.checkWinAskQuote.message, en.checkReportFix.message, true]);
+  assert.equal(page.document.activeElement, $(page, "#ask-cancel"));
+  checkControls(page);
+  key(page, $(page, "#ask-cancel"), "Escape");
+  assert.deepEqual([$(page, "#ask").hidden, page.closed, page.sent.length], [true, 0, sent]);
+  await click($(page, "#list button[data-do=fix]"));
+  await click($(page, "#ask-apply"));
+  assert.match(tab.body.innerHTML, /<p style="color: #ff0000">quoted/);
+  assert.equal($(page, "#notice").textContent, en.checkWinFixed.message);
+});
+
 test("a message without findings, and one in plain text", async () => {
   const clean = await openPage(composeTab("<p>Γεια σας</p>"));
   assert.equal($(clean, "#none").textContent, en.checkReportNone.message);

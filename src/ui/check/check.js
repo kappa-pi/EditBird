@@ -130,6 +130,10 @@ function show(state) {
 
   const asking = byId("ask"), wasAsking = !asking.hidden;
   asking.hidden = !state.ask;
+  const isQuote = !!state.ask?.quote;
+  byId("ask-text").textContent = msg(isQuote ? "checkWinAskQuote" : "checkWinChanged");
+  byId("ask-apply").textContent = msg(isQuote ? "checkReportFix" : "checkWinApplyNow");
+  byId("ask-read").hidden = isQuote;
   byId("ask-apply").hidden = !state.ask?.possible;
   byId("ask-unseen").hidden = !state.ask?.unseen;
   byId("ask-unseen").textContent = state.ask?.unseen ? msg("checkWinUnseen", state.ask.unseen) : "";
@@ -144,7 +148,7 @@ function show(state) {
   rove(document.querySelector("footer [role=toolbar]"));
 
   if (state.busy) return;
-  if (state.ask && !wasAsking) byId("ask-read").focus();
+  if (state.ask && !wasAsking) byId(isQuote ? "ask-cancel" : "ask-read").focus();
   else if (state.focusAt !== null) {
     focusPlace(state.focusAt);
     state.focusAt = null;

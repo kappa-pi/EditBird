@@ -612,7 +612,23 @@
     },
   });
 
-  CS.commands = { register, run, isPlainText, setPlainText, has: (id) => registry.has(id), singleBlock, shownMargins };
+  // ---- to the background page ----
+  // The page rests when it has had nothing to do for a while. A message that reaches it just then is lost
+  // with this error, and the next one wakes it: so the message is sent again.
+  const LOST = /Receiving end does not exist/;
+  async function send(message, waits = [100, 500]) {
+    try {
+      return await browser.runtime.sendMessage(message);
+    } catch (error) {
+      if (!waits.length || !LOST.test(error?.message)) throw error;
+    }
+    await new Promise((resolve) => { setTimeout(resolve, waits[0]); });
+    return send(message, waits.slice(1));
+  }
+  // What came of a command that no panel sent: the button of the add-on says it.
+  const say = (result) => send({ cs: "report", result }).catch((e) => console.error(e));
+
+  CS.commands = { register, run, send, say, isPlainText, setPlainText, has: (id) => registry.has(id), singleBlock, shownMargins };
   // For the commands that other files register.
   CS.commands.tools = { fail, done, outcome, ownRuns, onBlocks, wordRange };
 })((globalThis.CS = globalThis.CS || {}));

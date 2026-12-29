@@ -59,7 +59,8 @@
 
   // ---- fixes -------------------------------------------------------------------
   // A fix is data: { call, path, args, needs }. call is a function of the engine, path the
-  // element it works on, args what follows the element, needs what the caller has to measure.
+  // element it works on, args what follows the element, needs what the caller has to measure; "quote": it
+  // changes quoted text, and the caller has to ask the writer.
 
   // The path of the fix's element, cut from the path of the finding: it is that element or one
   // that holds it, so no sibling has to be counted again.
@@ -150,7 +151,8 @@
   }
 
   // found: the element of a finding and its path. sizeOf: as for build().
-  function fixOf(id, found, root, sizeOf) {
+  // isWritable: said by CS.check of a quote, so that its style sheets are read once for a report.
+  function fixOf(id, found, root, sizeOf, isWritable) {
     const { element } = found;
     if (TABLE_IDS.has(id)) {
       // A table around root is not part of what is checked.
@@ -161,14 +163,25 @@
     if (id === "img-size" || id === "img-wrap" || id === "picture-wide") {
       return element.localName === "img" ? pictureFix(id, found) : null;
     }
+    // one finding and one fix for every quote of the message
+    if (id === "quote-style") return isWritable ? fix("CS.out.writeQuoteStyles", root, found, [], "quote") : null;
     if (id === "picture-border") {
-      const isDrawable = CS.picture && CS.picture.isEven(element) && CS.picture.read(element).border;
+      const isDrawable = CS.picture && CS.picture.isEven(element) && CS.picture.isColorRead(element) && CS.picture.read(element).border;
       return isDrawable ? fix("CS.picture.drawnBorder", element, found, [], "drawn") : null;
     }
-    if (id === "table-side") return CS.table ? fix("CS.table.seat", element, found) : null;
+    if (id === "row-empty") return CS.table ? fix("CS.table.holdRows", element, found) : null;
+    if (id === "table-side" || id === "table-held") return CS.table ? fix("CS.table.seat", element, found) : null;
     if (id === "cell-own-font") return CS.table ? fix("CS.table.plainFont", element.closest("table"), found, [sizeOf?.(element.closest("table")) ?? null]) : null;
     if (id === "line-height-word") {
       return styleFix(found, { "mso-line-height-alt": CS.cssText.wordLineOf(element.getAttribute("style") || "") });
+    }
+    if (id === "line-height-percent") {
+      const style = element.getAttribute("style") || "";
+      const line = { "line-height": String(Number((parseFloat(CS.cssText.lineHeightOf(style)) / 100).toFixed(4))) };
+      if (CS.cssText.parseDecls(style).findLast((d) => d.name === "line-height")?.important) line["line-height"] += " !important";
+      // "exactly" beside a line height without a unit makes single lines in Word
+      if (/^exactly$/i.test(CS.cssText.getProp(style, "mso-line-height-rule") ?? "")) line["mso-line-height-rule"] = null;
+      return styleFix(found, { ...line, "mso-line-height-alt": CS.cssText.wordLineOf(CS.cssText.setProps(style, line)) });
     }
     if (id === "line-height-exact") return styleFix(found, { "mso-line-height-rule": "exactly" });
     return Object.hasOwn(REWRITES, id) ? rewriteFix(id, found) : null;
@@ -183,7 +196,8 @@
   // What the caller measured, checked: { value }, value undefined for nothing measured, or null
   // when it is not what the fix needs.
   function measuredFor(needs, measured) {
-    if (needs === null) return { value: undefined };
+    // "quote" is no measurement: the caller has asked the writer
+    if (needs === null || needs === "quote") return { value: undefined };
     if (needs === "size") {
       const { width, height } = measured ?? {};
       return isMeasured(width, 1) && isMeasured(height, 1) ? { value: { width, height } } : null;
@@ -213,9 +227,13 @@
         const done = CS.list.setType(element, args[0]);
         return { ok: done.ok, reason: done.reason ?? null };
       }
+      case "CS.out.writeQuoteStyles":
+        return CS.out.writeQuoteStyles(element) ? { ok: true, reason: null } : { ok: false, reason: "refused" };
       case "CS.table.seat":
         CS.table.seat(element);
         return { ok: true, reason: null };
+      case "CS.table.holdRows":
+        return CS.table.holdRows(element);
       case "CS.table.plainFont":
         return CS.table.plainFont(element, args[0]);
       case "CS.cssText.setProps": {
@@ -336,7 +354,7 @@
       if (part.parentElement.closest(CS.out.fenced)) continue;
       // The size is that of the whole message and is said once, above.
       // So is a style sheet of a quote, which is named there.
-      const found = CS.check.run(part, { skipFenced: false }).filter((f) => !SIZE_IDS.has(f.id) && f.id !== "quote-style");
+      const found = CS.check.run(part, { skipFenced: false, quotes: false }).filter((f) => !SIZE_IDS.has(f.id));
       if (part.matches(SIGNATURE)) {
         const place = pathOf(part);
         for (const f of found) out.signature.push({ ...f, path: [...place, ...f.path] });
@@ -354,7 +372,7 @@
   };
   // These change the element alone, so a copy of it without its content shows what they do.
   const ALONE = new Set(["CS.cssText.setProps", "CS.picture.attributes", "CS.picture.drawnBorder"]);
-  const countsOf = (root) => CS.check.run(root, { skipFenced: false })
+  const countsOf = (root) => CS.check.run(root, { skipFenced: false, quotes: false })
     .reduce((counts, { id }) => counts.set(id, (counts.get(id) ?? 0) + 1), new Map());
 
   // (id) => whether the fix is offered for a finding of that id. tried: the answers for elements
@@ -397,12 +415,13 @@
       const { id, path } = finding;
       const item = itemOf(finding, false);
       const found = SIZE_IDS.has(id)
-        ? null : fixOf(id, { element: elementAt(root, path), path }, root, opts?.sizeOf);
+        ? null : fixOf(id, { element: elementAt(root, path), path }, root, opts?.sizeOf, finding.isWritable);
       if (found) {
         const same = JSON.stringify(found);
         if (!fixes.has(same)) {
           fixes.set(same, found);
-          trials.set(same, trialOf(root, found, tried));
+          // the style of a quote is offered only where it writes something, and then nothing is left to write
+          trials.set(same, found.needs === "quote" ? () => true : trialOf(root, found, tried));
         }
         if (trials.get(same)(id)) item.fix = fixes.get(same);
         else item.noFix = "stays"; // there is a fix, and the finding would be there after it

@@ -50,7 +50,7 @@
     "table-attrs", "cell-width", "cell-font", "cell-bgcolor", "img-size", "img-wrap",
     "list-start", "line-height-exact", "word-ignored", "border-max", "font-stack", "color-hex",
     "html-size", "address-local", "address-mail", "data-cs", "mso-only", "ui-markup",
-    "line-height-word", "quote-style", "table-side", "cell-own-font", "picture-border", "list-marker",
+    "line-height-word", "line-height-percent", "quote-style", "table-side", "table-held", "row-empty", "cell-own-font", "picture-border", "list-marker",
   ];
 
   const HTML_LIMIT = 90 * 1024;
@@ -277,14 +277,30 @@
     return false;
   }
 
-  // A table that its margins alone put in the centre or on the right.
-  function isOffSide(element, props) {
+  // The side on which the blocks round an element put what stands in them, as Word reads it: "left",
+  // "right", "center", or "" for none. What is said nearest counts; a cell takes nothing over from outside
+  // its table.
+  function sideAround(element) {
+    for (let n = element.parentElement; n && n.localName !== "body"; n = n.parentElement) {
+      const css = (CS.cssText.getProp(n.getAttribute("style") || "", "text-align") ?? "").toLowerCase();
+      if (/^(left|right|center)$/.test(css)) return css;
+      const align = n.localName === "center" ? "center" : (n.getAttribute("align") ?? "").toLowerCase();
+      if (n.localName === "table") break;
+      if (/^(left|right|center)$/.test(align)) return align;
+    }
+    return "";
+  }
+
+  // What margins alone say of the place of a table and Word does not show: "side" for the centre or the
+  // right, "held" for the left in a block that puts it elsewhere; null when Word shows it.
+  function placeLost(element, props) {
     const [t, r = t, , l = r] = CS.cssText.splitValue(props.get("margin") || "0");
     const auto = (side, short) => /^auto$/i.test(props.get(`margin-${side}`) ?? short);
     const align = (element.getAttribute("align") || "").toLowerCase();
-    if (/^(left|right)$/.test(align) || /^(left|right)$/i.test(props.get("float") || "") || !auto("left", l)) return false;
-    return auto("right", r) ? align !== "center" && !element.closest('center, div[align="center" i]')
-      : !element.parentElement?.closest('div[align="right" i]');
+    if (/^(left|right)$/.test(align) || /^(left|right)$/i.test(props.get("float") || "") || align === "center") return null;
+    const side = sideAround(element);
+    if (auto("left", l)) return side === (auto("right", r) ? "center" : "right") ? null : "side";
+    return auto("right", r) && /^(right|center)$/.test(side) ? "held" : null;
   }
 
   // Whether a style draws a line round the element or on one side of it.
@@ -329,6 +345,240 @@
     const line = CS.cssText.lineHeightOf(style), wants = CS.cssText.wordLineOf(style);
     if (alt === undefined) return wants && Number(line) % 1 !== 0 ? `line-height ${line} without a unit: Word shows single lines` : null;
     return alt === (wants ?? line) ? null : `mso-line-height-alt ${alt} beside line-height ${line ?? "normal"}: Word shows another line spacing`;
+  }
+
+  // ---- larger letters than the line was measured for ----
+  const NAMED_PT = {
+    "xx-small": 6.75, "x-small": 7.5, small: 9.75, medium: 12, large: 13.5, "x-large": 18, "xx-large": 24, "xxx-large": 36,
+  };
+  const FONT_PT = [7.5, 9.75, 12, 13.5, 18, 24, 36]; // <font size="1"> to "7"
+  const TAG_TIMES = { h1: 2, h2: 1.5, h3: 1.17, h5: 0.83, h6: 0.67, big: 1.2, small: 1 / 1.2, sub: 1 / 1.2, sup: 1 / 1.2 };
+  const styleOf = (element) => element.getAttribute("style") || "";
+
+  // The size in pt that an element gives its text, inside text of `outer` pt.
+  function sizeIn(element, outer) {
+    let size = outer * (TAG_TIMES[element.localName] ?? 1);
+    const [, sign, number] = (element.localName === "font" && /^\s*([+-]?)(\d+)/.exec(element.getAttribute("size") ?? "")) || [];
+    if (number) size = FONT_PT[Math.min(7, Math.max(1, sign ? 3 + Number(sign + number) : Number(number))) - 1];
+    for (const { name, value } of CS.cssText.parseDecls(styleOf(element))) {
+      const css = (name === "font-size" ? value : (name === "font" && CS.cssText.fontParts(value)["font-size"]) || "").toLowerCase();
+      const times = /^(\d*\.?\d+)(em|rem|%)$/.exec(css);
+      if (css === "inherit") size = outer;
+      else if (times) size = (times[2] === "rem" ? 12 : outer) * (Number(times[1]) / (times[2] === "%" ? 100 : 1));
+      else if (css === "larger" || css === "smaller") size = outer * (css === "larger" ? 1.2 : 1 / 1.2);
+      else size = NAMED_PT[css] ?? (CS.cssText.toPt(css) || size);
+    }
+    return size;
+  }
+  // Text that names no size is taken for that of a new message, 12 pt.
+  const sizeAt = (element) => sizeIn(element, element.parentElement ? sizeAt(element.parentElement) : 12);
+
+  // Whether letters above `limit` pt stand in the element on lines whose height comes from outside it.
+  function holdsLarger(element, size, limit) {
+    if (size > limit && [...element.childNodes].some((n) => n.nodeType === 3 && n.data.trim() !== "")) return true;
+    return [...element.children].some((child) => CS.cssText.lineHeightOf(styleOf(child)) === null
+      && holdsLarger(child, sizeIn(child, size), limit));
+  }
+
+  // A line height in per cent is worked out once, from the letters of the block that says it.
+  function isLineTooLow(element) {
+    if (!/^\d*\.?\d+%$/.test(CS.cssText.lineHeightOf(styleOf(element)) ?? "")) return false;
+    const size = sizeAt(element);
+    return holdsLarger(element, size, size + 0.01);
+  }
+
+  // ---- rows without text ----
+  // The line height of a font by its size, as Word shows it; 1.15 for the others.
+  const LINE_TIMES = { calibri: 1.22, aptos: 1.22, verdana: 1.21, tahoma: 1.2, "segoe ui": 1.33 };
+  // The height in pt of the line that text in an empty cell would have in Word.
+  function lineIn(cell) {
+    const inner = cell.querySelector("br")?.parentElement ?? cell, size = sizeAt(inner);
+    let font = null, line = null;
+    for (let n = inner; n; n = n.parentElement) {
+      const style = styleOf(n);
+      font ??= CS.cssText.getProp(style, "font-family") ?? CS.cssText.fontParts(CS.cssText.getProp(style, "font"))["font-family"]
+        ?? (n.localName === "font" ? n.getAttribute("face") : null);
+      line ??= CS.cssText.lineHeightOf(style);
+    }
+    const name = String(font ?? "").split(",")[0].replace(/["']/g, "").trim().toLowerCase();
+    const single = size * (LINE_TIMES[name] ?? 1.15), [, times, unit] = /^(\d*\.?\d+)(%?)$/.exec(line ?? "") ?? [];
+    return times ? single * (Number(times) / (unit ? 100 : 1)) : CS.cssText.toPt(line) || single;
+  }
+
+  // The rows of a table that show a line while writing but hold no text at all: Word shows only the
+  // padding of their cells. Not a row that says its height, nor one that no cell of its own can hold up.
+  function emptyRows(table) {
+    const isHigh = (el) => parseFloat(CS.cssText.getProp(styleOf(el), "height") ?? el.getAttribute("height")) > 0;
+    const isHidden = (el) => /^none$/i.test(CS.cssText.getProp(styleOf(el), "display") ?? "");
+    return [...table.rows].filter((row) => {
+      const cells = [...row.cells];
+      return cells.some((cell) => cell.querySelector("br")) && cells.some((cell) => cell.rowSpan === 1) && !isHidden(row)
+        && ![row, ...cells].some(isHigh)
+        && cells.every((cell) => !/[^ \t\r\n\f]/.test(cell.textContent) && !cell.querySelector("img, table, hr, input, video, object, svg"));
+    });
+  }
+
+  // ---- the style sheet of a quoted message ----
+  // What Word reads of a style. On inline elements it knows only what is said of letters.
+  const OF_LETTERS = /^(font-(family|size|style|weight|variant)|color|background-color|text-(decoration|transform)|letter-spacing|vertical-align)$/;
+  const OF_BLOCKS = /^(text-(align|indent)|line-height|mso-line-height-rule|((margin|padding)(-(top|right|bottom|left))?)|border(-(top|right|bottom|left))?(-(width|style|color))?|list-style(-type)?|page-break-(before|after|inside))$/;
+  const OF_TABLES = /^(border-(collapse|spacing)|width|height|white-space)$/;
+  const UNSEEN = new Set(["style", "script", "meta", "title", "link", "base", "head", "template", "br"]);
+  // A state that comes and goes, or a part that is no element.
+  const FLEETING = /::|:(hover|active|focus|visited|target|before|after|first-l)/i;
+
+  // Colours of the system: Word knows them, and shows "windowtext" as its automatic colour, which can be
+  // read on a dark page too.
+  const SYSTEM_COLOR = /^(windowtext|window|windowframe|buttontext|buttonface|canvas|canvastext|linktext|graytext|highlight|highlighttext|infotext|infobackground|menu|menutext)$/i;
+
+  // The declarations that Word reads for one of a style sheet, in the form this add-on writes.
+  function forWord(element, { name, value }) {
+    if (/\b(var|calc|env|min|max|clamp)\(/i.test(value) || /^(initial|unset|revert|revert-layer)$/i.test(value)) return [];
+    if (name === "font") {
+      return Object.entries(CS.cssText.fontParts(value)).filter(([, part]) => part !== "")
+        .flatMap(([part, said]) => forWord(element, { name: part, value: said }));
+    }
+    // no address goes from the sheet into the text; the colour beside one does
+    if (/\burl\(/i.test(value) && !name.startsWith("background")) return [];
+    if (name === "display") return /^none$/i.test(value) ? [{ name, value: "none" }] : [];
+    const isInline = INLINE_TAGS.has(element.localName);
+    const isRead = OF_LETTERS.test(name) || name === "background" || (!isInline && OF_BLOCKS.test(name))
+      || (OF_TABLES.test(name) && PX_SIZED.has(element.localName) && element.localName !== "img");
+    if (!isRead) return [];
+    const { colorOnWhite, fmtPt, splitValue, toPt } = CS.cssText;
+    if (name === "background" || name === "background-color") {
+      const seen = splitValue(value).map((t) => (SYSTEM_COLOR.test(t) ? t : colorOnWhite(t))).find((color) => color !== null);
+      return seen ? [{ name: "background-color", value: seen }] : [];
+    }
+    if (name === "color") {
+      const seen = SYSTEM_COLOR.test(value) ? value : colorOnWhite(value);
+      return seen ? [{ name, value: seen }] : [];
+    }
+    if (name === "font-family") return [{ name, value: value.includes("'") ? value : value.replace(/"/g, "'") }];
+    const isPx = (token) => /^[+-]?[\d.]+(px|cm|mm|in|pc)$/i.test(token) && toPt(token) !== null;
+    if (name === "width" || name === "height" || name.startsWith("list-")) return [{ name, value }];
+    return [{ name, value: splitValue(value).map((t) => (isPx(t) ? fmtPt(toPt(t)) : /^(#|rgb)/i.test(t) ? colorOnWhite(t) ?? t : t)).join(" ") }];
+  }
+
+  const SHORT = {
+    background: ["background-color"], font: ["font-style", "font-weight", "font-size", "line-height", "font-family"],
+  };
+
+  // How much a selector weighs: identifiers, then classes, attributes and states, then names.
+  function weightOf(selector) {
+    const bare = selector.replace(/\[[^\]]*\]/g, ".a");
+    const count = (re) => (bare.match(re) ?? []).length;
+    return [count(/#[\w-]+/g), count(/\.-?[_a-z][\w-]*|:(?!not\b|is\b|where\b)[a-z-]+/gi), count(/(^|[\s>+~(,])[a-z][\w-]*/gi)];
+  }
+
+  // The outermost part in FENCED that holds an element, or null.
+  function outerFence(element) {
+    let found = null;
+    for (let n = element.closest(FENCED); n; n = n.parentElement?.closest(FENCED)) found = n;
+    return found;
+  }
+
+  // The elements that a rule in the block "@scope { }" of a style sheet formats, root being the element the
+  // sheet stands in: a selector starts below it, and only ":scope" is the element itself. One with "&" the
+  // mail program leaves out, and so is here one that names the scope further inside.
+  function inScope(root, selector) {
+    const bare = selector.replace(/\\./g, "x").replace(/"[^"]*"|'[^']*'/g, "").replace(/\[[^\]]*\]/g, "[]").trim();
+    if (bare.includes("&")) return [];
+    if (!/:scope\b/i.test(bare)) return [...root.querySelectorAll(`:scope ${selector}`)];
+    const [, first, rest] = /^([^\s>+~]*)(.*)$/s.exec(bare);
+    if (!/^[\w-]*:scope/i.test(first) || /:scope\b/i.test(first.replace(/:scope/i, "") + rest)) return [];
+    if (rest.trim() !== "") return [...root.querySelectorAll(selector)];
+    return root.matches(selector) ? [root] : [];
+  }
+
+  // What the style sheets of quoted messages in `part` say of its elements and their own style does not:
+  // a Map from the element to the style that says both. null when a sheet cannot be read. A sheet holds
+  // for the element it stands in; what an element says itself goes before it, except before what is
+  // marked "important". A list item of Word names its mark in such a sheet (mso-list). Without the sheet
+  // Word shows a number for each; without the name, the mark that the mail program shows.
+  function quoteStyles(part) {
+    const found = new Map(), marked = new Set();
+    let order = 0;
+    for (const sheet of part.querySelectorAll("style")) {
+      if (!/@scope\b/i.test(sheet.textContent)) continue;
+      const rules = CS.cssText.scopedRules(sheet.textContent), root = sheet.parentElement;
+      if (!rules) return null;
+      if (!/^\s*(all|screen)?\s*$/i.test(sheet.getAttribute("media") ?? "")) continue;
+      for (const item of root.querySelectorAll("li")) if (/^l\d+\b/i.test(CS.cssText.getProp(styleOf(item), "mso-list") ?? "")) marked.add(item);
+      let depth = 0;
+      for (let n = root; n !== part; n = n.parentElement) depth += 1;
+      for (const rule of rules) {
+        order += 1;
+        for (const selector of rule.selectors ?? []) {
+          if (FLEETING.test(selector)) continue;
+          let elements;
+          try {
+            elements = inScope(root, selector);
+          } catch {
+            continue; // no selector: the mail program leaves it out too
+          }
+          const rank = [...weightOf(selector), depth, order];
+          for (const element of elements) {
+            if (UNSEEN.has(element.localName)) continue;
+            if (!found.has(element)) found.set(element, []);
+            for (const decl of rule.decls) found.get(element).push({ ...decl, rank: [Number(decl.important), ...rank] });
+          }
+        }
+      }
+    }
+    const styles = new Map();
+    for (const element of new Set([...found.keys(), ...marked])) {
+      const style = withSheet(element, found.get(element) ?? []) ?? (marked.has(element) ? styleOf(element) : null);
+      if (style !== null) styles.set(element, marked.has(element) ? CS.cssText.setProps(style, { "mso-list": null }) : style);
+    }
+    return styles;
+  }
+
+  // The style of an element with the declarations of style sheets worked in; null when it says them.
+  function withSheet(element, given) {
+    const own = CS.cssText.parseDecls(styleOf(element));
+    const says = (name, isImportant) => own.some((d) => d.name === name && (!isImportant || d.important));
+    given.sort((a, b) => {
+      const at = a.rank.findIndex((n, i) => n !== b.rank[i]);
+      return at < 0 ? 0 : a.rank[at] - b.rank[at];
+    });
+    // the last of a name counts, and stands where it was said: "margin: 0; margin-bottom: 6pt"
+    const last = new Map();
+    for (const decl of given) {
+      // one that Word cannot be told takes the weaker one away all the same
+      for (const name of SHORT[decl.name] ?? [decl.name]) last.delete(name);
+      for (const { name, value } of forWord(element, decl)) {
+        last.delete(name);
+        last.set(name, { name, value, important: decl.important });
+      }
+    }
+    const sheet = [...last.values()].filter((d) => !says(d.name, d.important));
+    const ahead = sheet.filter((d) => !d.important), behind = sheet.filter((d) => d.important);
+    if (!ahead.length && behind.every((d) => own.some((o) => o.name === d.name && o.value === d.value))) return null;
+    const kept = own.filter((o) => !behind.some((d) => d.name === o.name));
+    const text = CS.cssText.serializeDecls([...ahead, ...kept, ...behind].map((d) => (own.includes(d) ? d : { ...d, important: false })));
+    // the line height in the form Word reads
+    const isLine = sheet.some((d) => d.name === "line-height") && !says("mso-line-height-alt");
+    return isLine ? CS.cssText.setProps(text, { "mso-line-height-alt": CS.cssText.wordLineOf(text) }) : text;
+  }
+
+  // The outermost quotes and forwarded messages in `root`, or root itself when it is one. The signature is
+  // the writer's own, set in the account.
+  const quotesIn = (root) => (root.matches?.(FENCED) ? [root] : [...root.querySelectorAll(FENCED)]
+    .filter((part) => !part.parentElement?.closest(FENCED) && !part.matches(".moz-signature")));
+
+  // Writes what the style sheets of the quotes in `root` give into the style of their elements; the sheets
+  // stay. Answers how many elements it changed.
+  function writeQuoteStyles(root) {
+    let count = 0;
+    for (const part of quotesIn(root)) {
+      for (const [element, style] of quoteStyles(part) ?? []) {
+        if (style) element.setAttribute("style", style);
+        else element.removeAttribute("style");
+        count += 1;
+      }
+    }
+    return count;
   }
 
   function checkElement(element, classes, add) {
@@ -382,6 +632,9 @@
 
     const fault = INLINE.test(tag) ? null : lineFault(attr("style") || "", props.get("mso-line-height-alt"));
     if (fault) add("line-height-word", "warn", fault);
+    if (!INLINE.test(tag) && isLineTooLow(element)) {
+      add("line-height-percent", "warn", "line height in per cent: larger letters in the block run into the line above");
+    }
 
     if (tag === "font") {
       if (element.hasAttribute("size")) add("pt-sizes", "error", "<font size> is not in pt");
@@ -408,9 +661,10 @@
       if (!/^collapse$/i.test(props.get("border-collapse") || "")) {
         add("table-attrs", "error", "table without border-collapse: collapse");
       }
-      if (isOffSide(element, props)) {
-        add("table-side", "warn", "only margins place the table: Word shows it on the left");
-      }
+      const lost = placeLost(element, props);
+      if (lost === "side") add("table-side", "warn", "only margins place the table: Word shows it on the left");
+      if (lost === "held") add("table-held", "warn", "only margins put the table on the left: Word leaves it where the block round it puts it");
+      if (emptyRows(element).length) add("row-empty", "warn", "a row without text: Word shows only the padding of its cells");
     }
     if (tag === "td" || tag === "th") {
       if (!element.hasAttribute("width") || !props.has("width")) {
@@ -463,13 +717,23 @@
   }
 
   // Runs the rules over `root` and every element below it; report(element, rule, severity,
-  // message) gets each finding. Nothing is changed.
-  function walk(root, classes, skipFenced, report) {
+  // message, more) gets each finding. Nothing is changed. quotes: false says nothing of the style sheets of
+  // quotes, which are the slow part. more.isWritable: writeQuoteStyles() would write something there.
+  function walk(root, classes, { skipFenced = true, quotes = true }, report) {
+    const losing = new Map(); // outermost quote -> how many elements lose something of its style sheets; null: not known
+    const lossOf = (part) => {
+      if (!losing.has(part)) losing.set(part, quoteStyles(part)?.size ?? null);
+      return losing.get(part);
+    };
     for (const element of [root, ...root.querySelectorAll("*")]) {
       // The mail program confines the style sheet of a message it quotes to the quote. This is said
       // also where quotes are left out: the writer sends the quote, and it was shown to him as it was.
-      if (element.localName === "style" && /@scope\b/i.test(element.textContent) && element.closest(FENCED)) {
-        report(element, "quote-style", "warn", "Word does not read @scope: the quote loses its style sheet");
+      if (quotes && element.localName === "style" && /@scope\b/i.test(element.textContent) && element.closest(FENCED)) {
+        const part = outerFence(element), loss = lossOf(part);
+        if (loss !== 0) {
+          report(element, "quote-style", "warn", "Word does not read @scope: the quote loses its style sheet",
+            { isWritable: loss > 0 && !part.matches(".moz-signature") });
+        }
       }
       if (skipFenced && element.closest(FENCED)) continue;
       checkElement(element, classes, (rule, severity, message) => {
@@ -478,12 +742,11 @@
     }
   }
 
-  // The rules of the elements alone (no html-size), on a tree as it is in a window.
+  // The rules of the elements alone (no html-size), on a tree as it is in a window. options: as for walk().
   function lintTree(root, options) {
-    const { skipFenced = true } = options || {};
     const findings = [];
-    walk(root, styledClasses(root.ownerDocument), skipFenced,
-      (element, rule, severity, message) => findings.push({ element, rule, severity, message }));
+    walk(root, styledClasses(root.ownerDocument), options || {},
+      (element, rule, severity, message, more) => findings.push({ element, rule, severity, message, ...more }));
     return findings;
   }
 
@@ -496,7 +759,7 @@
     const doc = new window.DOMParser().parseFromString(text, "text/html");
     const findings = [];
     const paths = new Map();
-    walk(doc.documentElement, styledClasses(doc), skipFenced,
+    walk(doc.documentElement, styledClasses(doc), { skipFenced },
       (element, rule, severity, message) => {
         if (!paths.has(element)) paths.set(element, pathOf(element));
         findings.push({ rule, severity, where: paths.get(element), message });
@@ -525,7 +788,7 @@
   }
 
   CS.out = {
-    fontStack, lintHtml, lintTree, messageBytes, utf8Length, isSafeFont, isKindOnly,
+    fontStack, sideAround, emptyRows, lineIn, quotesIn, quoteStyles, writeQuoteStyles, lintHtml, lintTree, messageBytes, utf8Length, isSafeFont, isKindOnly,
     rules: () => [...RULES],
     // The selector of what the writer did not write.
     fenced: FENCED,

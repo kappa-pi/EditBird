@@ -24,7 +24,7 @@
   CS.commands.register("table.window", {
     whole: true,
     run({ fresh } = {}) {
-      browser.runtime.sendMessage({ cs: "tableWin.open", fresh: fresh === true }).catch((e) => console.error(e));
+      CS.commands.send({ cs: "tableWin.open", fresh: fresh === true }).catch((e) => console.error(e));
       return CS.commands.tools.done(0);
     },
   });
@@ -37,6 +37,20 @@
     }, true);
     document.addEventListener("mousedown", (event) => { if (event.button !== 2) pointed = null; }, true);
     document.addEventListener("keydown", () => { pointed = null; }, true);
+    // A table on the right stands in a block of its own for Word (CS.table.seat). When the table is selected
+    // and deleted, or typed over, the block goes with it: a right-aligned line would stay. "Delete Table" in the
+    // mail program's own menu gives no sign that it takes the whole table, so there the line stays.
+    document.addEventListener("beforeinput", (event) => {
+      const selection = getSelection();
+      if (!/^(delete|insertText$)/.test(event.inputType) || selection.rangeCount !== 1) return;
+      const { startContainer: holder, startOffset: at, endContainer, endOffset } = selection.getRangeAt(0);
+      if (endContainer !== holder || endOffset !== at + 1) return;
+      const table = holder.childNodes[at];
+      if (table?.nodeName !== "TABLE" || CS.table.seatOf(table) !== holder) return;
+      if ([...holder.childNodes].some((n) => n !== table && !CS.island.isWs(n))) return;
+      const place = [...holder.parentNode.childNodes].indexOf(holder);
+      selection.setBaseAndExtent(holder.parentNode, place, holder.parentNode, place + 1);
+    }, true);
   }
 
   // The node at the caret or selection: the one element that is selected, else where it starts.
@@ -182,12 +196,37 @@
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
+  // A table that only a block of another program puts on the right says nothing of its place. The window
+  // reads the place in the margins, so it is given the table with those of a table on the right; they are
+  // written into the message only when they are changed. The editor computes "-moz-right" for a block
+  // with align="right"; text-align does not move a table.
+  const marginsOf = (table) => CS.cssText.parseDecls(table.getAttribute("style") || "").filter((d) => /^margin(-|$)/.test(d.name));
+  const marginText = (table) => CS.cssText.serializeDecls(marginsOf(table));
+  function shownRight(table) {
+    const says = ["left", "right"].some((side) => /^auto$/i.test(CS.para.marginOf(table, side) ?? ""))
+      || /^(left|right|center)$/i.test(table.getAttribute("align") ?? "")
+      || /^(left|right)$/i.test(CS.cssText.getProp(table.getAttribute("style") || "", "float") ?? "");
+    if (says || getComputedStyle(table.parentElement).textAlign !== "-moz-right") return null;
+    const copy = table.cloneNode(true);
+    CS.table.place(copy, "right");
+    return { html: htmlOf(copy), margins: marginText(copy), own: marginsOf(table) };
+  }
+  // Takes out of a table from the window the margins that were only shown.
+  function unshow(table, shown) {
+    if (!shown || marginText(table) !== shown.margins) return;
+    const rest = CS.cssText.parseDecls(table.getAttribute("style") || "").filter((d) => !/^margin(-|$)/.test(d.name));
+    const style = CS.cssText.serializeDecls([...rest, ...shown.own]);
+    if (style) table.setAttribute("style", style);
+    else table.removeAttribute("style");
+  }
+
   // A new token for the table, a new state in its line.
   function give(table, known = null) {
     const line = known ?? [...tokens.values()].find((e) => e.elements.includes(table))?.line ?? [];
     const entry = {
       token: `t${(count += 1)}-${Math.random().toString(36).slice(2, 10)}`, elements: [table], html: htmlOf(table),
       path: CS.island.pathOf(table, document.body), others: new WeakSet(tables().filter((t) => t !== table)), line,
+      shown: shownRight(table),
     };
     line.push(entry);
     tokens.set(entry.token, entry);
@@ -249,9 +288,9 @@
     if (to) cell = selected[0];
     const at = cell && model.byElement.get(cell);
     const first = at ? cell : model.cells.find((c) => c.el)?.el;
-    const text = first ? textIn(first) : table;
+    const text = first ? textIn(first) : table, token = give(table, line);
     return {
-      ok: true, token: give(table, line), table: htmlOf(table), outer: !!table.parentElement.closest("table"),
+      ok: true, token, table: tokens.get(token).shown?.html ?? htmlOf(table), outer: !!table.parentElement.closest("table"),
       font: fontAt(text), lineWidthPx: lineWidth(table.parentNode), measured: columnsOf(table, model),
       ...(at ? { cell: { row: at.row, col: at.col } } : {}),
       ...(at && to ? { cellTo: { row: to.row, col: to.col } } : {}),
@@ -357,8 +396,9 @@
     // a caret in the table comes back to the cell it was in; one elsewhere stays where it is
     const model = CS.tableModel.read(table), caret = caretNode(), was = cellOf(table, caret);
     const at = was ? model.byElement.get(was) : null, outside = !!caret && !table.contains(caret);
+    const block = CS.table.seatOf(table), around = CS.out.sideAround(block);
     watched = null;
-    const rep = CS.door.replace(CS.table.seatOf(table), (view) => {
+    const rep = CS.door.replace(block, (view) => {
       if (!next) {
         const line = emptyLine(), old = view.querySelector("table");
         CS.table.clearSeat(old);
@@ -366,8 +406,9 @@
         return line;
       }
       const made = document.importNode(next, true);
+      unshow(made, entry.shown);
       view.querySelector("table").replaceWith(made);
-      CS.table.seat(made);
+      CS.table.seat(made, { around });
       if (outside) return null;
       const after = CS.tableModel.read(made);
       return (at && CS.tableModel.cellAt(after, at.row, at.col)?.el) || after.cells.find((c) => c.el)?.el || null;
@@ -457,13 +498,14 @@
     const index = table ? tables().indexOf(table) : -1;
     const before = new Set(tables());
     const target = place.into ? place.into : [place.first, place.last];
+    const around = CS.out.sideAround(place.into ?? place.first);
     const rep = CS.door.replace(target, (view) => {
       const into = place.into ? view.firstElementChild : view;
       const made = nodes.map((n) => document.importNode(n, true));
       if (place.between) into.append(emptyLine());
       if (place.replace) into.replaceChildren(...made);
       else into.append(...made);
-      CS.table.seat(made[0]);
+      CS.table.seat(made[0], { around });
       return CS.tableModel.read(made[0]).cells.find((c) => c.el)?.el || null;
     });
     const error = errorOf(rep);

@@ -494,7 +494,7 @@
     const made = await browser.runtime.sendMessage({ cs: "block.expand", id: found.id }).catch(() => null);
     if (!made?.ok) {
       // a field the message cannot fill is asked for in the window
-      if (made?.error === "needs-window") await browser.runtime.sendMessage({ cs: "library.open", block: found.id });
+      if (made?.error === "needs-window") await CS.commands.send({ cs: "library.open", block: found.id });
       return result(false, made?.error ?? "not-ready");
     }
     const [a, ao, b, bo] = found.points;
@@ -510,7 +510,7 @@
   // ---- the commands ----
 
   const openWindow = (save) => {
-    browser.runtime.sendMessage({ cs: "library.open", save }).catch((e) => console.error(e));
+    CS.commands.send({ cs: "library.open", save }).catch((e) => console.error(e));
     return { ok: true, steps: 0, notice: null, error: null };
   };
   // anyMode: a plain-text message takes the text of a block
@@ -560,9 +560,6 @@
     if (!found) return;
     event.preventDefault();
     event.stopPropagation();
-    expand(found).then((done) => {
-      if (!done.ok || done.notice) return browser.runtime.sendMessage({ cs: "report", result: done });
-      return undefined;
-    }).catch((e) => console.error(e));
+    expand(found).then((done) => (!done.ok || done.notice ? CS.commands.say(done) : undefined)).catch((e) => console.error(e));
   }, true);
 })((globalThis.CS = globalThis.CS || {}));

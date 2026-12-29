@@ -332,5 +332,13 @@ sentence, and stays in the storage. The window opens also when the storage does 
 | hidden rows and texts, classes, styles, Office properties, comments, `math`, the empty lines at the start of a `pre` | stays |
 
 - `too-deep`: more than 200 elements inside each other below the body.
+- A table that only a `<div align="right">` of another program puts on the right, and that says nothing of its
+  place, is given to the window with the margins of a table on the right, so that the window shows it there. They
+  are not written into the message unless the place is changed.
+- A table on the right that is selected and deleted, cut or typed over, takes its block along. "Delete Table" in
+  the mail program's own menu leaves an empty right-aligned line: its event does not tell it from the deletion
+  of a row.
+- "Left" for a table in a centred or right-aligned block or cell puts a `<div align="left">` round it, because Word
+  reads no margins.
 - The background page sends `tableWin.gone` when the compose tab closes (the message was sent or
   discarded); the compose script reports a table that left the document or came back to it.

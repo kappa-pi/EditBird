@@ -358,7 +358,7 @@
   CS.commands.register("source.window", {
     whole: true,
     run: () => {
-      browser.runtime.sendMessage({ cs: "source.open" }).catch((e) => console.error(e));
+      CS.commands.send({ cs: "source.open" }).catch((e) => console.error(e));
       return { ok: true, steps: 0, notice: null, error: null };
     },
   });

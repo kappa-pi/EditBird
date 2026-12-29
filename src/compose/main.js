@@ -81,15 +81,14 @@
     event.preventDefault();
     // the editor takes no command while it asks
     setTimeout(() => {
-      const result = CS.commands.run(OWN[event.inputType]);
-      browser.runtime.sendMessage({ cs: "report", result }).catch((e) => console.error(e));
+      CS.commands.say(CS.commands.run(OWN[event.inputType]));
     }, 0);
   }, true);
 
   // Without an answer the style tells: the mail program gives the body of a plain-text window this.
   const byStyle = () => document.body?.style.whiteSpace === "pre-wrap";
   const noAnswer = new Promise((resolve) => { setTimeout(resolve, 5000); });
-  Promise.race([browser.runtime.sendMessage({ cs: "hello" }), noAnswer]).catch(() => null)
+  Promise.race([CS.commands.send({ cs: "hello" }), noAnswer]).catch(() => null)
     .then((answer) => {
       CS.commands.setPlainText(answer?.plainText ?? byStyle());
       if (answer?.painted) CS.paint.receive(answer.painted);

@@ -122,17 +122,20 @@
   // root: the element whose content will be sent, normally the body of the message.
   // opts: { skipFenced } (default true) leaves out quotes, forwarded messages and signatures;
   // their size still counts. Returns [{ id, severity, path, text }], some with a value.
+  // quotes: false leaves out "quote-style". A finding "quote-style" with isWritable true is one that
+  // CS.out.writeQuoteStyles() has something to write for.
   function run(root, opts) {
-    const { skipFenced = true } = opts || {};
+    const { skipFenced = true, quotes = true } = opts || {};
     const findings = [];
     const pathOf = pathsFrom(root);
-    const push = (element, id, severity, value) => {
+    const push = (element, id, severity, value, more) => {
       findings.push({
         id,
         severity,
         path: pathOf(element),
         text: `check_${id.replace(/-/g, "_")}`,
         ...(value === undefined ? {} : { value }),
+        ...more,
       });
     };
 
@@ -143,22 +146,25 @@
     else if (bytes > EARLY) push(root, "html-size", "warn", bytes);
 
     const byElement = new Map();
-    for (const f of CS.out.lintTree(root, { skipFenced })) {
+    for (const f of CS.out.lintTree(root, { skipFenced, quotes })) {
       // A class nobody styles formats nothing, so nothing is lost with it.
       if (HARMLESS.has(f.rule) || (f.rule === "class-format" && f.severity !== "error")) continue;
       if (!byElement.has(f.element)) byElement.set(f.element, []);
       byElement.get(f.element).push(f);
     }
 
+    // What is said of quotes is said once: at the first one whose style sheet can be written into it.
+    const sheets = [...byElement.values()].flat().filter((f) => f.rule === "quote-style");
+    const named = sheets.find((f) => f.isWritable) ?? sheets[0];
+
     const said = new Map();
     const fonts = new Set();
     const elements = [root, ...root.querySelectorAll("*")];
     for (const element of elements) {
-      // Left out as the lint leaves it out. What it says of a quote is said once, at the quote.
+      // Left out as the lint leaves it out, except for that one.
       if (skipFenced && element.closest(CS.out.fenced)) {
-        if (byElement.has(element) && !said.has("quote-style")) {
-          said.set("quote-style", null);
-          push(element.closest(CS.out.fenced), "quote-style", "warn");
+        if (element === named?.element) {
+          push(element.closest(CS.out.fenced), "quote-style", "warn", undefined, { isWritable: named.isWritable });
         }
         continue;
       }

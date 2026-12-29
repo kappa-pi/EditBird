@@ -898,35 +898,39 @@
 
   // ---- position, padding, alignment -----------------------------------------
 
-  function position(table, where, opts) {
-    if (!Object.hasOwn(MARGINS, where)) return fail("value");
-    return formatting(table, null, opts, (model) => {
-      const short = CS.cssText.splitValue(M.getStyle(model.table, "margin") ?? "");
-      const keep = (name, i) => {
-        const value = M.getStyle(model.table, name) ?? short[i] ?? short[0] ?? "0pt";
-        const pt = CS.cssText.toPt(value);
-        return pt === null || pt < 0 ? "0pt" : CS.cssText.fmtPt(pt);
-      };
-      const top = keep("margin-top", 0);
-      const bottom = keep("margin-bottom", 2);
-      const [left, right] = MARGINS[where];
-      // align="left" and "right" would float the table: the text after it would run beside it.
-      if (where === "center") model.table.setAttribute("align", "center");
-      else model.table.removeAttribute("align");
-      M.setStyle(model.table, {
-        margin: null,
-        "margin-top": top,
-        "margin-bottom": bottom,
-        "margin-left": left,
-        "margin-right": right,
-      });
+  // Writes the margins of a place: "left", "center" or "right".
+  function place(table, where) {
+    const short = CS.cssText.splitValue(M.getStyle(table, "margin") ?? "");
+    const keep = (name, i) => {
+      const value = M.getStyle(table, name) ?? short[i] ?? short[0] ?? "0pt";
+      const pt = CS.cssText.toPt(value);
+      return pt === null || pt < 0 ? "0pt" : CS.cssText.fmtPt(pt);
+    };
+    const top = keep("margin-top", 0);
+    const bottom = keep("margin-bottom", 2);
+    const [left, right] = MARGINS[where];
+    // align="left" and "right" would float the table: the text after it would run beside it.
+    if (where === "center") table.setAttribute("align", "center");
+    else table.removeAttribute("align");
+    M.setStyle(table, {
+      margin: null,
+      "margin-top": top,
+      "margin-bottom": bottom,
+      "margin-left": left,
+      "margin-right": right,
     });
   }
 
+  function position(table, where, opts) {
+    if (!Object.hasOwn(MARGINS, where)) return fail("value");
+    return formatting(table, null, opts, (model) => place(model.table, where));
+  }
+
   // Word knows no automatic margins. In the centre it reads align="center"; on the right a table stands
-  // for it only in a <div align="right"> of its own, which other programs show the same way. One with
+  // for it only in a <div align="right"> of its own, which other programs show the same way, and on the left
+  // of a block that is centred or right-aligned in a <div align="left">. One with
   // another attribute, or with blocks beside the table, is not that. The editor's own marks do not count.
-  const isSeat = (el, table) => el?.nodeName === "DIV" && /^right$/i.test(el.getAttribute("align") ?? "")
+  const isSeat = (el, table) => el?.nodeName === "DIV" && /^(left|right)$/i.test(el.getAttribute("align") ?? "")
     && [...el.attributes].every((a) => a.name === "align" || a.name.startsWith("_moz"))
     && [...el.childNodes].every((n) => n === table || !(CS.island.isBlock(n) || CS.island.isFence(n)));
   // What stands for a table among its neighbours: that <div>, or the table.
@@ -945,25 +949,51 @@
       } else for (const n of nodes) n.remove();
     }
   }
+  // A right-aligned block that holds more than the table puts it on the right for Word too.
+  const isInRight = (node) => CS.out.sideAround(node) === "right";
+  // The text of a table keeps its side in the block it gets. In the editor and in Word it takes none over
+  // from a block with text-align round the table; other mail programs may.
+  function keepSide(table) {
+    if (M.getStyle(table, "text-align") !== null) return;
+    M.setStyle(table, { "text-align": table.closest('[dir="rtl" i]') ? "right" : "left" });
+  }
   // Gives a table what Word needs for the place its margins say, and takes the <div> away from one
   // that they put in the centre or on the left. One without automatic margins stands where the <div> puts
-  // it, and stays there; isMoved: its margins are new, so without automatic ones it is on the left.
+  // it, and stays there; isMoved: its margins are new, so without automatic ones it is on the left. around:
+  // CS.out.sideAround() of its place in the message, for a copy that does not show the blocks round it.
   // Returns seatOf(table).
-  function seat(table, { isMoved = false } = {}) {
+  function seat(table, { isMoved = false, around = "" } = {}) {
     clearSeat(table);
     const auto = (side) => /^auto$/i.test(CS.para.marginOf(table, side) ?? "");
     const isBeside = /^(left|right)$/i.test(table.getAttribute("align") ?? "") || /^(left|right)$/i.test(M.getStyle(table, "float") ?? "");
-    const isRight = !isBeside && auto("left") && !auto("right"), held = seatOf(table);
+    const isRight = !isBeside && auto("left") && !auto("right"), isLeft = !isBeside && !auto("left") && (isMoved || auto("right"));
+    const held = seatOf(table), by = held === table ? "" : held.getAttribute("align").toLowerCase();
+    const outside = CS.out.sideAround(held) || around;
     if (!isBeside && auto("left") && auto("right")) table.setAttribute("align", "center");
-    if (isRight && held === table) {
+    const needs = isRight ? "right" : isLeft && /^(right|center)$/.test(outside) ? "left" : "";
+    // a block that says the left where that is so already does no harm
+    if (by !== "" && (by === needs || (by === "left" && isLeft) || !(needs || isBeside || isMoved || auto("right")))) return held;
+    if (by !== "") held.replaceWith(table);
+    if (needs === "") return table;
+    if (outside !== needs) {
       const div = table.ownerDocument.createElement("div");
-      div.setAttribute("align", "right");
+      div.setAttribute("align", needs);
       table.replaceWith(div);
       div.append(table);
-      // the cells would take the side over
-      if (M.getStyle(table, "text-align") === null) M.setStyle(table, { "text-align": table.closest('[dir="rtl" i]') ? "right" : "left" });
-    } else if (!isRight && held !== table && (isBeside || isMoved || auto("right"))) held.replaceWith(table);
+    }
+    keepSide(table);
     return seatOf(table);
+  }
+
+  // Gives the rows without any text the height of a line, on their cells: Word shows only the padding of a
+  // cell that holds nothing. A row that shows a line keeps its height in the mail program.
+  function holdRows(table) {
+    const rows = CS.out.emptyRows(table);
+    for (const row of rows) {
+      const px = Math.max(1, Math.round(Math.max(...[...row.cells].map(CS.out.lineIn)) / 0.75));
+      for (const cell of row.cells) if (cell.rowSpan === 1) M.setSize(cell, "height", { v: px, u: "px" });
+    }
+    return { ok: rows.length > 0, reason: rows.length > 0 ? null : "refused" };
   }
 
   // Takes a font that is only a kind ("sans-serif") from every cell: the text shows that of the message
@@ -1142,7 +1172,7 @@
   CS.table = {
     insertRow, insertColumn, deleteRows, deleteColumns, merge, split,
     shading, borders, columnWidth, tableWidth, distributeColumns, rowHeight,
-    headerRow, headerCell, position, seat, seatOf, clearSeat, plainFont, cellPadding, align, valign,
+    headerRow, headerCell, position, place, seat, seatOf, isInRight, holdRows, clearSeat, plainFont, cellPadding, align, valign,
     preset, create, normalize,
     presets: () => [...PRESETS],
   };

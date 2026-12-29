@@ -308,6 +308,33 @@ async function suite() {
     await oneStep("caption of a picture alone", win, from);
   });
 
+  // The placing "inline" says nothing of a side: the block of another program does.
+  await step("caption in a right-aligned block", async () => {
+    const side = () => csEval(win, "const t = document.querySelector(\"table[data-cs-style='caption']\").getBoundingClientRect(), p = document.querySelector('p').getBoundingClientRect(); "
+      + "return Math.abs(t.right - p.right) < 2 ? 'right' : Math.abs(t.left - p.left) < 2 ? 'left' : 'between';");
+    for (const [name, inside] of [["the picture alone", `<img src="${FOUR}" width="80" height="40">`], ["in a paragraph", `<p><img src="${FOUR}" width="80" height="40"></p>`]]) {
+      await fixture(win, `<p>before</p><div align="right">${inside}</div><p>after</p>`);
+      const from = html(win);
+      let view = await open(win);
+      t.note(`right-aligned block, ${name}: the window says ${(await look(view)).align}`);
+      await act(view, ["set", "caption", "On the right"]);
+      await applyNow(win, view);
+      t.ok(`right-aligned block, ${name}: the caption stays on the right`, await side() === "right" && editorDoc(win).querySelectorAll("div[align]").length === 1, short(html(win)));
+      await oneStep(`right-aligned block, ${name}`, win, from);
+      await closePages();
+      await select(win, 0);
+      const captioned = html(win);
+      view = await open(win);
+      await act(view, ["set", "caption", "Other words"]);
+      await applyNow(win, view);
+      t.ok(`right-aligned block, ${name}: with other words too`, await side() === "right" && editorDoc(win).querySelectorAll("div[align]").length === 1, short(html(win)));
+      await act(view, ["set", "align", "left"]);
+      await applyNow(win, view);
+      t.ok(`right-aligned block, ${name}: moved to the left it goes there`, await side() === "left", short(html(win)));
+      await closePages();
+    }
+  });
+
   await step("link", async () => {
     await fixture(win, ONE);
     let from = html(win);

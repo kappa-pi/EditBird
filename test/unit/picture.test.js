@@ -235,6 +235,15 @@ test("without one side the size of the picture is left alone", () => {
   assert.deepEqual(P.attributes({ widthPx: 1, heightPx: 1 }).warnings, []);
 });
 
+test("a border that lets the page through has the colour that is seen on white", () => {
+  for (const [color, want] of [["rgba(255, 0, 0, 0.5)", "#ff8080"], ["#0000ff80", "#7f7fff"], ["#f008", "#ff7777"], ["rgb(0 0 0 / 25%)", "#bfbfbf"], ["rgba(1, 2, 3, 1)", "#010203"], ["rgba(9, 9, 9, 0)", "#ffffff"]]) {
+    assert.equal(P.read(imgOf({ attrs: {}, style: `border: 2pt solid ${color}` })).border.color, want, color);
+  }
+  for (const [color, is] of [["rgba(255, 0, 0, 0.5)", true], ["", true], ["hsl(0, 1%, 1%)", false], ["currentcolor", false], ["rgba(1, 2, 3, x)", false]]) {
+    assert.equal(P.isColorRead(imgOf({ attrs: {}, style: `border: 2pt solid ${color}` })), is, color);
+  }
+});
+
 test("a border that is too thin to be drawn is none", () => {
   const style = (width) => P.attributes({ widthPx: 1, heightPx: 1, border: { width } }).style;
   assert.deepEqual([style(0.004), style(0.24), style(0.25)], ["", "", "border: 0.25pt solid #000000"]);

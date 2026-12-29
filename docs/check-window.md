@@ -72,6 +72,7 @@ The answer to `checkWin.read`, and part of the answer to a fix that was made:
   An item whose fix cannot be made in the message has `fix: null` and `noFix`, the reason: `"body"`,
   it would replace the whole message; `"fenced"`, it would replace an element that holds quoted or
   forwarded text or the signature; `"stays"`, the finding would be there after it (set by `build`).
+  The fix whose `needs` is `quote` is the one that may change quoted text.
 - `counts`: those of `build`. The page reads `fenced`, `bytes` and `gmailClip`.
 
 ### Answer to `checkWin.show`
@@ -131,7 +132,9 @@ The tab:
 A replacement cannot reach across a quote, a signature or a forwarded message. So "Fix all" makes one
 replacement, which is one undo step, for each run of the writer's text between such parts that has
 something to fix. A run the editor does not take stays as it was and its fixes count in `left`.
-No fix is offered for the message body itself, nor for an element that holds fenced text.
+No fix is offered for the message body itself, nor for an element that holds fenced text, but for the one
+whose `needs` is `quote`: it replaces all from the first to the last quote that loses something, so one question
+and one undo step serve every quote, and `fixAll` never makes it.
 A message of more than 3,000,000 bytes without its pictures is answered `too-large` to `read`, `fix`
 and `fixAll`. When a fix makes the message that large, the answer has no report.
 
@@ -182,6 +185,12 @@ many findings would be fixed that are not in the list.
 | "Fix it in the message as it is now" (only with `possible`) | the same request with `force: true` |
 | "Check again" (has the keyboard) | `checkWin.read` |
 | "Cancel", or Escape | nothing |
+
+## Before quoted text is changed
+
+The fix whose `needs` is `quote` writes into the quoted message, so the page asks before it sends anything:
+"Fix" makes the change, "Cancel" (has the keyboard) or Escape does not. There is no "Fix all of this kind".
+When the message has changed meanwhile, the question above follows.
 
 ## What the window shows
 

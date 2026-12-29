@@ -18,12 +18,19 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
 - Classic Outlook shows more of what is written as it was written: a line spacing such as 1.5 is written
   in a second form for it (`mso-line-height-alt`), a table or caption on the right stands on the right there too,
   and tables, boxes and captions no longer name a font of their own when the message names none.
-- A table in a right-aligned line that another program wrote stays on the right when it is changed in the table window.
+- A table in a right-aligned line that another program wrote stays on the right when it is changed in the table window,
+  and the window shows it there. A picture in such a line that gets a caption stays on the right too. A table on the right that
+  is selected and deleted leaves no empty right-aligned line behind.
 - Pasted text keeps a line spacing of this add-on in both forms, so classic Outlook shows it too.
-- "Check for Outlook" names six more things that classic Outlook shows in another way, in old and pasted text
-  too: a line spacing without that second form, a table placed by margins alone, table cells with a font of their own, a
-  picture border, list marks such as dashes and Greek letters, and the style sheet of a quoted message. The
-  first three have **Fix**, and so has the picture border: it is drawn into the picture.
+- "Check for Outlook" names nine more things that show in another way, most of them in classic Outlook, in old and
+  pasted text too: a line spacing without that second form, one in per cent with larger letters in it, a table placed
+  by margins alone, one on the left of a right-aligned or centred block, a table row without text (classic Outlook
+  shows it lower than a line), table cells with a font of their own, a picture border, list marks such as dashes and
+  Greek letters, and the style sheet of a quoted message. The first six have **Fix**, and so has the picture border:
+  it is drawn into the picture. The **Fix** of a quoted message writes its fonts, colours and spacing into its text,
+  for every quote at once, and its list marks show again in place of numbers; it asks first, and "Fix all" leaves
+  quoted text alone.
+- A notice of the add-on is no longer lost when the background page goes to rest at that moment.
 - Tables pasted from Word have the line widths that Word shows (a thin line is 0.5 pt, no longer 1 pt).
 - A list copied from Word by itself has no gaps between its items where Word shows none.
 - A pasted picture is named after its bytes: a JPEG that Word calls PNG is stored as a JPEG.

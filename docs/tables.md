@@ -115,12 +115,19 @@ went through it before, is not changed. Nested tables are left alone.
   `<div align="right">` without any other attribute round it that holds only the table (the table gets `text-align: left`, so that its
   text does not move), and takes that block away when its margins put the table in the centre or on the left. A table
   without automatic margins stands where the block puts it, as in a right-aligned line of another program, and stays there;
-  with `{ isMoved: true }` (the picture window, which writes the margins anew) it is taken out. A table that
+  with `{ isMoved: true }` (the picture window, when the placing was changed) it is taken out. A table that
   margins put in the centre gets `align="center"`. `seatOf(table)` is that block, or the table: what the
   message replaces when the table changes. The table window works on the table alone; the compose side
   calls `seat`. Text that was typed beside the table stands in that block too: `clearSeat(table)`, which `seat`
   calls first, gives it a block of its own before or after. A `<div>` with more than that one attribute, or with
-  other blocks in it, is the writer's own and stays.
+  other blocks in it, is the writer's own and stays; a table on the right gets no second block in it.
+  A table that margins put on the left of a block or cell which is centred or right-aligned (`align`, `<center>` or
+  `text-align`, whatever is nearest: `CS.out.sideAround(node)`) gets a `<div align="left">` in the same way.
+  `{ around }` is what `sideAround` says of the place in the message, for a copy that does not show the blocks round
+  it. `isInRight(node)`: a right-aligned block holds the node.
+- `holdRows(table)`: gives each row that shows an empty line and holds no text the height of a line of text in its
+  font, as `height` on its cells. Only "Check for Outlook" calls it.
+- `place(table, where)`: the margins of `position` alone.
 - `plainFont(table, pt)`: takes a font that is only a kind, as `sans-serif`, from the cells, also out of a `font`
   shorthand. The size goes with it when it is `pt`, that of the text round the table; another size, or any
   when `pt` is null, stays.
@@ -263,4 +270,10 @@ and `mailto`.
 
 When a command has to put a whole table back (letter case over two cells beside a hidden element is
 one such case), a cell that was empty (`<td></td>`) comes back as `<td><br></td>`: an empty cell
-without anything to stand on does not survive an insert. It looks the same.
+without anything to stand on does not survive an insert. With `<br>` the cell shows an empty line; without it the
+mail program shows only its padding, as low as Word does.
+
+Word 16 shows a row whose cells hold no text, `<br>` or not, only as high as their padding (6.5 pt with 3 pt above
+and below, against 20.3 pt with a line of text). New tables and new rows keep their empty cells; "Check for
+Outlook" names such a table (`row-empty`), and its Fix writes a height of one line on the cells (`holdRows`). The
+table window then shows that row height.

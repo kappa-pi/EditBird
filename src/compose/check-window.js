@@ -21,7 +21,7 @@
   CS.commands.register("check.window", {
     whole: true,
     run() {
-      browser.runtime.sendMessage({ cs: "checkWin.open" }).catch((e) => console.error(e));
+      CS.commands.send({ cs: "checkWin.open" }).catch((e) => console.error(e));
       return CS.commands.tools.done(0);
     },
   });
@@ -95,7 +95,7 @@
     built.items.forEach((item, i) => {
       if (!item.fix) return;
       const element = fixElement(item, elements[i]);
-      if (segmentOf(body, element, fenced)) return;
+      if (item.fix.needs === "quote" || segmentOf(body, element, fenced)) return;
       item.fix = null;
       item.noFix = element === body ? "body" : "fenced";
     });
@@ -249,6 +249,22 @@
     return done.unchanged ? "refused" : null;
   }
 
+  // The fix that writes into quoted text: every quote that loses something, from the first to the last in
+  // one replacement, one undo step. Only the window's own question comes before it, so "Fix all" never makes it.
+  function fixQuote() {
+    const parts = CS.out.quotesIn(document.body).filter((part) => CS.out.quoteStyles(part)?.size);
+    if (!parts.length) return refused(STALE);
+    const [first, last] = [parts[0], parts.at(-1)];
+    let holder = first.parentNode;
+    while (!holder.contains(last)) holder = holder.parentNode;
+    const topOf = (node) => { while (node.parentNode !== holder) node = node.parentNode; return node; };
+    const done = CS.door.replace([topOf(first), topOf(last)], (view) => { CS.out.writeQuoteStyles(view); }, { fence: true });
+    if (!done.ok) return refuse(DOOR_ERRORS[done.error] ?? "failed");
+    if (done.unchanged) return refused("checkReportFixRefused");
+    const next = report();
+    return { ...(next.ok ? next : { ok: true }), steps: 1, fixed: 1, left: 0 };
+  }
+
   // all: "Fix all"; without an index of every fix that needs no measuring, else of the kind of
   // that item.
   // drawn: for the fix that needs it, the picture as the window has drawn it.
@@ -274,6 +290,11 @@
       const fenced = holders(body);
       const found = now.filter((item) => isAsked(item) && segmentOf(body, elementAt(body, item.fix.path), fenced));
       return refuse("changed", { possible: found.length > 0, unseen: found.filter((item) => !known.has(nameOf(item, item.path))).length });
+    }
+
+    if (chosen?.fix.needs === "quote") {
+      const now = all ? null : sameItem(CS.checkReport.build(body, { sizeOf }).items, body, single, chosen);
+      return now ? fixQuote() : refused(STALE);
     }
 
     const { copy, there, back } = copyOf(body);

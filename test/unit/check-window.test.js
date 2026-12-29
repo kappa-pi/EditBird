@@ -97,6 +97,35 @@ test("a fix that is drawn asks for the picture first; without it nothing is fixe
   assert.deepEqual([log.at(-1).cs, s.state.notice], ["checkWin.picture", ["checkReportFixRefused"]]);
 });
 
+test("a fix that writes into the quoted text asks first, and no Fix all makes it", async () => {
+  const quote = '<blockquote type="cite"><style>@scope { p { color: red } }</style><p>quoted</p></blockquote>';
+  const tab = composeTab(`<p style="color: red">mine</p>${quote}`), s = session(tab);
+  await s.read();
+  const { index } = s.state.report.items.find((i) => i.id === "quote-style"), before = tab.body.innerHTML, sent = tab.log.length;
+  assert.deepEqual([plainFixes(s.state.report), sameKind(s.state.report, s.state.report.items[index])], [1, 0]);
+  assert.equal(await s.fixAll(index), false);
+  await s.fix(index);
+  assert.deepEqual(s.state.ask, { op: "fix", index, possible: true, unseen: 0, quote: true });
+  assert.equal(s.cancel(), true);
+  assert.deepEqual([s.state.ask, s.state.notice, tab.log.length, tab.body.innerHTML], [null, null, sent, before], "nothing was sent");
+  await s.fix(index);
+  await s.applyNow();
+  assert.deepEqual(tab.log.at(-1), { cs: "checkWin.fix", token: "t1", index });
+  assert.match(tab.body.innerHTML, /<p style="color: #ff0000">quoted/);
+  assert.deepEqual([s.state.ask, s.state.notice], [null, ["checkWinFixed"]]);
+
+  // the message changed meanwhile: the other question follows
+  const other = composeTab(`<p>mine</p>${quote}`), t = session(other);
+  await t.read();
+  other.body.append("typed");
+  await t.fix(0);
+  await t.applyNow();
+  assert.deepEqual(t.state.ask, { op: "fix", index: 0, possible: true, unseen: 0 });
+  await t.applyNow();
+  assert.deepEqual(other.log.at(-1), { cs: "checkWin.fix", token: "t1", index: 0, force: true });
+  assert.deepEqual(t.state.notice, ["checkWinFixed"]);
+});
+
 test("show sends the token and the index; nothing else", async () => {
   const tab = composeTab();
   const s = session(tab);

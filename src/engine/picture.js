@@ -127,13 +127,14 @@
     return m && m[2] === "" ? whole(Number(m[1]), max) : null;
   }
 
-  // A border as it is written, or null for none.
+  // A border as it is written, or null for none. A colour that lets the page through becomes the one that
+  // is seen on white.
   function borderOf(border) {
     if (!positive(border?.width) || border.width < MIN_BORDER_PT || border.style === "none") return null;
     return {
       width: Math.min(MAX_BORDER_PT, Math.round(border.width * 100) / 100),
       style: BORDER_STYLES.includes(border.style) ? border.style : "solid",
-      color: CS.cssText.normalizeColor(typeof border.color === "string" ? border.color : "") ?? "#000000",
+      color: CS.cssText.colorOnWhite(typeof border.color === "string" ? border.color : "") ?? "#000000",
     };
   }
 
@@ -182,7 +183,8 @@
 
   const styleValue = (element, name) => CS.cssText.getProp(element?.getAttribute("style") || "", name);
 
-  function readBorder(img) {
+  // The border as the style says it; what it does not say is null.
+  function borderParts(img) {
     const found = { width: null, style: null, color: null };
     for (const { name, value } of CS.cssText.parseDecls(img.getAttribute("style") || "")) {
       const m = /^border(?:-top)?(-width|-style|-color)?$/.exec(name);
@@ -195,6 +197,11 @@
         } else found.color = token;
       }
     }
+    return found;
+  }
+
+  function readBorder(img) {
+    const found = borderParts(img);
     if (found.style === null) {
       // The attribute, in px; a border in the style without a line style is not drawn.
       const width = CS.cssText.dropsBorder(img.getAttribute("style") || "") ? null : attributePx(img, "border", MAX_PX);
@@ -206,6 +213,12 @@
 
   // Whether the border is the same on all sides, as far as the style says.
   const isEven = (img) => !CS.cssText.parseDecls(img.getAttribute("style") || "").some(({ name }) => /^border-(top|right|bottom|left)(-(width|style|color))?$/.test(name));
+
+  // Whether the colour the style names for the border can be read; one that names none is black.
+  function isColorRead(img) {
+    const { color } = borderParts(img);
+    return color === null || CS.cssText.colorOnWhite(color) !== null;
+  }
 
   // Puts a picture that has its border drawn in, { dataUrl, width, height }, in place of one with a
   // border round it. Rounded corners go: they would cut the drawn ones.
@@ -426,6 +439,7 @@
     caption,
     captionOf,
     isEven,
+    isColorRead,
     drawnBorder,
     dataUrlBytes,
     needsCompress,

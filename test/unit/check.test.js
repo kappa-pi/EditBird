@@ -36,7 +36,9 @@ test("a clean message with a styled table and lists has no findings", () => {
   const html = "<p style=\"font-family: Aptos, sans-serif; font-size: 11pt\">Hello</p>"
     + `${table.outerHTML}<ul type="disc" style="list-style-type: disc"><li>a</li></ul>`
     + "<ol type=\"i\" style=\"list-style-type: lower-roman\"><li>a</li></ol>";
-  assert.deepEqual(run(html), []);
+  // the rows of the new table have no text yet, which is said once
+  assert.deepEqual(run(html).map((f) => [f.id, f.path]), [["row-empty", [1]]]);
+  assert.deepEqual(run(html.replaceAll("<br>", "a")), []);
 });
 
 test("every finding has an id, a severity, a message id and a path to its element", () => {
