@@ -279,7 +279,7 @@
 
   // The side on which the blocks round an element put what stands in them, as Word reads it: "left",
   // "right", "center", or "" for none. What is said nearest counts; a cell takes nothing over from outside
-  // its table.
+  // its table. A header cell that says nothing itself is centred, whatever its row or table says.
   function sideAround(element) {
     for (let n = element.parentElement; n && n.localName !== "body"; n = n.parentElement) {
       const css = (CS.cssText.getProp(n.getAttribute("style") || "", "text-align") ?? "").toLowerCase();
@@ -287,6 +287,7 @@
       const align = n.localName === "center" ? "center" : (n.getAttribute("align") ?? "").toLowerCase();
       if (n.localName === "table") break;
       if (/^(left|right|center)$/.test(align)) return align;
+      if (n.localName === "th" && css === "" && align === "") return "center";
     }
     return "";
   }
@@ -421,7 +422,7 @@
   // ---- the style sheet of a quoted message ----
   // What Word reads of a style. On inline elements it knows only what is said of letters.
   const OF_LETTERS = /^(font-(family|size|style|weight|variant)|color|background-color|text-(decoration|transform)|letter-spacing|vertical-align)$/;
-  const OF_BLOCKS = /^(text-(align|indent)|line-height|mso-line-height-rule|((margin|padding)(-(top|right|bottom|left))?)|border(-(top|right|bottom|left))?(-(width|style|color))?|list-style(-type)?|page-break-(before|after|inside))$/;
+  const OF_BLOCKS = /^(text-(align|indent)|direction|line-height|mso-line-height-rule|((margin|padding)(-(top|right|bottom|left))?)|border(-(top|right|bottom|left))?(-(width|style|color))?|list-style(-type)?|page-break-(before|after|inside))$/;
   const OF_TABLES = /^(border-(collapse|spacing)|width|height|white-space)$/;
   const UNSEEN = new Set(["style", "script", "meta", "title", "link", "base", "head", "template", "br"]);
   // A state that comes and goes, or a part that is no element.
@@ -479,8 +480,9 @@
   }
 
   // The elements that a rule in the block "@scope { }" of a style sheet formats, root being the element the
-  // sheet stands in: a selector starts below it, and only ":scope" is the element itself. One with "&" the
-  // mail program leaves out, and so is here one that names the scope further inside.
+  // sheet stands in: a selector starts below it, and only ":scope" is the element itself. One with "&", or
+  // one that names the scope further inside, is not read here: the mail program shows what it says, but the
+  // check neither names nor writes it.
   function inScope(root, selector) {
     const bare = selector.replace(/\\./g, "x").replace(/"[^"]*"|'[^']*'/g, "").replace(/\[[^\]]*\]/g, "[]").trim();
     if (bare.includes("&")) return [];

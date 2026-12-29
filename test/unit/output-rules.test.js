@@ -242,7 +242,10 @@ test("what Word shows of a line spacing, a table, a list and a picture border", 
     "table-held": [["<table style=\"margin-right: auto\"></table>", 0], ["<div align=\"right\"><table></table></div>", 0], ["<div align=\"right\"><table align=\"left\" style=\"margin-right: auto\"></table></div>", 0],
       ["<center><table style=\"margin-right: auto\"></table></center>", 1], ["<div style=\"text-align: right\"><table style=\"margin: 0pt auto 0pt 0pt\"></table></div>", 1],
       ["<table><tbody><tr><td align=\"right\"><table style=\"margin-right: auto\"></table></td></tr></tbody></table>", 1],
-      ["<div align=\"right\"><table align=\"center\" style=\"margin: 0pt auto\"></table></div>", 0]],
+      ["<div align=\"right\"><table align=\"center\" style=\"margin: 0pt auto\"></table></div>", 0],
+      // a header cell is centred, whatever its row or table says, unless it says a side itself
+      ...["", " class=\"k\""].map((attrs) => [`<table><tbody><tr align="left"><th${attrs}><table style="margin-right: auto"></table></th></tr></tbody></table>`, 1]),
+      ...["<th align=\"left\">", "<th style=\"text-align: left\">", "<th><div align=\"left\">", "<td>"].map((open) => [`<table style="text-align: left"><tbody><tr>${open}<table style="margin-right: auto"></table></tr></tbody></table>`, 0])],
     // one finding for a table, whatever the number of its rows; a row is only as low here as in Word when no line is in it
     "row-empty": [["<table><tbody><tr><td><br></td></tr><tr><td><p> <br></p></td><td></td></tr></tbody></table>", 1], ["<table><tbody><tr><td></td></tr></tbody></table>", 0],
       ["<table><tbody><tr><td><br></td><td>x</td></tr></tbody></table>", 0], ["<table><tbody><tr><td>\u00a0<br></td></tr></tbody></table>", 0], ["<table><tbody><tr height=\"20\"><td><br></td></tr></tbody></table>", 0],
@@ -278,6 +281,7 @@ test("what Word shows of a line spacing, a table, a list and a picture border", 
         .map((rule) => [`<blockquote type="cite"><style>@scope { ${rule} }</style><p>x</p></blockquote>`, 0]),
       ...["<!-- @font-face { font-family: X } p { color: #ff0000 } -->", "<!-- a { color: #ff0000 } p { color: #ff0000 } -->"]
         .map((rule) => [`<blockquote type="cite"><style><!-- @scope { ${rule} } --></style><p>x</p></blockquote>`, 1]),
+      ["<blockquote type=\"cite\"><style>@scope { p { direction: rtl } }</style><p>x</p></blockquote>", 1], ["<blockquote type=\"cite\"><style>@scope { b { direction: rtl } }</style><p><b>x</b></p></blockquote>", 0],
       // a list item of Word names its mark in the sheet
       ["<blockquote type=\"cite\"><style>@scope { @list l0:level1 { mso-level-number-format: bullet } }</style><ul><li style=\"mso-list: l0 level1 lfo1\">x</li></ul></blockquote>", 1],
       ["<blockquote type=\"cite\"><style>@scope { p.k { color: #ff0000 } }</style><ul><li style=\"mso-list: none\">x</li></ul></blockquote>", 0]],

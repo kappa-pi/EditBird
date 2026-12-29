@@ -995,7 +995,7 @@ async function suite() {
     closeAll();
     win = await freshWin();
     await fixture(win);
-    for (const asleep of [false, true]) {
+    for (const [asleep, isWindowLast] of [[false, false], [true, false], [false, true], [true, true]]) {
       let installed = 0;
       await run(win, "blocks.window");
       const library = await waitFor(() => pageView("/ui/library/"), "the window", 15000, 100);
@@ -1006,15 +1006,18 @@ async function suite() {
       AddonManagerPrivate.getUpgradeListener(ENV.addonId)({ version: "9.9.9", install: () => { installed += 1; } });
       await sleep(2000);
       const seen = [installed];
-      library.xulBrowser.ownerDocument.defaultView.top.close();
+      const close = [() => library.xulBrowser.ownerDocument.defaultView.top.close(),
+        () => inView(options, "content.setTimeout(() => content.wrappedJSObject.close(), 0);")];
+      if (isWindowLast) close.reverse();
+      await close[0]();
       await sleep(2000);
       seen.push(installed);
       if (asleep) await extension().terminateBackground({ ignoreDevToolsAttached: true });
-      await inView(options, "content.setTimeout(() => content.wrappedJSObject.close(), 0);");
+      await close[1]();
       await waitFor(() => installed, "the update", 6000, 100).catch(() => null);
       await sleep(1500);
       seen.push(installed);
-      t.ok("an update waits for the last page of the add-on" + (asleep ? ", background page asleep" : ""), seen.join() === "0,0,1", seen);
+      t.ok(`an update waits for the last page of the add-on, a ${isWindowLast ? "window" : "tab"}, and goes in once` + (asleep ? ", background page asleep" : ""), seen.join() === "0,0,1", seen);
       delete extension().upgrade;
     }
   });

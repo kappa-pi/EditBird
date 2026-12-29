@@ -383,13 +383,32 @@ test("tables of an Outlook mail are told as Outlook's, also from the selection a
 test("one of the two signs of a Word cell alone does not make a web table Word's", async () => {
   const cell = (style) => `<table><tr><td width=200 style="${style}">x</td></tr></table>`;
   for (const style of ["border: 1px solid windowtext; padding: 4px", "border: 1px solid #000; padding: 0cm 5.4pt 0cm 5.4pt",
-    "border: 1px solid windowtext; padding: 0cm 5.4pt 3pt", "color: windowtext; padding: 0cm 5.4pt"]) {
+    "border: 1px solid windowtext; padding: 0cm 5.4pt 3pt", "color: windowtext; padding: 0cm 5.4pt 0cm 5.4pt",
+    // Word writes all four sides, the zeros with their unit.
+    "border: 1px solid windowtext; padding: 0 5.4pt", "border: 1px solid windowtext; padding: 0cm 5.4pt", "border: 1px solid windowtext; padding: 0 5.4pt 0 5.4pt"]) {
     assert.equal(CS.paste.detect(cell(style)).source, "other", style);
   }
-  for (const style of ["border:solid windowtext 1.0pt;padding:0in 5.4pt 0in 5.4pt", "padding: 0cm 5.4pt; border-width: 1pt; border-top: 1pt solid windowtext;"]) {
+  for (const style of ["border:solid windowtext 1.0pt;padding:0in 5.4pt 0in 5.4pt", "padding: 0cm 5.4pt 0cm 5.4pt; border-width: 1pt; border-top: 1pt solid windowtext;"]) {
     assert.equal(CS.paste.detect(cell(style)).source, "word", style);
   }
-  assert.equal(CS.paste.detect("<p>border: windowtext; padding: 0cm 5.4pt</p><table><tr><td>x</td></tr></table>").source, "other");
+  assert.equal(CS.paste.detect("<p>border: windowtext; padding: 0cm 5.4pt 0cm 5.4pt</p><table><tr><td>x</td></tr></table>").source, "other");
+});
+
+test("a class or a cell of Word counts in a tag only, not in words, a title or a comment", () => {
+  const cell = "<td style='border:solid windowtext 1.0pt;padding:0cm 5.4pt 0cm 5.4pt'>";
+  for (const [clip, source] of [["<p style='mso-margin-top-alt:auto'>write class=MsoNormal there</p>", "office"],
+    ["<p style='mso-margin-top-alt:auto' title='write class=MsoNormal there'>x</p>", "office"], ["<!-- <p class=MsoNormal> --><p>x</p>", "other"],
+    [`<!-- ${cell} --><p>t</p>`, "other"], [`<!--><table><tr>${cell}t</td></tr></table>`, "word"], ["<p title='a > b' class=MsoNormal>x</p>", "word"],
+    ["<!--[if !supportLists]><!--><p\nCLASS = 'MsoNormal'>x</p><!--<![endif]-->", "word"], ["<p data-class=MsoNormal>x</p>", "other"]]) {
+    assert.equal(CS.paste.detect(clip).source, source, clip);
+  }
+  const { html } = paste("<p style='mso-margin-top-alt:auto'>write class=MsoNormal there</p>");
+  assert.doesNotMatch(html, /margin/);
+  for (const clip of ["<a ".repeat(60000), "<!--".repeat(60000), "a".repeat(200000), '<a "'.repeat(60000), "<a '<a \"".repeat(30000)]) {
+    const before = performance.now();
+    CS.paste.detect(`${clip} class=Mso <a ${clip}`);
+    assert.ok(performance.now() - before < 1000, clip.slice(0, 12));
+  }
 });
 
 // One line for each item: its text, its mark, how many lists it stands in and its left margin.
@@ -414,7 +433,7 @@ test("lists of an Outlook mail keep their marks and levels", async () => {
       assert.equal(CS.list.read(body).valid, true);
       assert.deepEqual(outline(body), ["First step|decimal|1|", "Second step|decimal|1|", "Third step|decimal|1|", "Apples|disc|1|", "Pears|disc|1|",
         "Level one|decimal|1|", "Level two|lower-alpha|2|", "Level three|lower-roman|3|", "Level two again|lower-alpha|2|", "Level one again|decimal|1|",
-        "a bullet below a number|circle|1|36pt"]);
+        "a bullet below a number|circle|2|"]);
     }
   }
 });
@@ -433,6 +452,22 @@ test("a list directly in a list, without an item before it, keeps its marks and 
     // What was right stays as it was.
     ["<ol><li>one</li><ul type='circle'><li>a</li></ul><li>two</li></ol>", ["one|ol|1|", "a|circle|2|", "two|ol|1|"]],
     ["<ol style='margin-left:18pt'><ul type='circle'><li style='margin-left:6pt'>a</li></ul></ol>", ["a|circle|1|60pt"]],
+    // A list that ends with an item stands directly before: the inner list goes into that item.
+    ['<ol><li>one</li><li>two</li></ol>\n<!-- x --><ol start="3"><ul type="circle"><li>a</li><li>b</li></ul></ol>', ["one|ol|1|", "two|ol|1|", "a|circle|2|", "b|circle|2|"]],
+    ['<ul><li>one</li></ul><ul><ul><li>a</li></ul></ul>', ["one|ul|1|", "a|ul|2|"]],
+    ['<ul><li>one</li></ul><ol start="2"><ol type="a"><li>a</li></ol><li>two</li></ol>', ["one|ul|1|", "a|lower-alpha|2|", "two|ol|1|"]],
+    ['<ol><li>one</li></ol><ol start="2"><ul type="circle"><li>a</li></ul></ol><ol start="2"><ol type="a"><li>b</li></ol></ol>', ["one|ol|1|", "a|circle|2|", "b|lower-alpha|1|36pt"]],
+    ['<ol><li>one</li></ol><ol><ol><ol type="i"><li>a</li></ol></ol></ol>', ["one|ol|1|", "a|lower-roman|2|36pt"]],
+    // Not directly before, or no item at its end.
+    ['<ol><li>one</li></ol><p>x</p><ol start="2"><ul type="circle"><li>a</li></ul></ol>', ["one|ol|1|", "a|circle|1|36pt"]],
+    ['<ol><li>one</li></ol>x<ol start="2"><ul type="circle"><li>a</li></ul></ol>', ["one|ol|1|", "a|circle|1|36pt"]],
+    ['<ol><li>one</li><ul type="disc"><li>c</li></ul></ol><ol start="2"><ul type="circle"><li>a</li></ul></ol>', ["one|ol|1|", "c|disc|2|", "a|circle|1|36pt"]],
+    ['<ol><ul type="disc"><li>c</li></ul></ol><ol start="2"><ul type="circle"><li>a</li></ul></ol>', ["c|disc|1|36pt", "a|circle|1|36pt"]],
+    // Word counts and places a second list in one item wrongly.
+    ['<ol><li>one<ul type="disc"><li>c</li></ul></li></ol><ol start="2"><ol type="a"><li>a</li></ol></ol>', ["one|ol|1|", "c|disc|2|", "a|lower-alpha|1|36pt"]],
+    ['<ol><li>one</li></ol><ol start="2"><ul type="circle"><li>a</li></ul><ol type="a"><li>b</li></ol></ol>', ["one|ol|1|", "a|circle|1|36pt", "b|lower-alpha|1|36pt"]],
+    // An item that would hand its look on to the list.
+    ['<ol><li dir="rtl">one</li></ol><ol start="2"><ul type="circle"><li>a</li></ul></ol>', ["one|ol|1|", "a|circle|1|36pt"]],
   ]) {
     for (const mode of ["keep", "merge"]) {
       const { html: result, warnings } = paste(html, { mode });
@@ -448,6 +483,9 @@ test("a list directly in a list, without an item before it, keeps its marks and 
   assert.equal(rtl.querySelector("ul").getAttribute("dir"), "rtl");
   assert.equal(styleOf(rtl.querySelector("li")).get("margin-right"), "36pt");
   assert.equal(colorOf(rtl.querySelector("li")), "#c00000");
+  const colors = (style, inner = "") => [...bodyOf(paste(`<ol><li style="${style}">one</li></ol><ol><ul type="circle"><li style="${inner}">a</li></ul></ol>`).html).querySelectorAll("li")].map(colorOf);
+  assert.deepEqual(colors("color:#c00000"), ["#c00000", null]);
+  assert.deepEqual(colors("color:#c00000", "color:#1f497d"), ["#c00000", "#1f497d"]);
 });
 
 test("merge: a table grows no wider than its place, and its columns keep their shares", async () => {
@@ -465,6 +503,12 @@ test("merge: a table grows no wider than its place, and its columns keep their s
   for (const roomPx of [0, -5, NaN, undefined]) assert.deepEqual((await merged("excel-range", { sizePt: 22, roomPx })).cols, own.map((w) => 2 * w));
   assert.equal((await merged("word-table", { sizePt: 22, roomPx: 700 })).table, 700);
   assert.equal((await merged("word-table", { sizePt: 22, roomPx: 500 })).table, 517);
+  // An indent of the table's own takes its part of the place; one that hangs out on the left gives none.
+  const indented = (margin) => WORD(`<table class=MsoNormalTable style='margin-left:${margin}'><tr><td width=300 style='font-size:10.0pt'>one</td><td width=300 style='font-size:10.0pt'>two</td></tr></table>`);
+  for (const [margin, width] of [["60.0pt", 620], ["-5.4pt", 700], ["600.0pt", 600]]) {
+    const body = bodyOf(paste(indented(margin), { mode: "merge", target: { sizePt: 20, roomPx: 700 } }).html);
+    assert.equal(cellsOf(body).map(Number).reduce((a, b) => a + b, 0), width, margin);
+  }
   // A table in a table grows as the one around it.
   const inner = "<table class=MsoNormalTable><tr><td width=100 style='font-size:11.0pt'>in</td></tr></table>";
   const clip = WORD(`<table class=MsoNormalTable><tr><td width=400 style='font-size:11.0pt'>${inner}</td></tr></table>`);

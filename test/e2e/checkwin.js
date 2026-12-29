@@ -131,6 +131,7 @@ async function suite() {
     ["line-height-word", true, '<p style="font: 11pt/1.5 Arial, Helvetica, sans-serif">one</p>'],
     ["table-side", true, table('<td width="300" style="width: 300px">a</td>', "; margin-top: 0pt; margin-bottom: 0pt; margin-left: auto; margin-right: 0pt")],
     ["table-held", true, `<div align="right">${table('<td width="300" style="width: 300px">a</td>', "; margin-top: 0pt; margin-bottom: 0pt; margin-left: 0pt; margin-right: auto")}</div>`],
+    ["table-held", true, `<table cellspacing="0" cellpadding="0" width="400" style="border-collapse: collapse; width: 400px"><tbody><tr><th width="400" style="width: 400px">${table('<td width="300" style="width: 300px">a</td>', "; margin-top: 0pt; margin-bottom: 0pt; margin-left: 0pt; margin-right: auto")}</th></tr></tbody></table>`],
     ["row-empty", true, table('<td width="300" style="width: 300px">a</td></tr><tr><td width="300" style="width: 300px"><br></td>')],
     ["cell-own-font", true, cell("font-family: sans-serif; font-size: 12.75pt")],
     ["picture-border", true, `<p><img src="${PX}" width="20" height="20" style="border: 1pt solid #000000"></p>`],
@@ -259,8 +260,8 @@ async function suite() {
       + "<p class=\"MsoNormal\">Dear all,</p><p class=\"x\">A blue <b>line</b></p><table border=\"1\"><tbody><tr><td class=\"q\">Q1</td></tr></tbody></table></blockquote>";
     write(win, `<p style="font-size: 14px">mine</p>${quote}<p>end</p>`);
     const view = await openWindow(win), before = html(win), held = body(win).querySelector("blockquote").textContent;
-    const looks = () => csEval(win, "return [...document.querySelectorAll('blockquote p, blockquote td, blockquote b')].map((e) => { const s = getComputedStyle(e); "
-      + "return [s.fontFamily, s.fontSize, s.color, s.backgroundColor, s.margin, s.fontWeight].join(); }).join(' | ')");
+    const looks = () => asWritten(editorDoc(win), () => csEval(win, "return [...document.querySelectorAll('blockquote p, blockquote td, blockquote b')].map((e) => { const s = getComputedStyle(e); "
+      + "return [s.fontFamily, s.fontSize, s.color, s.backgroundColor, s.margin, s.fontWeight].join(); }).join(' | ')"));
     const shown = await looks();
     let index = (await report(win)).findIndex((i) => i.id === "quote-style");
     t.ok("quote style: no Fix all of this kind", (await buttons(view, index)).join() === "show,fix", await buttons(view, index));

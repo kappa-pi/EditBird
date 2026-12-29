@@ -126,24 +126,38 @@
     return found;
   }
 
+  // The item that takes the list directly in `outer`: the last one of a list that stands directly before
+  // `outer`. null when there is none; when it holds a list already, for Word counts and places a second one
+  // wrongly; and when it would hand on a look that the inner list does not have in its place.
+  function itemFor(outer, list, styles) {
+    let before = outer.previousSibling;
+    while (before && (before.nodeType === 8 || (before.nodeType === 3 && isSpace(before.data)))) before = before.previousSibling;
+    const item = before?.nodeType === 1 && before.matches("ul, ol") ? before.lastElementChild : null;
+    if (item?.localName !== "li" || item.querySelector("ul, ol")) return null;
+    const direction = (element) => (element.closest("[dir]")?.getAttribute("dir") ?? "ltr").toLowerCase();
+    if (direction(item) !== direction(outer)) return null;
+    const isSaid = ([name, value]) => !HANDED_ON.test(name) || styles.of(outer).get(name) === value || styles.of(list).has(name)
+      || [...list.children].every((one) => styles.of(one).has(name));
+    return [...styles.of(before), ...styles.of(item)].every(isSaid) ? item : null;
+  }
+
   // Outlook writes an item without one above it as a list directly in a list. An item around the inner
   // list would be a line of its own in Word, with a number, whatever its style says. So the inner list
-  // comes out, before the outer one, and its items keep their place as a margin, as in
-  // paste/word-lists.js.
+  // goes into the last item of the list directly before. Where that cannot be, it comes out before the
+  // outer list, and its items keep their place as a margin, as in paste/word-lists.js.
   function liftLists(body, styles) {
     const lists = [...body.querySelectorAll("ul, ol")];
-    const lifted = new Set(lists.flatMap(leading));
-    if (!lifted.size) return;
-    // The bullet that a list has from its level alone is said before the level changes.
-    for (const list of lists) {
-      if (list.localName !== "ul" || list.hasAttribute("type") || styles.of(list).has("list-style-type")) continue;
-      const around = [];
-      for (let node = list; node !== body; node = node.parentElement) if (node.matches("ul, ol")) around.push(node);
-      if (around.some((one) => lifted.has(one))) list.setAttribute("type", BULLETS[Math.min(around.length, 3) - 1]);
-    }
+    if (!lists.some((list) => leading(list).length)) return;
+    const levelOf = (list) => {
+      let level = 0;
+      for (let node = list; node !== body; node = node.parentElement) if (node.matches("ul, ol")) level += 1;
+      return level;
+    };
+    const levels = new Map(lists.map((list) => [list, levelOf(list)]));
     // Inner lists first: one that stands two levels in comes out twice.
     for (const outer of lists.reverse()) {
-      for (const list of leading(outer)) {
+      const inner = leading(outer), item = inner.length === 1 ? itemFor(outer, inner[0], styles) : null;
+      for (const list of inner) {
         // What the inner list has from the outer one goes with it.
         for (const name of ["dir", "lang"]) {
           if (outer.hasAttribute(name) && !list.hasAttribute(name)) list.setAttribute(name, outer.getAttribute(name));
@@ -151,17 +165,26 @@
         const above = styles.of(outer);
         const own = styles.of(list);
         for (const [name, value] of above) if (HANDED_ON.test(name) && !own.has(name)) own.set(name, value);
+        if (item) {
+          item.append(list);
+          continue;
+        }
         const rtl = list.closest("[dir]")?.getAttribute("dir").toLowerCase() === "rtl";
         const side = rtl ? "margin-right" : "margin-left";
         const further = LEVEL_PT + points(above, side);
-        for (const item of list.children) {
-          if (item.localName !== "li") continue;
-          const map = styles.of(item);
+        for (const one of list.children) {
+          if (one.localName !== "li") continue;
+          const map = styles.of(one);
           map.set(side, CS.cssText.fmtPt(points(map, side) + further));
         }
         outer.before(list);
       }
       if (!outer.firstElementChild && isSpace(outer.textContent)) outer.remove();
+    }
+    // The bullet that a list had from its level alone is said where the level is another one now.
+    for (const [list, level] of levels) {
+      if (list.localName !== "ul" || list.hasAttribute("type") || styles.of(list).has("list-style-type") || !body.contains(list)) continue;
+      if (levelOf(list) !== level) list.setAttribute("type", BULLETS[Math.min(level, 3) - 1]);
     }
   }
 
@@ -533,14 +556,15 @@
 
   // Merge with larger text: the columns grow with it. Else the longest words push some of them wider
   // and the others get less. chosen(table): whether the table takes part. room: the width in px of the
-  // place; no table grows beyond it, and one in another grows as that one does.
+  // place; no table grows beyond it, its own indent counted, and one in another grows as that one does.
   function widen(body, styles, factor, chosen, room) {
     if (!(factor > 1 && factor <= MAX_WIDEN)) return;
     const factors = new Map();
     for (const table of [...body.querySelectorAll("table")].filter(chosen)) {
       let around = table.parentElement.closest("table");
       while (around && !factors.has(around)) around = around.parentElement.closest("table");
-      const most = room > 0 ? room / saidWidth(table, styles) : factor;
+      const map = styles.of(table), indent = (points(map, "margin-left") + points(map, "margin-right")) * PX_PER_PT;
+      const most = room > 0 ? (room - indent) / saidWidth(table, styles) : factor;
       factors.set(table, factors.get(around) ?? (most < factor ? most : factor));
     }
     for (const element of body.querySelectorAll("table, col, colgroup, td, th")) {

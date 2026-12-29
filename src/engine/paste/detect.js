@@ -54,25 +54,43 @@
     return null;
   }
 
+  // Whether a tag has a class of Word. The same words in the text or in a title say nothing.
+  const TAG_START = /<[a-z][\w:-]*((?:"[^"]*"|'[^']*'|[^'"<>])*)/gi;
+  const ATTRIBUTE = /(?<![\w:-])([\w:-]+)\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+)/g;
+  const hasWordClass = (text) => /\bclass\s*=\s*["']?Mso/i.test(text)
+    && [...text.matchAll(TAG_START)].some(([, attributes]) => [...attributes.matchAll(ATTRIBUTE)]
+      .some(([, name, value]) => /^class$/i.test(name) && /^["']?Mso/.test(value)));
+
   // A cell as Word writes it: a line in the colour of the window's text and Word's own padding. Tells a
   // table of a mail whose classes a web mail renamed or dropped. style: a style attribute, or the whole tag.
   const isWordCell = (style) => /\bborder[\w-]*\s*:[^;"']*\bwindowtext\b/i.test(style)
-    && /\bpadding\s*:\s*0[a-z]*\s+5\.4pt(?:\s+0[a-z]*\s+5\.4pt)?\s*(?:[;"']|$)/i.test(style);
+    && /\bpadding\s*:\s*0(?:cm|in|pt)\s+5\.4pt\s+0(?:cm|in|pt)\s+5\.4pt\s*(?:[;"']|$)/i.test(style);
   const hasWordCell = (text) => /\bwindowtext\b/i.test(text)
     && (text.match(/<t[dh]\b[^>]*>/gi) || []).some(isWordCell);
+
+  function withoutComments(text) {
+    let rest = "", at = 0;
+    for (;;) {
+      const from = text.indexOf("<!--", at), to = from < 0 ? -1 : text.indexOf("-->", from + 2);
+      if (to < 0) return rest + text.slice(at);
+      rest += text.slice(at, from);
+      at = to + 3;
+    }
+  }
 
   // named: the clip says itself which program wrote it. Text copied out of a displayed message does not.
   function detect(html) {
     const text = withoutHeader(html);
+    const shown = withoutComments(text);
     const hasStyle = /<style[\s>/]/i.test(text.replace(CONDITIONAL, ""));
     const program = programOf(metaContent(text, "ProgId").replace(/\./g, " "))
       || programOf(metaContent(text, "Generator"));
     const source = program
       || (/\bclass\s*=\s*["']?xl\d/i.test(text) ? "excel" : null)
-      || (/\bclass\s*=\s*["']?Mso/.test(text) ? "word" : null)
+      || (hasWordClass(shown) ? "word" : null)
       || (/urn:schemas-microsoft-com:office:excel/i.test(text) ? "excel" : null)
       || (/urn:schemas-microsoft-com:office:word/i.test(text) ? "word" : null)
-      || (hasWordCell(text) ? "word" : null)
+      || (hasWordCell(shown) ? "word" : null)
       || (/urn:schemas-microsoft-com|[;"'{\s]mso-[a-z-]+\s*:/i.test(text) ? "office" : "other");
     return { source, hasStyle, named: program !== null };
   }

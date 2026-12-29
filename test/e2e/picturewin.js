@@ -308,6 +308,33 @@ async function suite() {
     await oneStep("caption of a picture alone", win, from);
   });
 
+  await step("caption of a picture with words behind a break", async () => {
+    const IMG = `<img src="${FOUR}" width="80" height="40">`;
+    // What parts the block and the words behind it: the lines of text that fit between.
+    const gap = () => csEval(win, "const t = document.querySelector(\"table[data-cs-style='caption']\").getBoundingClientRect(); const r = document.createRange(); "
+      + "const w = document.createTreeWalker(document.body, 4); while (w.nextNode()) if (w.currentNode.data.includes('behind')) { r.selectNodeContents(w.currentNode); break; } "
+      + "const b = r.getClientRects()[0]; return (b.top - t.bottom) / b.height;");
+    for (const [name, source, lines, breaks] of [
+      ["right-aligned block", `<div align="right">${IMG}<br>words behind</div>`, 0, 0],
+      ["centred block", `<div align="center">${IMG}<br>words behind</div>`, 0, 0],
+      ["block of the editor's style", `<div style="text-align: right">${IMG}<br>words behind</div>`, 0, 0],
+      ["right-aligned block, words before", `<div align="right">words before ${IMG}<br>words behind</div>`, 0, 0],
+      ["right-aligned block, a picture with a link", `<div align="right"><a href="https://example.test/">${IMG}</a> <br>words behind</div>`, 0, 0],
+      ["right-aligned paragraph", `<p style="margin: 0pt; text-align: right">${IMG}<br>words behind</p>`, 0, 0],
+      ["right-aligned block, an empty line of the writer", `<div align="right">${IMG}<br><br>words behind</div>`, 1, 1],
+      ["paragraph, words before: the break still parts them", `<p style="margin: 0pt">words before ${IMG}<br>words behind</p>`, 1, 1],
+    ]) {
+      await fixture(win, `<p>first</p>${source}<p>after</p>`);
+      const from = html(win), view = await open(win);
+      await act(view, ["set", "caption", "Words"]);
+      await applyNow(win, view);
+      const is = Math.round(await gap()), left = editorDoc(win).querySelectorAll("br").length;
+      t.ok(`caption, ${name}: ${lines ? "one line" : "no line"} between the block and the words`, is === lines && left === breaks, [is, left, short(html(win))]);
+      await oneStep(`caption, ${name}`, win, from);
+      await closePages();
+    }
+  });
+
   // The placing "inline" says nothing of a side: the block of another program does.
   await step("caption in a right-aligned block", async () => {
     const side = () => csEval(win, "const t = document.querySelector(\"table[data-cs-style='caption']\").getBoundingClientRect(), p = document.querySelector('p').getBoundingClientRect(); "

@@ -136,6 +136,8 @@ test("a fix takes its finding away: what Word shows in another way", () => {
     "line-height-percent": ['<p style="line-height: 115%; margin: 0pt">a <span style="font-size: 20pt">b</span></p>',
       (b) => b.firstChild.getAttribute("style") === "line-height: 1.15; margin: 0pt; mso-line-height-alt: 115%"],
     "table-held": [`<div align="right" lang="en">${table("; margin: 0pt auto 0pt 0pt", cell(""))}</div>`, (b) => /^<div align="right" lang="en"><div align="left"><table [^>]*text-align: left"/.test(b.innerHTML)],
+    "table-held in a header cell": [`<table cellspacing="0" cellpadding="0" width="300" style="border-collapse: collapse; width: 300px"><tbody><tr><th width="300" style="width: 300px">${table("; margin: 0pt auto 0pt 0pt", cell(""))}</th></tr></tbody></table>`,
+      (b) => /^<div align="left"><table /.test(b.querySelector("th").innerHTML)],
     "row-empty": [table("", `${cell("font: 11pt Calibri, sans-serif").replace(">a<", "><br><")}${cell("").replace(">a<", '><p style="font-size: 9pt; line-height: 200%; margin: 0pt"><br></p><')}`),
       (b) => [...b.querySelectorAll("td")].map((n) => [n.getAttribute("height"), CS.cssText.getProp(n.getAttribute("style"), "height"), n.textContent].join()).join(" ") === "28,28px, 28,28px,"],
     "table-side": [table("; margin: 0pt 0pt 0pt auto", cell("")), (b) => b.firstChild.outerHTML.startsWith('<div align="right"><table ')],
@@ -144,7 +146,7 @@ test("a fix takes its finding away: what Word shows in another way", () => {
   };
   for (const [id, [html, isRight]] of Object.entries(cases)) {
     const { report, body, left } = fixAll(html, undefined, { sizeOf: () => 12.75 });
-    assert.deepEqual(report.items.map((i) => [i.id, !!i.fix, i.weight]), [[id, true, "outlook"]], id);
+    assert.deepEqual(report.items.map((i) => [i.id, !!i.fix, i.weight]), [[id.split(" ")[0], true, "outlook"]], id);
     assert.deepEqual(left, [], id);
     assert.ok(isRight(body), body.innerHTML);
   }
@@ -235,6 +237,7 @@ test("the rules of a quote's sheet begin below the element that holds it, which 
   };
   assert.deepEqual(fixed("*{margin:0;padding:0} blockquote{border-left:3pt solid #ff0000} blockquote p{color:#111111} p{color:#222222} & p{color:#333333}"),
     ["margin: 0pt", "margin: 0; padding: 0; color: #222222"]);
+  assert.deepEqual(fixed("p{direction:rtl}"), ["margin: 0pt", "direction: rtl"]);
   assert.deepEqual(fixed(":scope{color:#111111} :scope > p{color:#222222} > p{font-weight:bold}"), ["color: #111111; margin: 0pt", "font-weight: bold; color: #222222"]);
   // the colours of the system are Word's own
   assert.deepEqual(fixed("p{color:windowtext;background:Window}"), ["margin: 0pt", "color: windowtext; background-color: Window"]);

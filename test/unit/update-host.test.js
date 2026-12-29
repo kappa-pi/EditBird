@@ -52,6 +52,24 @@ test("two windows and the options in a tab: it waits for the last of them", asyn
   assert.equal(reloads, 1);
 });
 
+test("a window that closes last is reported as a window and as a tab: the update goes in once", async () => {
+  for (const names of [["window", "tab"], ["tab", "window"]]) {
+    start("BACKGROUND", "TAB");
+    await on.update({ version: "9.9.9" });
+    assert.equal(reloads, 0);
+    for (const name of names) on[name](1);
+    pages = ["BACKGROUND"];
+    await pause();
+    assert.equal(reloads, 1);
+  }
+  // found in the moment in which the last window goes
+  start("BACKGROUND");
+  on.window(1);
+  await Promise.all([on.update({ version: "9.9.9" }), on.update({ version: "9.9.9" })]);
+  await pause();
+  assert.equal(reloads, 1);
+});
+
 test("no update: a window that closes starts nothing", async () => {
   start("BACKGROUND");
   on.window(1);

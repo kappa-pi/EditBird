@@ -1009,7 +1009,7 @@ async function suite() {
         t.ok(at + ": structure", is === should, is);
         t.ok(at + ": nothing of Office and no local address is left", !/\sclass=|<style|mso-(?!line-height-rule)|file:|<\/?[ovwmx]:|<!--|xmlns/i.test(clean(h1)), h1.match(/.{40}(?:mso-(?!line-height-rule)|file:|class=).{40}/i));
         if (mode === "keep") {
-          const wrong = LOOKS[name].map(([text, look]) => [text, look, seen(d, text)]).filter(([, look, now]) => look !== now);
+          const wrong = await asWritten(d, () => LOOKS[name].map(([text, look]) => [text, look, seen(d, text)]).filter(([, look, now]) => look !== now));
           t.ok(`${at}: fonts, sizes, bold, italic, colours and fills of ${LOOKS[name].length} texts`, !wrong.length, wrong);
         }
         const steps = countUndo(win).n;
@@ -1157,9 +1157,26 @@ async function suite() {
       const looks = items.map((li) => css(li).listStyleType);
       t.ok(`Outlook lists, ${mode}: every item with its own mark`, String(looks)
         === "decimal,decimal,decimal,disc,disc,decimal,lower-alpha,lower-roman,lower-alpha,decimal,circle", looks);
-      t.ok(`Outlook lists, ${mode}: the bullet below a number stands one level in`, Math.abs(textLeft(items.at(-1)) - nested) <= 12, [textLeft(items.at(-1)), nested]);
+      t.ok(`Outlook lists, ${mode}: the bullet below a number stands one level in, in the item before it`, textLeft(items.at(-1)) === nested
+        && items.at(-1).parentNode.parentNode.nodeName === "LI" && !items.at(-1).style.marginLeft, [textLeft(items.at(-1)), nested]);
       t.ok(`Outlook lists, ${mode}: no list directly in a list, one undo step`, !fresh("ol > ol, ol > ul, ul > ol, ul > ul").length && countUndo(win).n === 1);
       eml.push(await sendLaterTo(win, `paste-outlook-lists-${mode}`));
+      // The list commands know the level; pasted into an item of another list the bullet keeps its mark.
+      ({ win, d } = await put({ html: list, plain: plainOf(list) }, mode, `${own}<p>alpha beta</p>`));
+      for (const [id, wants] of [["list.outdent", "decimal,1"], ["list.indent", "lower-alpha,2"], ["list.outdent", "decimal,1"]]) {
+        const last = () => [...d.querySelectorAll("li")].find((li) => /^a bullet below/.test(li.textContent.trim()));
+        const from = html(win);
+        caretAt(d, "a bullet below", 1);
+        const out = await run(win, id);
+        await sleep(150);
+        let depth = 0;
+        for (let n = last()?.parentNode; n && n !== d.body; n = n.parentNode) depth += Number(/^[OU]L$/.test(n.nodeName));
+        t.ok(`Outlook lists, ${mode}: ${id} on that bullet`, out.ok && html(win) !== from && `${last() && css(last()).listStyleType},${depth}` === wants, [out, last() && css(last()).listStyleType, depth, html(win).slice(-500)]);
+      }
+      ({ win, d, fresh } = await put({ html: list, plain: plainOf(list) }, mode, "<ol><li>alpha beta</li></ol>"));
+      const inItem = fresh("li").find((li) => /^a bullet below/.test(li.textContent.trim()));
+      t.ok(`Outlook lists, ${mode}, into an item of a list: the bullet keeps its mark and its level`, css(inItem).listStyleType === "circle"
+        && inItem.parentNode.parentNode.nodeName === "LI" && countUndo(win).n === 1, [css(inItem).listStyleType, html(win).slice(-500)]);
       ({ win, d, fresh } = await put({ html: table, plain: plainOf(table) }, mode, SOURCE));
       const [first] = fresh("table"), widths = [...first.rows[0].cells].map((c) => Math.round(c.getBoundingClientRect().width));
       t.ok(`Outlook tables, ${mode}: 3 tables, merged cells, the columns of 110 pt`, fresh("table").length === 3 && first.querySelectorAll("[colspan='2'], [rowspan='2']").length === 2
@@ -1179,7 +1196,7 @@ async function suite() {
       t.ok(at + ": every step of the engine ran", !warnings.length, warnings);
       const cells = fresh("td");
       t.ok(at + ": 2 tables, 4 cells", fresh("table").length === 2 && cells.length === 4, [fresh("table").length, cells.length]);
-      const looks = [seen(d, "Name"), seen(d, "Role")];
+      const looks = await asWritten(d, () => [seen(d, "Name"), seen(d, "Role")]);
       const should = mode === "keep" ? ["Calibri|11|bold||default|rgb(217, 217, 217)", "Calibri|11|||rgb(192, 0, 0)|"]
         : ["Georgia|13|bold||rgb(31, 73, 125)|rgb(217, 217, 217)", "Georgia|13|||rgb(31, 73, 125)|"];
       t.ok(at + ": fonts, sizes, colours and the fill", String(looks) === String(should), looks);

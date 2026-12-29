@@ -426,6 +426,14 @@
     return table;
   }
 
+  // What stands next to a node inside `root`, white space left out; null at the edge.
+  function nextTo(node, root, side) {
+    for (let n = node; n !== root; n = n.parentNode) {
+      for (let next = n[side]; next; next = next[side]) if (!CS.island.isWs(next)) return next;
+    }
+    return null;
+  }
+
   // The caption's part of a change. False when the block cannot be written. A block that is placed as it
   // was stays where the block round it puts it. outer: CS.out.sideAround() of the place of the change.
   function recaption(img, view, table, caption, paragraph, normal, outer) {
@@ -459,14 +467,12 @@
     unit.before(mark);
     const block = captionBlock(caption, unit, font);
     if (!block) return false;
-    // the break that ended the line of the picture would make an empty line behind the block
-    if (p) {
-      let at = mark;
-      while (at.parentNode !== p) at = at.parentNode;
-      const behind = [...p.childNodes].slice([...p.childNodes].indexOf(at) + 1).filter((n) => !CS.island.isWs(n));
-      if (behind.length === 1 && CS.island.isBr(behind[0])) behind[0].remove();
-    }
-    if (!p || (HOLDS_TABLE.test(p.nodeName) && !aloneAfter(p))) mark.replaceWith(block);
+    const inPlace = !p || (HOLDS_TABLE.test(p.nodeName) && !aloneAfter(p));
+    // The break that ended the line of the picture would make an empty line behind the block. In a
+    // paragraph that stays behind the block it parts the words before the picture from those after it.
+    const br = p && nextTo(mark, p, "nextSibling");
+    if (br && CS.island.isBr(br) && (inPlace || !nextTo(br, p, "nextSibling") || !nextTo(mark, p, "previousSibling"))) br.remove();
+    if (inPlace) mark.replaceWith(block);
     else {
       mark.remove();
       if (!aloneAfter(p)) p.before(block);

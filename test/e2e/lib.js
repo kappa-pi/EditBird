@@ -269,6 +269,22 @@ function at(d, text, off = 1) {
   }
   throw new Error("text not found: " + text);
 }
+// What read() finds while the add-on's display sheet for a dark editor (compose/ground.js) is taken out:
+// the looks that the message itself has. It goes by its address, as scripting.removeCSS does it, and
+// comes back afterwards.
+async function asWritten(d, read) {
+  await sleep(300); // it is put in a moment after a change
+  const utils = d.defaultView.windowUtils;
+  const ours = () => InspectorUtils.getAllStyleSheets(d, false).filter((s) => [...s.cssRules].some((r) => r.cssText.includes("--editbird-ground"))).map((s) => s.href);
+  const out = ours();
+  for (const href of out) utils.removeSheetUsingURIString(href, utils.USER_SHEET);
+  try {
+    if (ours().length) throw new Error("the display sheet is still there");
+    return await read();
+  } finally {
+    for (const href of out) utils.loadSheetUsingURIString(href, utils.USER_SHEET);
+  }
+}
 function caretAt(d, text, off = 1) { d.defaultView.getSelection().collapse(...at(d, text, off)); }
 function selText(d, from, to) {
   d.defaultView.getSelection().setBaseAndExtent(...at(d, from, 0), ...at(d, to, to.length));
