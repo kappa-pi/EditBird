@@ -344,7 +344,7 @@ sentence, and stays in the storage. The window opens also when the storage does 
 - A table on the right that is selected and deleted or typed over takes its block along. "Delete Table" in
   the mail program's own menu leaves an empty right-aligned line: its event does not tell it from the deletion
   of a row.
-- "Left" for a table in a centred or right-aligned block or cell puts a `<div align="left">` round it, because Word
-  reads no margins.
+- "Left" for a table in a centred or right-aligned block or cell, or in a header cell (`<th>`) that says no side
+  itself, puts a `<div align="left">` round it, because Word reads no margins.
 - The background page sends `tableWin.gone` when the compose tab closes (the message was sent or
   discarded); the compose script reports a table that left the document or came back to it.

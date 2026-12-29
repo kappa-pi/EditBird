@@ -122,7 +122,8 @@ went through it before, is not changed. Nested tables are left alone.
   calls first, gives it a block of its own before or after. A `<div>` with more than that one attribute, or with
   other blocks in it, is the writer's own and stays; a table on the right gets no second block in it.
   A table that margins put on the left of a block or cell which is centred or right-aligned (`align`, `<center>` or
-  `text-align`, whatever is nearest: `CS.out.sideAround(node)`) gets a `<div align="left">` in the same way.
+  `text-align`, whatever is nearest: `CS.out.sideAround(node)`), or of a header cell (`<th>`) that says no side
+  itself, gets a `<div align="left">` in the same way.
   `{ around }` is what `sideAround` says of the place in the message, for a copy that does not show the blocks round
   it. `isInRight(node)`: a right-aligned block holds the node.
 - `holdRows(table)`: gives each row that shows an empty line and holds no text the height of a line of text in its

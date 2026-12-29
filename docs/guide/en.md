@@ -244,6 +244,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   add-on no longer works in that compose window. The message can still be sent from it: after 10 seconds it
   goes without the check before sending. To have the add-on again, save it as a draft, close the window and
   open the draft.
+- In Thunderbird 161 a very large paste (about 14,000 paragraphs) can bring the question "Unresponsive add-on
+  script"; choose "Continue" and the paste is finished.
 - **Recent colours** holds text colours and colours typed in the table window, not highlight colours.
 - A double click on a picture opens the mail program's own dialog; the picture window opens from the panel
   or the right-click menu.
