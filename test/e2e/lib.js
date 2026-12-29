@@ -18,6 +18,23 @@ async function waitFor(fn, what = "condition", ms = 30000, step = 200) {
   }
 }
 
+// ---- the program ----
+// Which mail program the suite runs in. Where two of them rightly differ, a case asks here and expects
+// what is right in that one.
+const PROGRAM = { name: Services.appinfo.name, version: Services.appinfo.version, major: parseInt(Services.appinfo.version, 10) };
+// In 161 the sizes of a window have fractions (369.6); in 153 they are whole numbers.
+const FRACTIONS = PROGRAM.major >= 161;
+// Code of a page: its view as [width, height], to hold against scrollWidth, scrollHeight and rounded
+// edges, which are whole numbers in both. With fractions the nearest whole number counts, but only in a
+// direction in which the page cannot be scrolled at all: a page that runs over by less than one pixel is
+// still found.
+const VIEW_SIZE = FRACTIONS
+  ? "[[content.innerWidth, content.scrollMaxX], [content.innerHeight, content.scrollMaxY]].map(([size, more]) => (more ? size : Math.round(size)))"
+  : "[content.innerWidth, content.innerHeight]";
+// The first line of every suite; run.py puts it there.
+const programLine = () => `NOTE program: ${PROGRAM.name} ${PROGRAM.version}, window sizes `
+  + (FRACTIONS ? "with fractions: a view that cannot be scrolled counts in whole pixels" : "in whole pixels, taken as they are");
+
 // ---- add-on ----
 // Installs (or re-installs) src/ as a temporary add-on. It is gone at the next start.
 async function installAddon() {
@@ -101,6 +118,10 @@ async function csEval(win, body, arg = null) {
 // Waits until the compose script knows the kind of window: commands answer "not-ready" before.
 const commandsReady = (win) => waitFor(() => csEval(win, "return CS.commands.isPlainText() !== null"), "the commands", 15000, 50);
 
+// In a reply the add-on puts its own header in when the window has opened. The compose script says when
+// that is over, so a case does not start in the middle of it.
+const replyHeaderDone = (win) => csEval(win, "await CS.replyHeaderDone;");
+
 // Closes all compose windows and opens one; opts {reply: true} answers the stored source message.
 async function freshWin(opts = {}) {
   closeAll();
@@ -109,6 +130,7 @@ async function freshWin(opts = {}) {
     ? await openFromHdr(Ci.nsIMsgCompType.Reply, await sourceMessage(), "id2")
     : await openCompose(opts);
   await commandsReady(win);
+  if (opts.reply) await replyHeaderDone(win);
   return win;
 }
 
@@ -643,6 +665,7 @@ function commandKit(t, eml) {
     await sleep(300);
     const win = await openFromHdr(Ci.nsIMsgCompType.Reply, await fixtureMessage("reply.eml"), "id2"), d = editorDoc(win);
     await commandsReady(win);
+    await replyHeaderDone(win);
     ownText(d, "<p>alpha " + word(c, "beta") + " gamma</p>", "top");
     clearUndo(win);
     await sleep(80);

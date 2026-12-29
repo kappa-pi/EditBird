@@ -558,8 +558,8 @@ async function suite() {
     await page("return d.querySelectorAll('#gallery button').length === 12;", "the gallery");
     const seen = await page("const all = [...d.querySelectorAll('#gallery button')]; const on = all.filter((e) => e.getAttribute('aria-pressed') === 'true'); "
       + "return on.length && {names: all.map((e) => e.textContent), on: on.map((e) => e.dataset.style), tabbable: all.filter((e) => e.tabIndex === 0).length, "
-      + "weight: d.querySelector('[data-style=strong]').style.fontWeight, height: d.documentElement.scrollHeight, view: content.innerHeight, "
-      + "wide: d.documentElement.scrollWidth <= content.innerWidth};", "the current style");
+      + "weight: d.querySelector('[data-style=strong]').style.fontWeight, height: d.documentElement.scrollHeight, view: " + VIEW_SIZE + "[1], "
+      + "wide: d.documentElement.scrollWidth <= " + VIEW_SIZE + "[0]};", "the current style");
     t.note("styles page: " + JSON.stringify(seen));
     t.ok("panel: the gallery names the styles, the current one is marked", seen.names[0] === "Normal" && seen.names.includes("Heading 1")
       && seen.on.join() === "normal" && seen.tabbable === 1 && seen.weight === "bold", seen);

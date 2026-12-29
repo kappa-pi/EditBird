@@ -142,7 +142,8 @@ def main():
         "const ENV = " + json.dumps(env) + ";",
         read(os.path.join(HERE, "lib.js")),
         read(test),
-        "(async () => { await installAddon(); return await suite(); })().then(v => done({ok: true, v}),"
+        "(async () => { await installAddon(); const v = await suite(); if (Array.isArray(v?.lines)) v.lines.unshift(programLine());",
+        " return v; })().then(v => done({ok: true, v}),"
         " e => done({ok: false, e: String(e), stack: e && e.stack}));",
     ])
     seconds = int(os.environ.get("CS_E2E_TIMEOUT", "1800"))

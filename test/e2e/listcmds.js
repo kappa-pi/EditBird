@@ -578,7 +578,7 @@ async function suite() {
     await waitFor(() => panelView(), "the popup", 15000, 100);
     await page("return !!d.getElementById('tab-lists') && !!d.getElementById('size').value;", "the panel");
     await click("#tab-lists");
-    const size = await page("return {height: d.documentElement.scrollHeight, view: content.innerHeight, wide: d.documentElement.scrollWidth <= content.innerWidth, "
+    const size = await page("return {height: d.documentElement.scrollHeight, view: " + VIEW_SIZE + "[1], wide: d.documentElement.scrollWidth <= " + VIEW_SIZE + "[0], "
       + "texts: [...d.querySelectorAll('#page-lists button')].map((e) => e.textContent)};", "the page");
     t.note("lists page: " + JSON.stringify(size));
     t.ok("panel: the page fits a popup", size.height <= size.view && size.view <= 600 && size.wide, size);

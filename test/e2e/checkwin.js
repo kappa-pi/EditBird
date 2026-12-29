@@ -611,7 +611,7 @@ async function suite() {
     await sleep(600);
     const seen = await inView(view, "content.scrollTo(0, d.documentElement.scrollHeight); await rest(); "
       + "const b = d.getElementById('close').getBoundingClientRect(); "
-      + "return {top: b.top, bottom: b.bottom, h: content.innerHeight, w: content.innerWidth, sw: d.documentElement.scrollWidth};");
+      + "return {top: b.top, bottom: b.bottom, h: " + VIEW_SIZE + "[1], w: " + VIEW_SIZE + "[0], sw: d.documentElement.scrollWidth};");
     t.ok("480x360: the buttons at the foot are reached by scrolling, nothing runs out to the side",
       seen.h < 360 && seen.top >= 0 && seen.bottom <= seen.h + 1 && seen.sw <= seen.w, seen);
     chromeOf(view).resizeTo(520, 640);

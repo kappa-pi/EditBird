@@ -916,8 +916,8 @@ async function suite() {
       await act(view, ["click", "bold"]);
       await sleep(900);
       const m = await inView(view, "const tops = [...d.querySelectorAll('#page-text .swatches')].map((r) => new Set([...r.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2))).size); "
-        + "return {recent: d.querySelectorAll('#recent button').length, height: d.documentElement.scrollHeight, view: content.innerHeight, tops, notice: d.getElementById('notice').textContent, condition: d.getElementById('condition').getBoundingClientRect().height, "
-        + "wide: d.documentElement.scrollWidth <= content.innerWidth, "
+        + "return {recent: d.querySelectorAll('#recent button').length, height: d.documentElement.scrollHeight, view: " + VIEW_SIZE + "[1], tops, notice: d.getElementById('notice').textContent, condition: d.getElementById('condition').getBoundingClientRect().height, "
+        + "wide: d.documentElement.scrollWidth <= " + VIEW_SIZE + "[0], "
         + "head: [...d.querySelectorAll('header button')].map((e) => [Math.round(e.getBoundingClientRect().height), e.scrollWidth - e.clientWidth])};");
       t.note("popup " + lang + ": " + JSON.stringify(m));
       t.ok(lang + ": the tabs and \"Pin\" are one line each and hold their text", m.head.length === 6 && m.head.every(([high, over]) => high < 30 && over <= 0), m.head);
@@ -936,7 +936,7 @@ async function suite() {
       for (const tab of ["tab-text", "tab-insert", "tab-picture", "tab-styles", "tab-lists"]) {
         await act(view, ["click", tab]);
         await sleep(500);
-        const long = await inView(view, "return {tab: d.querySelector('[role=tab][aria-selected=true]').id, height: d.documentElement.scrollHeight, view: content.innerHeight, notice: d.getElementById('notice').textContent};");
+        const long = await inView(view, "return {tab: d.querySelector('[role=tab][aria-selected=true]').id, height: d.documentElement.scrollHeight, view: " + VIEW_SIZE + "[1], notice: d.getElementById('notice').textContent};");
         t.note("popup, the longest sentence, " + lang + ": " + JSON.stringify(long));
         t.ok(lang + ": the popup with the longest sentence fits, " + tab, long.tab === tab && long.height <= long.view && long.view <= 600
           && long.notice.length > 150 && html(win) === hidden, [long, html(win)]);
@@ -949,7 +949,7 @@ async function suite() {
           + "const two = measure(sized[0][2] + ' ' + sized[1][2]); "
           + "const tops = new Set([...d.querySelectorAll('#recent button')].map((e) => Math.round(e.getBoundingClientRect().top))).size; "
           + "const recent = d.querySelectorAll('#recent button').length; measure(was); "
-          + "return {sentences: list.length, height: sized[0][0], key: sized[0][1], two, recent, tops, view: content.innerHeight};", lang);
+          + "return {sentences: list.length, height: sized[0][0], key: sized[0][1], two, recent, tops, view: " + VIEW_SIZE + "[1]};", lang);
         t.note("popup, every sentence, " + lang + ", " + tab + ": " + JSON.stringify(worst));
         t.ok(lang + ": the tallest sentence leaves 16 px or more, eight recent colours in one line, " + tab, worst.sentences > 40
           && worst.height <= 584 && worst.view <= 600 && (tab !== "tab-text" || (worst.recent === 8 && worst.tops === 1)), worst);

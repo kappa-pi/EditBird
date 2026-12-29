@@ -21,6 +21,12 @@ Start it with a separate instance, never your everyday profile:
 thunderbird -marionette -remote-allow-system-access -no-remote -profile <folder>
 ```
 
+Thunderbird 161 needs the environment variable `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` beside the flag, set in
+the shell that starts it. Without it every suite ends with "System access is required".
+
+The suites run on Betterbird 153 and Thunderbird 161. The first line of a suite names the program it ran in;
+where the two rightly differ, a case asks for the version (`PROGRAM` in `lib.js`) and expects what is right there.
+
 ## Running a suite
 
 ```

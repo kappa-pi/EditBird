@@ -109,15 +109,25 @@ async function suite() {
     await ready(view);
     return view;
   }
+  // Clearing up between the cases. A page with edits that was used calls close(): 161 puts its own
+  // question "Are you sure?" and the window stays until somebody answers, 153 closes it. So in 161 that
+  // question is switched off here, and only here: the cases below run with it, as a writer has it.
+  const ASKED = PROGRAM.major >= 161, LEAVE = "dom.disable_beforeunload";
+  if (ASKED) t.note(`${PROGRAM.name} ${PROGRAM.version} asks before a page with edits closes itself: switched off while the suite clears up`);
   async function closeSources() {
-    for (const view of sources()) {
-      await inView(view, "content.setTimeout(() => content.wrappedJSObject.close(), 0);").catch(() => {});
+    if (ASKED) Services.prefs.setBoolPref(LEAVE, true);
+    try {
+      for (const view of sources()) {
+        await inView(view, "content.setTimeout(() => content.wrappedJSObject.close(), 0);").catch(() => {});
+      }
+      await sleep(300);
+      for (const view of sources()) {
+        if ((await page(view).catch(() => null))?.ask) await discard(view);
+      }
+      await until(() => !sources().length, "the source windows to close", 10000);
+    } finally {
+      if (ASKED) Services.prefs.clearUserPref(LEAVE);
     }
-    await sleep(300);
-    for (const view of sources()) {
-      if ((await page(view).catch(() => null))?.ask) await discard(view);
-    }
-    await until(() => !sources().length, "the source windows to close", 10000);
   }
   async function reset() {
     await closeSources().catch((e) => t.note("closing: " + e));
@@ -136,6 +146,7 @@ async function suite() {
     await reset();
     const win = await openFromHdr(Ci.nsIMsgCompType.Reply, await fixtureMessage("reply.eml"), "id2"), d = editorDoc(win);
     await commandsReady(win);
+    await replyHeaderDone(win);
     ownText(d, own, "top");
     clearUndo(win);
     await sleep(80);
@@ -174,7 +185,7 @@ async function suite() {
       await sleep(500);
     }
     const small = await inView(view, "const r = (id) => Math.round(d.getElementById(id).getBoundingClientRect().bottom); "
-      + "return {view: [content.innerWidth, content.innerHeight], page: d.documentElement.scrollHeight, body: d.body.scrollHeight, "
+      + "return {view: " + VIEW_SIZE + ", page: d.documentElement.scrollHeight, body: d.body.scrollHeight, "
       + "status: r('status'), foot: r('cancel'), field: Math.round(d.getElementById('editor').getBoundingClientRect().height)};");
     t.note("480 x 362 with the replace bar: " + JSON.stringify(small));
     t.ok("small window: the status line and the buttons are in sight, the page does not scroll",

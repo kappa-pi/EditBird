@@ -908,7 +908,7 @@ async function suite() {
       return inView(view, "d.getElementById('tab-cells').click(); await rest(); const r = (e) => e.getBoundingClientRect(); "
         + "const lines = [...d.querySelectorAll('.swatches')].filter(shown).map((row) => new Set([...row.querySelectorAll('button')]"
         + ".filter((b) => b.offsetParent).map((b) => Math.round(r(b).top))).size); "
-        + "const m = d.querySelector('main'); return {view: [content.innerWidth, content.innerHeight], lines, "
+        + "const m = d.querySelector('main'); return {view: " + VIEW_SIZE + ", lines, "
         + "forControls: Math.round(r(m).top + m.clientHeight - r(d.querySelector('.controls')).top), "
         + "foot: Math.round(r(d.querySelector('.foot')).bottom)};");
     };
@@ -961,14 +961,14 @@ async function suite() {
       const view = await openWindow(win);
       view.xulBrowser.browsingContext.textZoom = 3;
       await sleep(900);
-      const seen = await inView(view, "return {view: content.innerHeight, lang: d.documentElement.lang, main: d.querySelector('main').clientHeight, "
+      const seen = await inView(view, "return {view: " + VIEW_SIZE + "[1], lang: d.documentElement.lang, main: d.querySelector('main').clientHeight, "
         + "note: Math.round(d.getElementById('notice').getBoundingClientRect().height)};");
       // a small window: the header and the foot stay, what does not fit scrolls between them
       const top = view.xulBrowser.ownerDocument.defaultView.top, was = [top.outerWidth, top.outerHeight];
       top.resizeTo(700, 450);
       await sleep(900);
       const small = await inView(view, "const r = (e) => e.getBoundingClientRect(); const tab = d.querySelector('[role=tab]'); d.activeElement?.blur(); tab.focus(); "
-        + "await new Promise((x) => content.setTimeout(x, 150)); return {view: content.innerHeight, page: d.documentElement.scrollHeight, "
+        + "await new Promise((x) => content.setTimeout(x, 150)); return {view: " + VIEW_SIZE + "[1], page: d.documentElement.scrollHeight, "
         + "tab: [Math.round(r(tab).top - r(d.querySelector('header')).bottom), Math.round(r(tab).bottom)], foot: Math.round(r(d.querySelector('.foot')).bottom)};");
       // the table stays in view whatever has the keyboard, and does not cover it
       const kept = [];

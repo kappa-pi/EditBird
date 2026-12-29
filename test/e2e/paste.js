@@ -730,8 +730,8 @@ async function suite() {
       await click(view, "tab-insert");
       await sleep(400);
       const m = await inView(view, "return {there: arg.filter((i) => d.getElementById(i) && d.getElementById(i).textContent), "
-        + "notice: d.getElementById('notice').textContent, height: d.documentElement.scrollHeight, view: content.innerHeight, "
-        + "wide: d.documentElement.scrollWidth <= content.innerWidth};", ids);
+        + "notice: d.getElementById('notice').textContent, height: d.documentElement.scrollHeight, view: " + VIEW_SIZE + "[1], "
+        + "wide: d.documentElement.scrollWidth <= " + VIEW_SIZE + "[0]};", ids);
       t.note("panel " + lang + ": " + JSON.stringify(m));
       t.ok(lang + ": the panel has the Paste group, the notice of the paste, and fits the popup", m.there.length === 6 && !!m.notice
         && m.height <= m.view && m.view <= 600 && m.wide, m);
