@@ -566,6 +566,15 @@
   "pictureSaved": {
     "message": "Αποθηκευμένα περιγράμματα"
   },
+  "pictureSavedNone": {
+    "message": "Κανένα ακόμη"
+  },
+  "pictureSavedPick": {
+    "message": "Επιλέξτε"
+  },
+  "pictureSavedUse": {
+    "message": "Εφαρμογή αποθηκευμένου"
+  },
   "pictureSavedApply": {
     "message": "Εφαρμογή του αποθηκευμένου περιγράμματος στην εικόνα"
   },

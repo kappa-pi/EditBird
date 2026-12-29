@@ -52,6 +52,8 @@ be used, only saving a selection and inserting are refused (`not-ready`).
 - **Inserting.** Date, time, recipient, sender and subject are filled from the message. The other
   fields, and those of these the message cannot fill, are asked for in the order of the block, with a
   preview. The last typed values are offered. Empty fields are asked about before inserting.
+- **Questions.** The last button is the harmless answer. It has the keyboard when the question opens, and
+  Escape gives it.
 - **Export** writes all or the chosen blocks to `quick-parts.json` (the format of `docs/blocks.md`).
 - **Import** shows first what will happen. Each block of the file is added, or takes the place of one
   (same short name, or a newer version of the same block) if the user chooses so for it or for all, or

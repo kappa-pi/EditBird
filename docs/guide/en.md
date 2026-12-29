@@ -107,6 +107,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Keys: Alt+Shift+G is **Copy formatting**, Alt+Shift+B is **Paste formatting**.
 - A click with only the caret gives the look to the word and its paragraph.
 - It works from one message window to another.
+- A heading whose font, size and colour are written nowhere in the message gives only its bold: the rest comes
+  from the program that shows it. A heading made with a style of the add-on gives all of it.
 
 ## Quick Parts <!-- quickparts -->
 
@@ -223,6 +225,10 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - A box around paragraphs is a table of one cell.
 - Contract numbering is typed text; Enter does not number the new paragraph.
 - Links, symbols and the page colour are done by the mail program's own menus.
+- In a dark theme the message is written on a dark page. Text without a colour of its own is shown there in black
+  on a pale highlight, box or cell, as the reader sees it. A colour you choose is shown as it is: a dark
+  one is hard to read on the dark page and fine for a reader on white. The mail program's button for the dark message
+  mode, in the message window, shows the message on white.
 
 ## Known limits <!-- limits -->
 
@@ -256,8 +262,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   The window shows that it is working.
 - After a change in a quote the source can have one more line break behind the quote. The message looks the
   same.
-- The source window is not in the right-click menu. If the add-on is updated or loaded again while the
-  window is open, it closes and changes not applied are lost.
+- The source window is not in the right-click menu.
+- An update of the add-on waits until its windows are closed. If the add-on is loaded again or switched off
+  while a window of it is open, the window closes and changes not applied are lost.
 - A forwarded message keeps its winmail.dat when not everything in it could be taken.
 - No command changes anything inside quoted text, a forwarded message or a signature. Three things can:
   the reply header, the restored winmail.dat text in a reply, and the source window after it has asked.

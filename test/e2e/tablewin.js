@@ -970,6 +970,24 @@ async function suite() {
       const small = await inView(view, "const r = (e) => e.getBoundingClientRect(); const tab = d.querySelector('[role=tab]'); d.activeElement?.blur(); tab.focus(); "
         + "await new Promise((x) => content.setTimeout(x, 150)); return {view: content.innerHeight, page: d.documentElement.scrollHeight, "
         + "tab: [Math.round(r(tab).top - r(d.querySelector('header')).bottom), Math.round(r(tab).bottom)], foot: Math.round(r(d.querySelector('.foot')).bottom)};");
+      // the table stays in view whatever has the keyboard, and does not cover it
+      const kept = [];
+      for (const [zoom, w, h] of [[3, 700, 600], [2, 700, 600], [3, 900, 640], [3, 820, 560]]) {
+        top.resizeTo(w, h);
+        view.xulBrowser.browsingContext.textZoom = zoom;
+        await sleep(900);
+        kept.push([zoom, w, h, await inView(view, "const box = d.querySelector('.preview'), out = []; let least = Infinity, count = 0; d.activeElement?.blur(); "
+          + "const drawn = () => new Promise((x) => content.requestAnimationFrame(() => content.requestAnimationFrame(x))); "
+          + "for (const t of d.querySelectorAll('[role=tab]')) { t.click(); await drawn(); "
+          + "for (const e of d.querySelectorAll('.controls button, .controls input, .controls select')) { if (e.disabled || !e.getClientRects().length) continue; "
+          + "count += 1; e.focus(); await drawn(); const r = e.getBoundingClientRect(), p = box.getBoundingClientRect(); "
+          + "const hit = d.elementFromPoint(r.left + Math.min(8, r.width / 2), r.top + Math.min(8, r.height / 2)); "
+          + "if (!hit || !(hit === e || e.contains(hit) || hit.contains(e))) out.push(t.id + ' ' + (e.id || e.textContent)); "
+          + "least = Math.min(least, Math.min(p.bottom, content.innerHeight) - Math.max(p.top, 0)); } } "
+          + "d.querySelector('[role=tab]').click(); return {least: Math.round(least), view: content.innerHeight, count, out};")]);
+      }
+      t.ok("200 % and 300 % text: the table stays in view beside every control of every tab and covers none",
+        kept.every(([, , , k]) => k.count > 40 && k.least >= k.view / 4 && k.out.length === 0), kept);
       top.resizeTo(...was);
       view.xulBrowser.browsingContext.textZoom = 1;
       t.note("300 % Greek, cells apart: " + JSON.stringify({ ...seen, small }));

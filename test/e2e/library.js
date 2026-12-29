@@ -205,6 +205,17 @@ async function suite() {
     same("selection: plain text has no HTML to give", await ask(win, { cs: "block.selection" }), { ok: false, error: "plain-text" });
   });
 
+  await step("a question opens on the harmless answer", async () => {
+    await closeLib().catch(() => {});
+    await library(block("d1", "Keep me", "<b>words</b>"));
+    const win = await freshWin();
+    const view = await openLib(win);
+    const seen = await inView(view, "d.querySelector('#list [role=option]').click(); d.getElementById('delete').click(); "
+      + "await new Promise((r) => content.setTimeout(r, 500)); return {on: d.activeElement.id, last: d.querySelector('#ask-buttons').lastElementChild.id};");
+    t.ok("Delete asks with the keyboard on Cancel", seen.on === "ask-cancel" && seen.last === seen.on, seen);
+    await closeLib().catch(() => {});
+  });
+
   // ---- save through the window, find it, insert it ----
   await step("save and insert", async () => {
     await closeLib().catch(() => {});

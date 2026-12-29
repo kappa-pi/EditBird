@@ -6,6 +6,8 @@
 // each compose window. A second request brings it to the front and has it check again; it is
 // closed with its compose window.
 
+import { belongs } from "./shared/give-back.js";
+
 const SIZE = { width: 520, height: 640 };
 const key = (tabId) => `checkWin:${tabId}`;
 
@@ -38,6 +40,7 @@ export function openCheckWindow(tabId) {
       ...SIZE,
     });
     await browser.storage.session.set({ [key(tabId)]: created.id });
+    await belongs(created.id, tabId);
     return created.id;
   }).catch((e) => console.error(e));
   return opening;

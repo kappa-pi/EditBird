@@ -196,7 +196,8 @@ DOM global. The lint configuration gives `src/engine/` no browser globals, so th
 | `CS.sel` | `compose/selection.js` | `CS.island` | read, put back and keep the selection and the clicked element |
 | `CS.door` | `compose/replace.js` | `CS.island`, `CS.char`, `CS.sel`, `CS.sanitize` | replaces an island in one undo step |
 | `CS.commands` | `compose/commands.js` | all above | the commands |
-| `CS.state` | `compose/state.js` | `CS.cssText`, `CS.island`, `CS.para`, `CS.sel`, `CS.commands` | formatting at the selection |
+| `CS.state` | `compose/state.js` | `CS.cssText`, `CS.island`, `CS.para`, `CS.sel`, `CS.commands`, `CS.ground` | formatting at the selection |
+| `CS.ground` | `compose/ground.js` | - | text on fills in a dark editor, shown by a style sheet outside the message (`docs/ui.md`) |
 | `CS.styles` | `compose/styles.js` | `CS.style`, `CS.box`, `CS.commands`, `CS.state`, `CS.door` | the `style.*` and `box.*` commands, the stored styles, what the panel shows (`docs/ui.md`) |
 | - | `compose/style-keys.js` | `CS.styles`, `CS.style`, `CS.door` | the Normal paragraph after a heading, after leaving a list and after everything was deleted |
 | `CS.lists` | `compose/lists.js` | `CS.list`, `CS.legal`, `CS.commands`, `CS.door` | the `list.*` and `legal.*` commands, what the panel shows, the mail program's list buttons (`docs/ui.md`) |
@@ -249,11 +250,13 @@ never answers. Where the background page waits for an answer, it goes on after 1
 | Waiting code | Message | Without an answer |
 |---|---|---|
 | `fitMenu` in `background.js` | `plain` | the context menu shows its entries as for an HTML message |
-| `fitLists` in `background.js` | `lists` | the entries for lists stay hidden |
+| `fitMenu` in `background.js` | `lists` | the entries for lists stay hidden |
+| `toFront` in `background.js` | `plain` | the entries stay as they were |
+| `giveBack` in `ui/shared/give-back.js` | `focus` | the compose window has the focus, its message perhaps not |
 | `reachOpen` in `background.js` | `plain` | at start the window is left as it is: no scripts are put into it |
 | `act` in `background.js` (shortcuts) | `run` | the button says that the window is not ready; an answer that comes later is said when it comes |
 | `onBeforeSend` in `background.js` | `presend` | the message goes as it is, or it could never be sent from that window |
-| `fitTables` in `ui/table-window-host.js` | `tableWin.at` | "Table properties…" stays hidden |
+| `onTable` in `ui/table-window-host.js` | `tableWin.at` | "Table properties…" stays hidden |
 | `closed` in `ui/source/background.js` | `focus` | the compose window is in front; the keyboard is not put into the message |
 
 ## Text for people

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import { belongs } from "./shared/give-back.js";
 import { inTime } from "./shared/in-time.js";
 
 // The background side of the table window: one window for each compose window, the news that a
@@ -37,6 +38,7 @@ export function openTableWindow(tabId, fresh = false) {
       ...SIZE,
     });
     await browser.storage.session.set({ [key(tabId)]: created.id });
+    await belongs(created.id, tabId);
     return created.id;
   }).catch((e) => console.error(e));
   return opening;
@@ -64,9 +66,8 @@ browser.tabs.onRemoved.addListener(async (tabId) => {
   if (there) await gone(tabId, "window");
 });
 
-// Called with the other entries of the context menu: "table properties" shows on a table only.
-export async function fitTables(tab, plain) {
-  const state = plain ? null : await inTime(browser.tabs.sendMessage(tab.id, { cs: "tableWin.at" }).catch(() => null));
-  await browser.menus.update("table-window", { visible: state?.inTable === true });
-  await browser.menus.refresh();
+// Whether the caret of a compose window is in a table: "Table properties…" of the context menu shows there only.
+export async function onTable(tab) {
+  const state = await inTime(browser.tabs.sendMessage(tab.id, { cs: "tableWin.at" }).catch(() => null));
+  return state?.inTable === true;
 }

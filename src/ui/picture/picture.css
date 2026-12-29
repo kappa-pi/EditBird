@@ -46,7 +46,7 @@ ul { margin: 0.25rem 0; padding-left: 1.25rem; }
 button, input, select { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 0.2rem; min-height: 1.75rem; box-sizing: border-box; }
 input[type="checkbox"] { min-height: 0; }
 input.number { width: 5rem; }
-input[type="color"] { width: 3rem; padding: 0; }
+input[type="color"] { width: 3rem; padding: 0; vertical-align: middle; }
 button { padding: 0 0.75rem; }
 button:hover:not(:disabled) { background: var(--hover); }
 button[aria-pressed="true"] { background: var(--on); border-color: var(--accent); }
@@ -75,7 +75,8 @@ footer.row { justify-content: flex-end; }
   #result { max-height: 18vh; }
 }
 
-#question { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); padding: 1rem; }
+/* above the bar of buttons, which is as little in use as the page while the question stands */
+#question { position: fixed; z-index: 3; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); padding: 1rem; }
 #question > div { background: var(--back); border: 1px solid var(--line); border-radius: 0.5rem; padding: 1rem; max-width: 30rem; }
 /* the ring lies on the picture's white, in dark too */
 #frame:focus-visible { outline-color: #1a53a8; }

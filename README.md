@@ -34,8 +34,8 @@ yet.
 | Permission | Why it is asked | Used in |
 |---|---|---|
 | `compose` | read and change the message being written, its recipients and attachments | `src/background.js`, `src/ui/library/background.js`, `src/ui/library/link.js`, `src/ui/mention/background.js`, `src/ui/opening/background.js`, `src/ui/panel/panel.js`, `src/ui/reading/quote.js`, `src/ui/reply-header/background.js`, `src/ui/source/background.js`, `src/ui/source/source.js` |
-| `menus` | the entries of the right-click menu | `src/background.js`, `src/ui/table-window-host.js` |
-| `scripting` | add the compose script, also to windows that are already open, and the winmail.dat view to displayed messages | `src/background.js`, `src/ui/reading/background.js` |
+| `menus` | the entries of the right-click menu | `src/background.js` |
+| `scripting` | add the compose script, also to windows that are already open, the style sheet that shows text on pale fills in black in a dark theme, and the winmail.dat view to displayed messages | `src/background.js`, `src/ui/reading/background.js` |
 | `messagesRead` | read the message being displayed or answered: winmail.dat and the reply header | `src/ui/reading/background.js`, `src/ui/reading/quote.js`, `src/ui/reply-header/background.js` |
 | `downloads` | save a file out of a winmail.dat | `src/ui/reading/background.js` |
 | `downloads.open` | open such a file after it is saved | `src/ui/reading/open.js` |

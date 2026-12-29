@@ -8,6 +8,9 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   it is used.
 - The panel has its tabs and groups in the order of an office ribbon: "Format text" (with a "Clipboard" group),
   "Styles", "Lists", "Insert", "Picture". The context menu has the same order.
+- When a window of the add-on closes, the keyboard is in the message again, where it was. Windows
+  opened from the panel have the keyboard at once.
+- An update of the add-on waits until its windows are closed, so that nothing typed in them is lost.
 - One set of colours for the panel and every window, light and dark; under a theme with colours of its own the
   colours of the system are used.
 - Every control and scroll area has a name for a screen reader, Escape closes every window (a typed value is put
@@ -39,6 +42,11 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
 - "Keep source formatting" in a table cell or list item with a text colour of its own: text without a colour takes
   the text colour of the message when the message sets one.
 - Pasted Word and Excel tables keep the proportions of their columns in a narrow cell and with larger text.
+- In a dark theme, text without a colour of its own can be read on a pale highlight, box or cell while you write:
+  it is shown in black there, as the reader sees it. The message itself is not changed.
+- The context menu no longer shows "Lists" or "Table properties…" for a moment where there is no list or table.
+- The table window keeps the table in view with text at 200 and 300 %, and a question about Quick Parts opens
+  with the keyboard on the answer that changes nothing.
 - A pasted Excel range makes a smaller message (a sheet of 1,200 cells: 192,000 characters instead of 277,000) and
   looks the same.
 - Both packages hold the licence and the list of third-party code (`LICENSE`, `THIRD_PARTY.md`).

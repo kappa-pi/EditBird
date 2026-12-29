@@ -64,8 +64,21 @@ in it. The arrow keys also change the tab when a tab has the focus. In a list, a
 the closed list only browse; Enter takes the value, Escape or leaving the list puts the old one back. A
 value chosen in the open list is taken at once.
 A field takes its value on Enter, or when it is left for another control of the panel; then the keyboard
-stays in the panel. Escape puts back what was shown. When the keyboard leaves the panel altogether (a
+stays in the panel. Escape puts back what was shown. Escape in the popup is taken by
+the mail program, which closes it and tells no page of the key. After a click on a tab or into a field of the popup
+nothing has the keyboard then; the add-on cannot tell this from a click on the subject, which must keep the
+keyboard, and leaves it. When the keyboard leaves the panel altogether (a
 click into the message), a value that was typed and not taken goes: the selection may be another one.
+
+A window that a button of the panel opens has the keyboard. When a window of the add-on closes, whatever opened it,
+the message has the keyboard at its old place (`ui/shared/give-back.js`): whoever opens a window stores which
+message it belongs to, and the background page focuses the compose window and sends its tab `{cs: "focus"}`.
+
+## Updates
+
+An update closes the windows of the add-on, and what is not applied in them is lost. So an update that the mail
+program finds while a page of the add-on is open (a window, the panel, the options) waits until the last one closes
+(`ui/update-host.js`). At the next start of the mail program it goes in anyway.
 
 ## Pinned window
 
@@ -79,8 +92,14 @@ In the message, under the add-on's name: Font, Text highlight colour, Alignment,
 more and less, clear formatting, clear all formatting, copy and paste formatting, horizontal line, on a picture a "Picture"
 group (border, no border, shadow, corners, original size), Paste (next paste and last paste again, each in three
 modes), Styles, Lists (inside a list only), and opening the pinned window. The entries act on the
-selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden
-(`menus.onShown`). The entries do not show which formats are on.
+selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden, from the moment
+its window comes to the front. The entries do not show which formats are on.
+
+The entries that belong to a place (Picture, Lists, "Table properties…", saving a selection as a Quick Part) are
+hidden, but for the moment in which they are put into an open menu, when the message has said what is there. The
+menu is on the screen before that answer comes, so an entry may come in a moment late, but none stands where it does
+not belong. An open menu keeps what was put into it, so nothing has to be done when it closes. The entries are made
+once for each language, not at each waking of the background page.
 
 The entries under the add-on's name stand in the order of the panel (`ui/shared/menu-order.js`): Paste, Copy formatting,
 Paste formatting; Font, Text highlight colour, Clear formatting, Clear all formatting; Alignment,
@@ -304,5 +323,23 @@ system colours are used (`Canvas`, `CanvasText`, `Field`, `AccentColor`, `LinkTe
 
 Text has a contrast of at least 4.5 : 1 in every state, also when disabled. What shows message content (the
 table, the picture, a Quick Part) stays white, with an edge that is seen in dark.
+
+### The message in a dark theme
+
+In a dark theme the mail program shows the message being written on a dark page, with light text where the
+message states no colour. On a pale highlight, box or cell that text had a contrast of 1.02 to 1.15 : 1.
+`compose/ground.js` finds the fills (`style` and `bgcolor` attributes, those of the page included), and the background
+page puts a style sheet of the origin "user" into the window (`scripting.insertCSS`): text that has the editor's own
+colour is shown in black on a pale fill (17 : 1 and more), links in the colour they have on a light page. A window
+has one such sheet; when the fills change the old one is taken back. The message is looked at once for each frame
+drawn, however many changes it had.
+
+- The sheet is not in the document. The message is stored and sent byte for byte as without it.
+- A colour that the message states wins, also one that is inherited, with one exception: an inherited colour that is
+  exactly the editor's own light text colour cannot be told from no colour and is shown black. `inherit` and
+  `currentcolor` state none. The panel reads "Automatic" as before.
+- Fills given by a style sheet inside the message or by `background-image` (a gradient) are not looked at.
+- A colour the writer chose is not shown in another one: `#c00000` has 2.21 : 1 on the dark page. The mail
+  program's own button for the dark message mode shows the message on white.
 
 Every key the add-on listens to is in `docs/keys.md`.

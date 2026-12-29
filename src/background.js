@@ -7,19 +7,25 @@
 
 import { ACTIONS, MENU, PIN, TITLES } from "./ui/shared/actions.js";
 import { inOrder } from "./ui/shared/menu-order.js";
+import { belongs, giveBack } from "./ui/shared/give-back.js";
 import { inTime } from "./ui/shared/in-time.js";
 import { msg, useLanguage } from "./ui/shared/i18n.js";
 import { validBounds, validSettings } from "./ui/shared/settings.js";
 import { needsMark, sentences } from "./ui/shared/view.js";
-import { fitTables } from "./ui/table-window-host.js";
+import { onTable } from "./ui/table-window-host.js";
 import "./ui/check-window-host.js";
+import "./ui/update-host.js";
 
 const settings = async () => validSettings((await browser.storage.local.get("settings")).settings);
 
 // ---- the context menu and the button, set up anew on each load and on a change of the options ----
 const idOf = (entry) => (typeof entry === "string" ? entry : `menu-${entry.title}`);
+// The entries that show in some places of a message only: on a picture, in a list, on a table, on a
+// selection. The menu is open before the message can be asked what is there, and shows what the last
+// menu left, so they are hidden but for the moment in which they are put into an open menu.
+const PLACED = Object.freeze(["menu-groupPicture", "menu-groupLists", "table-window", "blocks-save"]);
 function addEntry(entry, parentId) {
-  const own = { contexts: ["compose_body"], ...(parentId ? { parentId } : {}) };
+  const own = { contexts: ["compose_body"], visible: !PLACED.includes(idOf(entry)), ...(parentId ? { parentId } : {}) };
   if (typeof entry === "string") {
     browser.menus.create({ ...own, id: entry, title: msg(TITLES[entry]) });
     return;
@@ -29,50 +35,69 @@ function addEntry(entry, parentId) {
   for (const item of entry.items) addEntry(item, id);
 }
 
-let ready = Promise.resolve(), hidden = false, pictured = true;
+let ready = Promise.resolve();
+let hidden = null; // whether the entries are hidden for a plain-text message; null: not known
 function setUp() {
   ready = ready.then(async () => {
     const { open, language } = await settings();
     await useLanguage(language);
     // null: the popup of the manifest; "": no popup, the click is an event
     await browser.composeAction.setPopup({ popup: open === "window" ? "" : null });
+    // The mail program keeps the entries while this page sleeps. Made anew at each waking, they would come
+    // late into the menu that woke it.
+    const made = [language, browser.i18n.getUILanguage()].join();
+    if ((await browser.storage.session.get("menuMade")).menuMade === made) return;
     await browser.menus.removeAll();
     for (const entry of inOrder(MENU)) addEntry(entry);
-    [hidden, pictured] = [false, true];
+    hidden = false;
+    await browser.storage.session.set({ menuMade: made });
   }).catch((e) => console.error(e));
   return ready;
 }
 
-// Saving a selection as a Quick Part is offered on a selection only.
-async function offerSave(info, plain) {
-  await browser.menus.update("blocks-save", { visible: !plain && !!info.selectionText });
-  await browser.menus.refresh();
+const showPlaced = (shown) => Promise.all(PLACED.map((id) => browser.menus.update(id, { visible: shown[id] === true })));
+
+// The entries change in one turn after the other.
+let turn = Promise.resolve();
+function inTurn(work) {
+  turn = turn.then(() => ready).then(work).catch((e) => console.error(e));
+  return turn;
+}
+const ask = (tab, cs) => inTime(browser.tabs.sendMessage(tab.id, { cs }).catch(() => null));
+
+// In a plain-text message the menu has no entries of the add-on.
+async function fitPlain(plain) {
+  if (plain === hidden) return;
+  hidden = plain;
+  await Promise.all(MENU.map(idOf).filter((id) => !PLACED.includes(id)).map((id) => browser.menus.update(id, { visible: !plain })));
+}
+// That is done when its window comes to the front: when the menu opens it is too late.
+async function toFront(windowId) {
+  if (windowId === browser.windows.WINDOW_ID_NONE) return;
+  const [tab] = await browser.tabs.query({ active: true, windowId }).catch(() => []);
+  if (tab?.type !== "messageCompose") return;
+  const plain = await ask(tab, "plain");
+  if (typeof plain === "boolean") await inTurn(() => fitPlain(plain));
 }
 
-// In a plain-text message the menu has no entries of the add-on, and those of a picture are there
-// only on a picture.
+// menu counts the openings: what is learned for a menu after which another one opened changes nothing.
+let menu = 0;
 async function fitMenu(info, tab) {
   if (!tab || !info.contexts.includes("compose_body")) return;
-  await ready;
-  const plain = (await inTime(browser.tabs.sendMessage(tab.id, { cs: "plain" }).catch(() => false), false)) === true;
-  const onPicture = info.mediaType === "image";
-  await offerSave(info, plain);
-  if (plain === hidden && onPicture === pictured) return fitLists(tab, plain);
-  [hidden, pictured] = [plain, onPicture];
-  for (const entry of MENU) {
-    await browser.menus.update(idOf(entry), { visible: !plain && (onPicture || entry.title !== "groupPicture") });
-  }
-  await browser.menus.refresh();
-  await offerSave(info, plain);
-  await fitLists(tab, plain);
-}
-
-// The entries for lists show inside a list only.
-async function fitLists(tab, plain) {
-  const state = plain ? null : await inTime(browser.tabs.sendMessage(tab.id, { cs: "lists" }).catch(() => null));
-  await browser.menus.update("menu-groupLists", { visible: state?.inList === true });
-  await browser.menus.refresh();
-  await fitTables(tab, plain);
+  const mine = ++menu;
+  const [plain, lists, table] = await Promise.all([ask(tab, "plain"), ask(tab, "lists"), onTable(tab)]);
+  await inTurn(async () => {
+    if (mine !== menu) return;
+    await fitPlain(plain === true);
+    // The open menu takes them and keeps them; a menu that was closed meanwhile takes nothing. The three
+    // are sent together: a menu that opens between them would show what belongs to this one.
+    await Promise.all([showPlaced(hidden ? {} : {
+      "menu-groupPicture": info.mediaType === "image",
+      "menu-groupLists": lists?.inList === true,
+      "table-window": table,
+      "blocks-save": !!info.selectionText,
+    }), browser.menus.refresh(), showPlaced({})]);
+  });
 }
 
 // ---- compose windows that were open before the add-on was installed, updated or switched on ----
@@ -169,7 +194,10 @@ async function painted(format, from) {
 async function openSendCheck(tabId) {
   const there = await browser.runtime.sendMessage({ cs: "send-check?", tabId }).catch(() => null);
   if (there?.windowId) await browser.windows.update(there.windowId, { focused: true });
-  else await browser.windows.create({ type: "popup", url: browser.runtime.getURL(`ui/send/send.html?tab=${tabId}`), width: 480, height: 360 });
+  else {
+    const created = await browser.windows.create({ type: "popup", url: browser.runtime.getURL(`ui/send/send.html?tab=${tabId}`), width: 480, height: 360 });
+    await belongs(created.id, tabId);
+  }
 }
 
 // ---- events, registered at once so that each of them wakes the page ----
@@ -177,11 +205,23 @@ browser.runtime.onMessage.addListener((message, sender) => {
   // {cs: "hello"} from a compose script: does its window write plain text?
   if (message?.cs === "hello" && sender.tab) {
     return Promise.all([browser.compose.getComposeDetails(sender.tab.id), browser.storage.session.get("painted")])
-      .then(([details, found]) => ({ plainText: !!details.isPlainText, painted: found.painted ?? null }));
+      .then(([details, found]) => {
+        const plainText = !!details.isPlainText;
+        // a window that has just opened came to the front before its scripts could answer
+        browser.windows.get(sender.tab.windowId).then((w) => w.focused && inTurn(() => fitPlain(plainText))).catch(() => {});
+        return { plainText, painted: found.painted ?? null };
+      });
   }
   // {cs: "own-tab"} from a compose script: which tab is it in?
   if (message?.cs === "own-tab" && sender.tab) return Promise.resolve(sender.tab.id);
   if (message?.cs === "own-window" && sender.tab) return Promise.resolve(sender.tab.windowId);
+  // {cs: "ground", css, old} from a compose script: text on fills in a dark editor (compose/ground.js).
+  // old: its last style sheet, which goes; a window has one.
+  if (message?.cs === "ground" && sender.tab) {
+    const sheet = (css) => ({ target: { tabId: sender.tab.id }, origin: "USER", css });
+    const gone = message.old ? browser.scripting.removeCSS(sheet(message.old)).catch((e) => console.error(e)) : null;
+    return Promise.all([gone, browser.scripting.insertCSS(sheet(message.css))]).then(() => true);
+  }
   if (message?.cs === "painted-format" && sender.tab) return painted(message.format, sender.tab.id);
   // {cs: "report"} from a compose script: what came of a command that no panel sent
   if (message?.cs === "report" && sender.tab) return report(sender.tab.id, message.result);
@@ -212,6 +252,8 @@ browser.runtime.onConnect.addListener((port) => {
 });
 browser.menus.onClicked.addListener((info, tab) => act(info.menuItemId, tab));
 browser.menus.onShown.addListener(fitMenu);
+browser.windows.onFocusChanged.addListener(toFront);
+browser.windows.onRemoved.addListener(giveBack);
 browser.commands.onCommand.addListener(shortcut);
 browser.composeAction.onClicked.addListener((tab) => openPinned(tab.windowId));
 browser.storage.onChanged.addListener((changes, area) => {

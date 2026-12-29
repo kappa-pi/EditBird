@@ -217,6 +217,8 @@ test("fields: known ones are filled, the others asked, the last values offered",
   page.key(inputs()[0], "Enter");
   await until(() => page.view() === "ask", "question");
   assert.match(page.$("ask-text").textContent, /\{\{price\}\}/);
+  // the keyboard is on the harmless answer
+  assert.equal(page.document.activeElement, page.$("ask-buttons").lastElementChild);
   checkControls(page);
   page.key(page.document.activeElement, "Escape");
   await until(() => page.view() === "view-fields", "back");
@@ -495,6 +497,8 @@ test("rename, replace content, duplicate, delete and undo", async () => {
   await sleep(20);
   page.key("list", "Delete");
   await until(() => page.view() === "ask", "question");
+  assert.equal(page.document.activeElement.id, "ask-cancel");
+  assert.deepEqual([...page.$("ask-buttons").children].map((b) => b.tabIndex), [-1, 0]);
   page.click("ask-cancel");
   await until(() => page.view() === "view-main");
   assert.equal(page.blocks().length, 4);

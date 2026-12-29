@@ -60,7 +60,9 @@ async function open(side, { query = "tab=3", storage = {}, boot = false, broken 
     },
   };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document,
-    location: dom.window.location, messenger, browser: messenger });
+    location: dom.window.location, messenger, browser: messenger,
+    // no layout here, so nothing has a size that changes
+    ResizeObserver: class { observe() {} } });
   console.error = (...parts) => page.errors.push(parts.join(" "));
   // the scripts of the file, in their order
   for (const [, type, src] of html.matchAll(/<script( type="module")? src="([^"]+)"><\/script>/g)) {

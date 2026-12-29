@@ -25,6 +25,8 @@ export function listsTab({ h, button, word, run, row, number, list, labelled, re
     if (n === null) refuse();
     else run("list.start", { start: n }, how);
   });
+  // "Level" and the number, there while the caret has one
+  const level = (id) => h("span", { class: "pair caption", hidden: "" }, h("span", { "data-i18n": "listLevel" }), h("span", { id }));
   const scheme = list("legal-scheme", "legalScheme",
     LEGAL.map(([value, text]) => (value === "article" ? [value, null, text] : [value, text])));
   return [
@@ -36,7 +38,7 @@ export function listsTab({ h, button, word, run, row, number, list, labelled, re
     row("listLevel",
       say("list-outdent", "listOutdent", () => run("list.outdent")),
       say("list-indent", "listIndent", () => run("list.indent")),
-      h("span", { id: "list-level", class: "caption" })),
+      level("list-level")),
     h("div", { class: "row" }, labelled("listStart", start)),
     row("listStart",
       say("list-restart", "listRestart", () => run("list.restart")),
@@ -51,7 +53,7 @@ export function listsTab({ h, button, word, run, row, number, list, labelled, re
       row("listLevel",
         say("legal-out", "listOutdent", () => run("legal.level", { by: -1 })),
         say("legal-in", "listIndent", () => run("legal.level", { by: 1 })),
-        h("span", { id: "legal-level", class: "caption" })),
+        level("legal-level")),
       row("groupLegal",
         say("legal-renumber", "legalRenumber", () => run("legal.renumber")),
         say("legal-remove", "legalRemove", () => run("legal.remove")))),
@@ -67,6 +69,10 @@ export async function showLists(tab, send, set, choose) {
   $("list-numbers").setAttribute("aria-pressed", String(state.kind === "number"));
   choose("list-type", state.style ?? "");
   set("list-start", state.start === null ? "" : String(state.start));
-  $("list-level").textContent = state.level === null ? "" : String(state.level);
-  $("legal-level").textContent = state.legal ? `${state.legal.number}  (${state.legal.level})` : "";
+  const level = (id, text) => {
+    $(id).textContent = text;
+    $(id).parentNode.hidden = !text;
+  };
+  level("list-level", state.level === null ? "" : String(state.level));
+  level("legal-level", state.legal ? `${state.legal.number}  (${state.legal.level})` : "");
 }

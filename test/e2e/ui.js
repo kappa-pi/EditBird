@@ -496,6 +496,34 @@ async function suite() {
     });
   });
 
+  // A window that was opened from the panel closes: the message has the keyboard again, where it was.
+  await step("the keyboard after a window", async () => {
+    const PATHS = { "blocks-window": "/ui/library/", "source-window": "/ui/source/", "table-window": "/ui/table/" };
+    for (const from of ["pinned", "popup"]) {
+      for (const [button, path] of Object.entries(PATHS)) {
+        await fixture(win, "<p>alpha gamma</p><table><tbody><tr><td>cell</td></tr></tbody></table>");
+        caretAt(editorDoc(win), "cell", 2);
+        focusEditor(win);
+        await sleep(400);
+        const panel = from === "popup" ? await openPopup(win) : pin;
+        if (from === "pinned") pin.xulBrowser.ownerDocument.defaultView.top.focus();
+        await waitFor(() => inView(panel, "return !d.getElementById(arg).disabled;", button), "the button", 5000, 100);
+        await act(panel, ["click", button]);
+        const view = await waitFor(() => pageView(path), "the window", 15000, 100);
+        const has = await waitFor(() => inView(view, "return d.hasFocus();"), "the keyboard in the window", 6000, 100).catch(() => false);
+        await sleep(800);
+        const kept = await inView(view, "return d.hasFocus();");
+        view.xulBrowser.ownerDocument.defaultView.top.close();
+        await waitFor(() => inMessage(win), "the keyboard in the message", 6000, 50).catch(() => null);
+        await sleep(400);
+        const s = editorDoc(win).getSelection();
+        t.ok(`${from}, ${button}: the window has the keyboard, and the message after it, at the old place`,
+          has && kept && inMessage(win) && s.anchorNode?.textContent === "cell" && s.anchorOffset === 2, { has, kept, back: inMessage(win) });
+        await closePopup().catch(() => null);
+      }
+    }
+  });
+
   await step("plain text", async () => {
     const plain = await openCompose({ plain: true });
     await commandsReady(plain);
@@ -658,7 +686,7 @@ async function suite() {
     await act(pin, ["click", "picture-border-none"]);
     await sleep(900);
     const label = await inView(pin, "return d.getElementById('picture-saved-apply').textContent;");
-    t.ok("picture tab: the button of a saved border says what it applies", label === "Apply border", label);
+    t.ok("picture tab: the button of a saved border says what it applies", label === "Apply saved", label);
     await act(pin, ["click", "picture-saved-apply"]);
     await waitFor(() => style() === had, "the saved border", 5000, 50).catch(() => null);
     t.ok("picture tab: the saved border is put on", style() === had, [style(), had]);
@@ -959,6 +987,38 @@ async function suite() {
   });
 
   // ---- a compose window that is open when the add-on comes ----
+
+  // An update closes every window of the add-on, so one that is found waits for them. The mail program's
+  // own call is made, with a version that only counts.
+  await step("an update waits", async () => {
+    const { AddonManagerPrivate } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+    closeAll();
+    win = await freshWin();
+    await fixture(win);
+    for (const asleep of [false, true]) {
+      let installed = 0;
+      await run(win, "blocks.window");
+      const library = await waitFor(() => pageView("/ui/library/"), "the window", 15000, 100);
+      await background("await b.tabs.create(clone({url: b.runtime.getURL('ui/options/options.html')}));");
+      const options = await waitFor(() => pageView("/ui/options/"), "the options", 15000, 100);
+      await sleep(500);
+      if (asleep) await extension().terminateBackground({ ignoreDevToolsAttached: true });
+      AddonManagerPrivate.getUpgradeListener(ENV.addonId)({ version: "9.9.9", install: () => { installed += 1; } });
+      await sleep(2000);
+      const seen = [installed];
+      library.xulBrowser.ownerDocument.defaultView.top.close();
+      await sleep(2000);
+      seen.push(installed);
+      if (asleep) await extension().terminateBackground({ ignoreDevToolsAttached: true });
+      await inView(options, "content.setTimeout(() => content.wrappedJSObject.close(), 0);");
+      await waitFor(() => installed, "the update", 6000, 100).catch(() => null);
+      await sleep(1500);
+      seen.push(installed);
+      t.ok("an update waits for the last page of the add-on" + (asleep ? ", background page asleep" : ""), seen.join() === "0,0,1", seen);
+      delete extension().upgrade;
+    }
+  });
+
   await step("open windows", async () => {
     const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
     closeAll();

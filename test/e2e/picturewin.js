@@ -439,6 +439,9 @@ async function suite() {
     pics(win)[0].setAttribute("alt", "theirs");
     await act(view, ["click", "apply"]);
     await until(view, (s) => s.asks, "the question");
+    const over = await inView(view, "return ['apply', 'ok', 'cancel'].filter((id) => { const r = d.getElementById(id).getBoundingClientRect(); "
+      + "const e = d.elementFromPoint(r.left + 5, r.top + 5); return !e || !e.closest('#question'); });");
+    t.ok("a question lies over the buttons at the foot too", over.length === 0, over);
     t.ok("changed in the message: asked, not overwritten", attrsOf(pics(win)[0]).alt === "theirs", short(html(win)));
     await act(view, ["click", "q-reread"]);
     await until(view, (s) => s.alt === "theirs" && !s.asks, "the picture read again");

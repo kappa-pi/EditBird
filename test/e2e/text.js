@@ -320,6 +320,58 @@ async function suite() {
   await exact("case at the end of a word", P("alpha beta"), caretIn("alpha", 5), "font.case", { mode: "title" }, P("Alpha beta"));
   await exact("case at a caret outside a word", P("alpha - beta"), caretIn("alpha", 7), "font.case", { mode: "upper" }, P("alpha - beta"), 0);
 
+  // a dark editor: text on a pale fill is shown in black, and the message is as it was
+  await step("fills in a dark editor", async () => {
+    const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+    const theme = async (name) => {
+      await (await AddonManager.getAddonByID([name, "mozilla.org"].join("@"))).enable();
+      await sleep(1200);
+    };
+    await theme("thunderbird-compact-dark");
+    try {
+      const win = await freshWin(), d = editorDoc(win), W = d.defaultView;
+      const fixture = '<p id="page">page <a id="link" href="https://example.test/">link</a></p>'
+        + '<div id="box" style="background-color: #ddebf7">box <a id="boxlink" href="https://example.test/">link</a> <font id="own" color="#c00000">own</font>'
+        + '<table><tbody><tr><td id="inner">inner</td><td id="night" style="background-color: #1f3864">night</td></tr></tbody></table></div>'
+        + '<p><font color="#c00000"><span id="red" style="background-color: #ffff00">red</span></font> <span id="mark" style="background-color: #ffff00">mark</span></p>'
+        + '<table><tbody><tr><td id="cell" bgcolor="#E2EFDA">cell</td><td id="white" style="background-color: #1f3864; color: #ffffff">white</td></tr></tbody></table>';
+      d.body.innerHTML = fixture;
+      const from = html(win);
+      await sleep(900);
+      const rgb = (id) => {
+        const m = /^(?:rgb|color)\((srgb )?([^)]*)\)/.exec(W.getComputedStyle(d.getElementById(id)).color);
+        return m[2].split(/[\s,]+/).map((v) => Math.round(m[1] ? v * 255 : v)).join(" ");
+      };
+      const seen = Object.fromEntries(["page", "link", "box", "boxlink", "own", "inner", "night", "red", "mark", "cell", "white"].map((id) => [id, rgb(id)]));
+      const text = seen.page;
+      t.ok("dark editor: its text is light", text.split(" ").every((v) => v > 200), seen);
+      const same = (name, got, want) => t.ok(name, JSON.stringify(got) === JSON.stringify(want), { got, want });
+      same("dark editor: text on pale fills is black, every colour of the message and of dark fills stays", seen, {
+        page: text, link: seen.link, box: "1 1 1", boxlink: "0 0 238", own: "192 0 0", inner: "1 1 1", night: text, red: "192 0 0", mark: "1 1 1", cell: "1 1 1", white: "255 255 255" });
+      t.ok("dark editor: nothing of it is in the document", html(win) === from && d.styleSheets.length === 0 && d.adoptedStyleSheets.length === 0
+        && !d.documentElement.outerHTML.includes("editbird"), d.documentElement.outerHTML);
+      const colors = [];
+      for (const word of ["box", "inner", "night", "red", "mark", "cell", "white"]) {
+        caretAt(d, word, 1);
+        await sleep(20);
+        colors.push((await state(win)).color);
+      }
+      same("dark editor: the panel says the colours of the message", colors, ["auto", "auto", "auto", "#c00000", "auto", "auto", "#ffffff"]);
+      selText(d, "page", "page");
+      await run(win, "font.highlight", { color: "#00ffff" });
+      await waitFor(() => W.getComputedStyle(d.querySelector("#page span")).color.startsWith("color("), "the new highlight", 5000, 50).catch(() => null);
+      d.querySelector("#page span").id = "fresh";
+      t.ok("dark editor: a highlight put on now is served too", rgb("fresh") === "1 1 1", rgb("fresh"));
+      if (ENV.outDir) {
+        // not for the checker of the output rules: the tables of the fixture are written by hand, in short
+        const stored = readBinary(await sendLaterTo(win, "dark-fills"));
+        t.ok("dark editor: the stored message knows nothing of it", stored.includes("ddebf7") && !/editbird|1, 1, 1|srgb/.test(stored), stored);
+      }
+    } finally {
+      await theme("default-theme");
+    }
+  });
+
   closeAll();
   return t.result({ eml });
 }

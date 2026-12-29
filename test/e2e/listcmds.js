@@ -513,6 +513,18 @@ async function suite() {
     t.ok("menu: inside a list it has the list entries", ["Lists", "Level in", "Level out", "Restart at 1", "Continue numbering"].every((x) => inside.includes(x)), inside);
     menu.hidePopup();
     await waitFor(() => menu.state === "closed", "the menu to close", 8000, 100);
+    // the next menu, elsewhere, does not begin with what this one had
+    caretAt(d, "x", 0);
+    rightClick(d, d.querySelector("body > p"));
+    await waitFor(() => menu.state === "open", "the context menu", 8000, 5);
+    const early = [];
+    for (let i = 0; i < 40; i++) {
+      for (const e of menu.querySelectorAll("menu, menuitem")) if (/_(menu-groupLists|table-window|menu-groupPicture)$/.test(e.id) && !e.hidden) early.push(`${i * 10} ms ${e.id}`);
+      await sleep(10);
+    }
+    t.ok("menu: outside a list the list entries are not there for a moment either", early.length === 0, early.slice(0, 5));
+    menu.hidePopup();
+    await waitFor(() => menu.state === "closed", "the menu to close", 8000, 100);
     caretAt(d, "def", 0);
     clearUndo(win);
     ours = await shown("li:last-child", "def");

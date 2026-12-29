@@ -5,6 +5,8 @@
 // The background's side of the picture window (docs/picture-window.md): one window for each compose
 // window, opened when the compose script asks, closed with the compose window (also when the message
 // is sent: the compose window closes then).
+import { belongs } from "../shared/give-back.js";
+
 (function () {
   "use strict";
   const PAGE = "ui/picture/picture.html";
@@ -30,7 +32,7 @@
     }
     const created = messenger.windows.create({ type: "popup", url: pageUrl(tab), width: 900, height: 700 });
     made.set(tab, created.then((w) => w.id));
-    await created;
+    await belongs((await created).id, tab);
   }
 
   let queue = Promise.resolve(); // two requests at once make one window

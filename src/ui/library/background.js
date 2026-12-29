@@ -6,6 +6,7 @@
 // the persons and the subject of a message, and fills a block for the short name key. Needs engine/fields.js and
 // engine/blocks.js loaded first.
 
+import { belongs } from "../shared/give-back.js";
 import { contactsOfVCard } from "../shared/mention.js";
 import { validSettings } from "../shared/settings.js";
 import { insertContent, plan } from "./model.js";
@@ -33,6 +34,8 @@ async function show(compose, save, block) {
   if (block) query.set("block", block);
   const opened = await browser.windows.create({ type: "popup", url: `ui/library/library.html?${query}`, ...SIZE });
   created.set(compose, opened.id);
+  const [tab] = await browser.tabs.query({ active: true, windowId: compose });
+  if (tab) await belongs(opened.id, tab.id);
 }
 
 // Two requests run one after the other.

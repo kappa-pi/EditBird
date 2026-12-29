@@ -6,7 +6,7 @@
 // colour are the values the message declares (tags and inline styles up the ancestors) as long as
 // they are the ones in effect, else the computed ones. color "auto": the text has the colour of the
 // message as a whole and none is declared. null: the value differs within the selection.
-// Needs engine/{css-text,island,para}.js and compose/{selection,commands}.js.
+// Needs engine/{css-text,island,para}.js and compose/{selection,commands,ground}.js.
 (function (CS) {
   "use strict";
 
@@ -84,6 +84,9 @@
     };
   }
 
+  // The colour of text without what the add-on changes for the eye in a dark editor (compose/ground.js).
+  const colorAt = (el, styleAt) => (CS.ground ? CS.ground.plain(styleAt(el).color, styleAt(document.body).color) : styleAt(el).color);
+
   const familyOf = (el) => styleOf(el, "font-family") || (el.nodeName === "FONT" ? el.getAttribute("face") : null);
   // The font the message declares for the text at the node, { family, sizePt }: null for what nobody
   // declared. That is shown in the font the reader has set, which is not the one of this window.
@@ -97,18 +100,21 @@
   function character(node, styleAt) {
     const elements = chain(node), computed = styleAt(elements[0]);
     // the declared value when nothing further in or stronger overrides it
-    const inEffect = (prop, read) => {
+    const inEffect = (at, read) => {
       const found = declared(elements, read);
-      return found && styleAt(found.el)[prop] === computed[prop] ? found.value : null;
+      return found && at(found.el) === at(elements[0]) ? found.value : null;
     };
-    const family = inEffect("fontFamily", familyOf);
-    const color = inEffect("color", (el) => styleOf(el, "color") || (el.nodeName === "FONT" ? el.getAttribute("color") : null));
+    const shown = (el) => colorAt(el, styleAt);
+    const family = inEffect((el) => styleAt(el).fontFamily, familyOf);
+    // "inherit" states no colour, it takes the one outside
+    const stated = (value) => (/^(inherit|currentcolor|unset)$/i.test(value ?? "") ? null : value);
+    const color = inEffect(shown, (el) => stated(styleOf(el, "color")) || (el.nodeName === "FONT" ? el.getAttribute("color") : null));
     const mark = declared(elements.filter((el) => !el.matches(LAYOUT)), (el) => styleOf(el, "background-color") || (el.nodeName === "MARK" ? styleAt(el).backgroundColor : null));
     return {
       fontName: firstFamily(family || computed.fontFamily),
       sizePt: sizeOf(elements, styleAt),
       ...shownFormats(elements, styleAt),
-      color: !color && computed.color === styleAt(document.body).color ? "auto" : CS.cssText.normalizeColor(color || computed.color),
+      color: !color && shown(elements[0]) === styleAt(document.body).color ? "auto" : CS.cssText.normalizeColor(color || shown(elements[0])),
       highlight: mark ? CS.cssText.normalizeColor(mark.value) : "none",
     };
   }
@@ -241,5 +247,5 @@
     };
   }
 
-  CS.state = { read, has, shows, atCaret, typedIn, sizes, fontAt };
+  CS.state = { read, has, shows, atCaret, typedIn, sizes, fontAt, colorAt: (el) => colorAt(el, styles()) };
 })((globalThis.CS = globalThis.CS || {}));

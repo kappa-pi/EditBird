@@ -265,7 +265,7 @@ function home() {
   $("list").focus();
 }
 
-// A question with buttons; the first is the default, the last is what Escape answers.
+// A question with buttons. The last is the harmless answer: it has the keyboard, and Escape gives it.
 function ask(text, choices) {
   const before = { view, cancelView, focus: document.activeElement };
   $("working").hidden = true;
@@ -277,14 +277,14 @@ function ask(text, choices) {
     };
     $("ask-text").textContent = Array.isArray(text) ? msg(...text) : msg(text);
     const buttons = choices.map(([value, name], i) => {
-      const button = h("button", { "type": "button", "id": `ask-${value}`, "class": i ? null : "default" }, msg(name));
+      const button = h("button", { "type": "button", "id": `ask-${value}`, "class": i === choices.length - 1 ? "default" : null }, msg(name));
       button.addEventListener("click", () => answer(value));
       return button;
     });
     $("ask-buttons").replaceChildren(...buttons);
     show("ask", () => answer(choices.at(-1)[0]));
-    rove($("ask-buttons"));
-    buttons[0].focus();
+    rove($("ask-buttons"), buttons.at(-1));
+    buttons.at(-1).focus();
   });
 }
 

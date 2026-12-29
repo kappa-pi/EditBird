@@ -113,7 +113,7 @@
   // colour that is not the one of the message as a whole.
   function fontAt(node) {
     const el = elementOf(node) || document.body, font = CS.state.fontAt(el);
-    const color = CS.cssText.normalizeColor(getComputedStyle(el).color);
+    const color = CS.cssText.normalizeColor(CS.state.colorAt(el));
     if (color && color !== CS.cssText.normalizeColor(getComputedStyle(document.body).color)) font.color = color;
     return font;
   }

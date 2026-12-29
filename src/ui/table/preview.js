@@ -193,6 +193,8 @@ export function createPreview({ onChange }) {
     }
   });
   window.addEventListener("resize", place);
+  // larger text makes the cells larger, and the window keeps its size
+  new ResizeObserver(place).observe(paper);
 
   return {
     element: root,

@@ -566,6 +566,15 @@
   "pictureSaved": {
     "message": "Saved borders"
   },
+  "pictureSavedNone": {
+    "message": "None yet"
+  },
+  "pictureSavedPick": {
+    "message": "Choose"
+  },
+  "pictureSavedUse": {
+    "message": "Apply saved"
+  },
   "pictureSavedApply": {
     "message": "Put the saved border on the picture"
   },

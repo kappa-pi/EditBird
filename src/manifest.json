@@ -61,6 +61,7 @@
         "compose/replace.js",
         "compose/commands.js",
         "compose/state.js",
+        "compose/ground.js",
         "compose/painter.js",
         "compose/picture.js",
         "compose/paste-hook.js",

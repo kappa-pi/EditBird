@@ -120,6 +120,12 @@ other texts the rows would stand elsewhere, and what was done after the sort wou
 writer did not choose. The window says so and offers reading the table again, or `Cancel`. A sort
 that was undone, or that the message already has, does not count.
 
+## Small windows and large text
+
+Below 44 rem width and 30 rem height, which is also the usual window with text at 200 % and more, header, table and
+controls scroll together. The table keeps 40 % of the window at its top while the controls pass below it, and
+the buttons stay at the foot.
+
 ## Files
 
 | File | Job | Needs the page |

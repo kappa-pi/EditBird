@@ -44,7 +44,9 @@ async function show() {
     const text = document.createElement("div"), why = document.createElement("div");
     text.textContent = [alt, address].filter(Boolean).join(" - ") || msg("groupPicture");
     why.textContent = msg(KINDS[kind]);
-    item.append(text, why,
+    const row = document.createElement("div");
+    row.className = "row";
+    row.append(
       button(`go-${n}`, "sendGo", async () => {
         await ask({ cs: "picture-go", n });
         await toMessage();
@@ -54,6 +56,7 @@ async function show() {
         byId("notice").textContent = answer?.ok ? "" : reasonOf(answer);
         await show();
       }));
+    item.append(text, why, row);
     return item;
   }));
   if (!pictures.length) byId("notice").textContent = msg("sendNoneLeft");

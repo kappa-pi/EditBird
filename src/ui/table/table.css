@@ -75,8 +75,10 @@ select[size] { width: 100%; }
 .preview { flex: 1; min-height: 6rem; overflow: auto; background: var(--field); border: 1px solid var(--line); }
 .sheet { position: relative; display: inline-block; padding: 1.9rem 0.6rem 0.6rem 2.6rem; }
 .sheet.plain { padding: 0.6rem; }
-.paper { position: relative; background: #ffffff; color: #000000; font-family: Aptos, Calibri, sans-serif; font-size: 11pt; text-align: left; cursor: cell; user-select: none; }
+.paper { position: relative; color: #000000; font-family: Aptos, Calibri, sans-serif; font-size: 11pt; text-align: left; cursor: cell; user-select: none; }
 .sheet.plain .paper { cursor: default; }
+/* the paper lies under the table, not beside it */
+.paper > table:not([bgcolor]) { background-color: #ffffff; }
 .paper table td, .paper table th { outline: 1px dashed #b4b4be; outline-offset: -1px; }
 /* What the message does not show: hatched. */
 .paper .tw-hidden { background-image: repeating-linear-gradient(45deg, #8a8a94 0 1px, transparent 1px 7px) !important; }
@@ -104,12 +106,24 @@ select[size] { width: 100%; }
 .dialog h2 { font-size: 1.1em; margin: 0 0 0.4rem; }
 .dialog select { max-width: 12rem; }
 
-/* Large text in a small window: the table keeps a height, so it does not lie over the controls. */
-@media (max-width: 44rem) and (max-height: 30rem) {
-  .look { max-height: max(40vh, 9rem); }
-}
-
 /* At every size, also with large text: preview and controls stay below the header, and what does not
    fit scrolls. A long note scrolls in itself, so the tabs keep their height. */
 main { overflow: auto; grid-template-rows: minmax(9rem, 1fr); }
 #notice { max-height: 2.5rem; overflow: auto; }
+
+/* Large text or a small window: header, table and controls scroll together under the buttons at the
+   foot, and the table stays in view above the controls. */
+@media (max-width: 44rem) and (max-height: 30rem) {
+  .shell { display: block; overflow: auto; scroll-padding: 41vh 0 4rem; }
+  main { overflow: visible; }
+  .look { position: sticky; top: 0; z-index: 1; height: 40vh; max-height: none; background: var(--back); }
+  .look .preview { min-height: 0; }
+  .look .hint { flex: none; max-height: 1.5em; overflow: auto; }
+  .foot { position: sticky; bottom: 0; z-index: 1; background: var(--back); }
+  #notice { position: sticky; top: 0; z-index: 2; }
+}
+/* Between the table and the buttons a list of four lines has no room there. */
+@media (max-width: 44rem) and (max-height: 16rem) {
+  .shell { scroll-padding-bottom: 3rem; }
+  .controls select[size] { max-height: 2.8rem; }
+}

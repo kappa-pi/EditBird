@@ -230,9 +230,8 @@ itself out in this window can be undone.
   sending in the background; saving a draft or a template and auto-save do not fire it and are not stopped.
 - **Closing.** The close button of the window asks the page as a browser tab does: with edits that are
   not applied the mail program asks whether to leave the page, and only that answer drops them.
-- **The keyboard.** After Apply it stays in the window. After OK and Cancel the window closes: the
-  background page then focuses the compose window and sends its tab `{cs: "focus"}`, so that typing goes on
-  in the message.
+- **The keyboard.** After Apply it stays in the window. When the window closes, typing goes on in the message
+  (`docs/ui.md`, "Keyboard").
 - **Permissions.** Nothing new: `compose` and `storage` are enough for the page, and the window is opened
   with `windows.create`, which needs none.
 

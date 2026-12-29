@@ -7,6 +7,7 @@
 // and shows what {cs: "state"} answers.
 
 import { ACTIONS } from "../shared/actions.js";
+import { belongs } from "../shared/give-back.js";
 import { localize, msg, useLanguage } from "../shared/i18n.js";
 import { addRecent, validRecent, validSettings, PICTURE_BORDER_STYLES, validBorderStyles } from "../shared/settings.js";
 import {
@@ -189,6 +190,11 @@ async function giveBack(tab, since) {
 }
 
 let queue = Promise.resolve();
+// The commands that open a window: the keyboard is that window's then. blocks.expand opens one for a
+// block that asks for something, and says so by its error.
+const OPENS = new Set(["blocks.window", "blocks.saveSelection", "source.window", "picture.window"]);
+const opened = (id, result) => (OPENS.has(id) && result.ok) || result.error === "needs-window";
+
 // Runs a command and says what came of it; answers the result. The keyboard goes back to the message,
 // except when a field was only left (left): then it stays where the user put it.
 function run(id, args, { left = false } = {}) {
@@ -206,7 +212,7 @@ function run(id, args, { left = false } = {}) {
     say(result);
     shown = null; // a value that was refused goes
     await refresh();
-    if (tab && !left) await giveBack(tab, since);
+    if (tab && !left && !opened(id, result)) await giveBack(tab, since);
     return result;
   }).catch((e) => console.error(e));
   return queue;
@@ -428,7 +434,7 @@ function pictureBorder() {
 }
 function showBorders(selected = "") {
   const element = document.getElementById("picture-saved");
-  element.replaceChildren(h("option", { value: "" }), ...borders.map(({ name }) => h("option", { value: name }, name)));
+  element.replaceChildren(h("option", { value: "" }, msg(borders.length ? "pictureSavedPick" : "pictureSavedNone")), ...borders.map(({ name }) => h("option", { value: name }, name)));
   element.value = selected;
 }
 async function keepBorders(list, selected) {
@@ -458,7 +464,7 @@ function pictureTab() {
         button("picture-border-none", "pictureBorderNone", word("pictureBorderNone"), () => run("picture.border", { none: true }))),
       h("div", { class: "row" },
         labelled("pictureSaved", select("picture-saved", "pictureSaved")),
-        button("picture-saved-apply", "pictureSavedApply", word("pictureBorderApply"), () => {
+        button("picture-saved-apply", "pictureSavedApply", word("pictureSavedUse"), () => {
           const found = borders.find((b) => b.name === document.getElementById("picture-saved").value);
           if (found) run("picture.border", found.border);
         }),
@@ -488,8 +494,7 @@ function pictureTab() {
         labelled("pictureLock", h("input", { id: "picture-lock", type: "checkbox", checked: "" })),
         button("picture-original", "pictureOriginal", word("pictureOriginal"), () => run("picture.size", { original: true })))),
     h("div", { class: "row" },
-      // the keyboard stays with the window that opens
-      button("picture-edit", "pictureEdit", word("pictureEdit"), () => run("picture.window", undefined, { left: true })))
+      button("picture-edit", "pictureEdit", word("pictureEdit"), () => run("picture.window")))
   ];
 }
 function showPicture(found, open) {
@@ -626,6 +631,7 @@ async function showSubject() {
   const subject = details ? details.subject || msg("noSubject") : "";
   document.getElementById("serves").textContent = subject;
   document.title = [subject, msg("extensionName")].filter(Boolean).join(" - ");
+  if (tab) await belongs((await browser.windows.getCurrent()).id, tab.id);
 }
 
 async function follow() {
