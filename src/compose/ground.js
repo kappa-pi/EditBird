@@ -120,9 +120,17 @@
   let seenOn = [42, 42, 46]; // the page `known` was learned on
   let put = null; // the sheet that is in the window
   let asked = false, again = false, due = false;
+  // What changed since the last look: the elements that are new or have another attribute. A change looks at
+  // these alone. all: the whole message is to be looked at; more elements than MANY are not looked at one by one.
+  const MANY = 60;
+  let all = true, ruledBy = ""; // ruledBy: the fills of the style sheets when all was looked at
+  const touched = new Set(), removed = new Set();
+  // A rule that looks at the elements beside one, or at other attributes, can reach what did not change here.
+  const BESIDE = /[+~[]|:(?!where\(|is\(|not\()/;
+  const QUIET = ["class", "id", "type"]; // they count for such rules only, with the next change
 
-  // [element, selector] of what the style sheets of the message fill. Mostly there is none.
-  function ruled() {
+  // {where, scoped, fill} of each rule in the style sheets of the message that fills. Mostly there is none.
+  function rulesNow() {
     const out = [];
     const read = (rules, scoped) => {
       for (const rule of rules) {
@@ -130,8 +138,7 @@
         if (rule.cssRules?.length && !rule.selectorText) read(rule.cssRules, scoped || /^@scope\b/.test(rule.cssText));
         const name = rule.selectorText;
         if (!name || STATE.test(name) || !(rule.style.backgroundColor || rule.style.backgroundImage || rule.style.background)) continue;
-        const where = `:where(${name})`;
-        for (const el of document.body.querySelectorAll(scoped ? `${QUOTES} ${where}` : where)) out.push([el, scoped ? `:where(${QUOTES} *)${where}` : where]);
+        out.push({ where: `:where(${name})`, scoped, fill: `${rule.style.background}|${rule.style.backgroundColor}|${rule.style.backgroundImage}` });
       }
     };
     for (const one of document.styleSheets) {
@@ -143,13 +150,36 @@
     }
     return out;
   }
-  // [element, selector] of all that may have a fill.
-  const filled = () => [[document.body, null], ...[...document.body.querySelectorAll('[style*="background" i], [bgcolor]')].map((el) => [el, null]), ...ruled()];
   const states = (value) => !!value && !INHERITS.test(value);
+
+  // The elements that changed, with what is in them and around them, the outer ones first; null for the
+  // whole message.
+  function changed(rules) {
+    // under a style sheet the same attributes can stand for another fill: nothing is kept of what is gone
+    if (rules.length && [...removed].some((el) => !el.isConnected)) return null;
+    if (all || [...touched].some((el) => el.contains(document.body)) || rules.some(({ where }) => BESIDE.test(where.slice(7, -1)))) return null;
+    const out = new Set();
+    for (const el of touched) {
+      if (!document.body.contains(el)) continue;
+      const inside = el.getElementsByTagName("*");
+      if (out.size + inside.length > MANY) return null;
+      const around = [];
+      for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) around.unshift(e);
+      for (const e of [...around, el, ...inside]) out.add(e);
+    }
+    return [...out];
+  }
+  // Those of the elements that a selector finds; of the whole message for null.
+  const those = (elements, selector) => (elements ? elements.filter((el) => el.matches(selector)) : [...document.body.querySelectorAll(selector)]);
 
   function look() {
     due = false;
-    if (!dark.matches || !document.body) return;
+    if (!dark.matches || !document.body) {
+      all = true;
+      touched.clear();
+      removed.clear();
+      return;
+    }
     if (asked) {
       again = true;
       return;
@@ -160,11 +190,52 @@
     if (!stated && now && page?.[3] === 1 && luminance(now) > luminance(page) && !same(now, text)) {
       text = now;
       known.clear();
+      all = true;
     }
-    const ground = page?.[3] === 1 ? page : [42, 42, 46], stands = new Map(), found = new Map();
+    const ground = page?.[3] === 1 ? page : [42, 42, 46];
     // what was learned holds for the page it was seen on
-    if (!same(ground, seenOn)) known.clear();
+    if (!same(ground, seenOn)) {
+      known.clear();
+      all = true;
+    }
     seenOn = ground;
+    const rules = rulesNow(), fills = JSON.stringify(rules);
+    if (fills !== ruledBy) all = true;
+    const some = changed(rules);
+    touched.clear();
+    removed.clear();
+    if (some) {
+      const seen = learned(some, rules, ground);
+      if (!seen.fresh) {
+        for (const [key, entry] of seen.found) known.set(key, entry);
+        return;
+      }
+    }
+    // a new fill or colour: the sheet is made of all that the message has now
+    const { found, fresh } = learned(null, rules, ground);
+    all = false;
+    ruledBy = fills;
+    // what is no longer in the message leaves the sheet with the next one
+    known = found;
+    if (!fresh) return;
+    const css = sheet([...known.values()].filter(Boolean), text), old = put;
+    // no sheet at all for a message that needs none
+    if (css === (old ?? sheet([], text))) return;
+    asked = true;
+    browser.runtime.sendMessage({ cs: "ground", css, old }).then(() => { put = css; }, (e) => {
+      // tried again at the next change
+      known.clear();
+      all = true;
+      console.error(e);
+    }).finally(() => {
+      asked = false;
+      if (again) soon();
+      again = false;
+    });
+  }
+  // The fills and the colours of these elements, or of the whole message; fresh: one of them is not known yet.
+  function learned(elements, rules, ground) {
+    const stands = new Map(), found = new Map();
     let fresh = false;
     const learn = (key, make) => {
       if (found.has(key) || key.length > MOST) return found.get(key);
@@ -176,7 +247,15 @@
       found.set(key, entry);
       return entry;
     };
-    for (const [el, rule] of filled()) {
+    const filled = [[document.body, null], ...those(elements, '[style*="background" i], [bgcolor]').map((el) => [el, null])];
+    for (const { where, scoped } of rules) {
+      try {
+        for (const el of those(elements, scoped ? `${QUOTES} ${where}` : where)) filled.push([el, scoped ? `:where(${QUOTES} *)${where}` : where]);
+      } catch (e) {
+        console.error(e); // a selector that is not known here serves nothing
+      }
+    }
+    for (const [el, rule] of filled) {
       const body = el === document.body, style = el.getAttribute("style"), bgcolor = el.getAttribute("bgcolor");
       const name = { style, bgcolor };
       if (rule) Object.assign(name, { rule, more: { "class": el.getAttribute("class"), id: el.getAttribute("id") } });
@@ -199,29 +278,14 @@
         return { ...fill, under: below, kind: kindOf(fill.list, on, text) };
       });
     }
-    for (const el of document.body.querySelectorAll('[style*="color" i], font[color]')) {
+    for (const el of those(elements, '[style*="color" i], font[color]')) {
       const style = el.getAttribute("style"), color = el.getAttribute("color");
       learn(JSON.stringify(["text", style, color, el.getAttribute("bgcolor")]), () => {
         if (!states(el.style.color) && !(el.localName === "font" && color)) return null;
         return { style, bgcolor: el.getAttribute("bgcolor"), more: { color }, kind: dim(channels(getComputedStyle(el).color), ground) ? "dim" : "clear" };
       });
     }
-    // what is no longer in the message leaves the sheet with the next one
-    known = found;
-    if (!fresh) return;
-    const css = sheet([...known.values()].filter(Boolean), text), old = put;
-    // no sheet at all for a message that needs none
-    if (css === (old ?? sheet([], text))) return;
-    asked = true;
-    browser.runtime.sendMessage({ cs: "ground", css, old }).then(() => { put = css; }, (e) => {
-      // tried again at the next change
-      known.clear();
-      console.error(e);
-    }).finally(() => {
-      asked = false;
-      if (again) soon();
-      again = false;
-    });
+    return { found, fresh };
   }
   // Once for a frame, however many changes there are in it.
   function soon() {
@@ -231,8 +295,17 @@
   }
 
   new MutationObserver((records) => {
-    if (records.some((r) => r.type === "attributes" || [...r.addedNodes].some((n) => n.nodeType === 1))) soon();
-  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "bgcolor", "text"] });
+    let isDue = false;
+    for (const { type, target, attributeName, addedNodes, removedNodes } of records) {
+      const elements = type === "attributes" ? [target] : [...addedNodes].filter((n) => n.nodeType === 1);
+      isDue ||= elements.length > 0 && !QUIET.includes(attributeName);
+      if (all) continue;
+      for (const el of elements) touched.add(el);
+      for (const n of removedNodes) if (n.nodeType === 1 && n.nodeName !== "BR") removed.add(n);
+      if (touched.size > MANY || removed.size > MANY || (type === "attributes" && ruledBy !== "[]")) all = true;
+    }
+    if (isDue) soon();
+  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "bgcolor", "text", ...QUIET] });
   dark.addEventListener("change", look);
   look();
 })((globalThis.CS = globalThis.CS || {}));

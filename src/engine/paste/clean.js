@@ -217,23 +217,30 @@
 
   const BLACK = "#000000";
 
-  // Lists that come to stand in an item, but do not stand in it in the clip, must not take its colour. No
-  // value says "the colour of the message", so the colour goes from the item to what it holds itself, and
-  // its number or bullet gives it up. Where a colour is set around the item, the lists say that one
-  // instead. A black counts as none: automaticColor() may take it out.
+  // Lists that come to stand in an item, but do not stand in it in the clip, must not take its colour or
+  // stand on its fill. No value says "the colour of the message", so the colour goes from the item to what
+  // it holds itself, and its number or bullet gives it up. Where a colour is set around the item, the lists
+  // say that one instead. A black counts as none: automaticColor() may take it out. No value of a list takes
+  // a fill away that lies behind it, so the fill always goes to what the item holds.
   function keepColor(item, lists, styles) {
     const map = styles.of(item), color = map.get("color");
     const takes = (list) => !styles.of(list).has("color") && [...list.children].some((one) => (styles.of(one).get("color") ?? BLACK) === BLACK);
-    const taking = lists.filter(takes);
-    if (!color || color === "inherit" || !taking.length) return;
-    let around = item.parentElement;
-    while (around && around.localName !== "body" && !styles.of(around).has("color")) around = around.parentElement;
-    if (around && around.localName !== "body") {
-      for (const list of taking) styles.of(list).set("color", styles.of(around).get("color"));
-      return;
+    const fillOf = (element) => (styles.of(element).get("background-color") ?? "transparent").replace(/^(transparent|inherit)$/, "");
+    const isBare = (list) => !fillOf(list) && [...list.children].some((one) => !fillOf(one));
+    const taking = color && color !== "inherit" ? lists.filter(takes) : [];
+    const moving = new Set(fillOf(item) && lists.some(isBare) ? ["background-color"] : []);
+    if (taking.length) {
+      let around = item.parentElement;
+      while (around && around.localName !== "body" && !styles.of(around).has("color")) around = around.parentElement;
+      if (around && around.localName !== "body") {
+        for (const list of taking) styles.of(list).set("color", styles.of(around).get("color"));
+      } else {
+        // The fill goes with the colour: a light text is not seen without it.
+        moving.add("color").add("background-color");
+      }
     }
-    // The fill goes with the colour: a light text is not seen without it.
-    const own = [...map].filter(([name]) => name === "color" || name === "background-color");
+    const own = [...map].filter(([name]) => moving.has(name));
+    if (!own.length) return;
     for (const [name] of own) map.delete(name);
     let run = null;
     for (const node of [...item.childNodes]) {

@@ -538,6 +538,12 @@ test("a list item keeps a margin in em, rem or %", () => {
     [plain("margin:.5em 0 .5em 2em"), "6pt 0pt 6pt 24pt"], [plain("font-size:20pt;margin-left:2rem"), "0pt - 0pt 24pt"],
     [plain("font-size:20pt;margin-left:2em"), "0pt - 0pt 40pt"],
     [`<div style="font-size:10pt">${plain("margin-left:2em")}</div>`, "0pt - 0pt 20pt"],
+    // A size that is itself counted from the one around it.
+    [plain("font-size:1.5em;margin-left:2em"), "0pt - 0pt 36pt"], [plain("font-size:150%;margin-left:2em"), "0pt - 0pt 36pt"],
+    [plain("font:2em Arial;margin-left:1em"), "0pt - 0pt 24pt"], [plain("font-size:1.5em;font-size:10pt;margin-left:2em"), "0pt - 0pt 20pt"],
+    [`<div style="font-size:20pt"><ul style="font-size:.5em"><li style="margin-left:2em">a</li></ul></div>`, "0pt - 0pt 20pt"],
+    [`<div style="font-size:20pt">${plain("font-size:2rem;margin-left:1em")}</div>`, "0pt - 0pt 24pt"],
+    [`<style>ul{font-size:10pt}.a{font-size:2em}</style><ul><li class="a" style="margin-left:2em">a</li></ul>`, "0pt - 0pt 40pt"],
     ['<ol><li>one</li></ol><ol start="2"><ul type="circle"><li style="margin-left:1em">a</li></ul></ol>', ["0pt - 0pt -", "0pt - 0pt 12pt"]],
     // The one that counts, by the rules of a style sheet.
     [plain("margin-left:10pt;margin-left:2em"), "0pt - 0pt 24pt"], [plain("margin-left:2em;margin-left:10pt"), "0pt - 0pt 10pt"],
@@ -553,6 +559,7 @@ test("a list item keeps a margin in em, rem or %", () => {
   }
   // Other elements are read as before.
   assert.equal(paste('<p style="margin-left:2em">x</p>').html, "<p>x</p>");
+  assert.equal(paste('<p style="font-size:1.5em">x</p>').html, "<p>x</p>");
   assert.match(paste('<style>p{margin-left:10pt}</style><p style="margin-left:2em">x</p>').html, /margin-left: 10pt/);
   assert.equal(CS.paste.fallback({ html: plain("margin-left:2em") }, { window }).html.includes("em"), false);
   // The Reading part hands match() the declarations of an element as they are, and gets them back so.
@@ -595,6 +602,26 @@ test("a list after a coloured item does not take its colour", () => {
   const { html } = paste('<ol><li style="color:white;background:navy">two</li><ul><li>a</li></ul></ol>');
   assert.match(html, /<span style="color: #ffffff; background-color: #000080">two<\/span>/);
   assert.equal(colors(`<ol><li style="${red}">two</li><ul><li>a</li></ul></ol>`, { mode: "merge", target: TARGET }), "two #1f497d, a #1f497d");
+});
+
+test("a list after an item with a fill does not stand on it", () => {
+  const fills = (html) => {
+    const { html: result, warnings } = paste(html);
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(CS.out.lintHtml(result, { window }), [], html);
+    return [...bodyOf(result).querySelectorAll("li, li span, ul, ol")].filter((el) => styleOf(el).get("background-color"))
+      .map((el) => `${el.localName} ${styleOf(el).get("background-color")} ${el.textContent.trim()}`);
+  };
+  const fill = "background:#ffff00", span = ["span #ffff00 two"];
+  for (const [html, want] of [
+    [`<ol><li>one</li><li style="${fill}">two</li><ul><li>a</li></ul><li>three</li></ol>`, span],
+    [`<ol><li style="${fill};color:#c00000">two</li><ul><li style="color:#008000">a</li></ul></ol>`, span],
+    [`<ol style="color:#1f497d"><li style="${fill};color:#c00000">two</li><ul><li>a</li></ul></ol>`, span],
+    // Nothing goes where no list would stand on it.
+    [`<ol><li style="${fill}">two</li><li>three</li></ol>`, ["li #ffff00 two"]],
+    [`<ol><li style="${fill}">two<ul><li>own</li></ul></li></ol>`, ["li #ffff00 twoown"]],
+    [`<ol><li style="${fill}">two</li><ul><li style="background:#ddebf7">a</li></ul></ol>`, ["li #ffff00 twoa", "li #ddebf7 a"]],
+  ]) assert.deepEqual(fills(html), want, html);
 });
 
 test("merge: a table grows no wider than its place, and its columns keep their shares", async () => {

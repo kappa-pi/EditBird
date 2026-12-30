@@ -1163,7 +1163,7 @@ async function suite() {
       eml.push(await sendLaterTo(win, `paste-outlook-lists-${mode}`));
       // The list commands know the level; pasted into an item of another list the bullet keeps its mark.
       ({ win, d } = await put({ html: list, plain: plainOf(list) }, mode, `${own}<p>alpha beta</p>`));
-      for (const [id, wants] of [["list.outdent", "decimal,1"], ["list.indent", "lower-alpha,2"], ["list.outdent", "decimal,1"]]) {
+      for (const [id, wants] of [["list.outdent", "decimal,1"], ["list.indent", "circle,2"], ["list.outdent", "decimal,1"]]) {
         const last = () => [...d.querySelectorAll("li")].find((li) => /^a bullet below/.test(li.textContent.trim()));
         const from = html(win);
         caretAt(d, "a bullet below", 1);

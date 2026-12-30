@@ -341,7 +341,7 @@ async function suite() {
     const win = await freshWin(), d = editorDoc(win), b = d.body;
     const T = (x) => `<table border="1" width="100"><tbody><tr><td>${x}</td></tr></tbody></table>`;
     for (const [name, inside, pickAt, want] of [
-      ["block with an id", `<div align="right" id="k">${T("a")}</div>`, 0, "<p>before</p><br><p>after</p>"],
+      ["block with an id", `<div align="right" id="k">${T("a")}</div>`, 0, "<p>before</p><p>after</p>"],
       ["first of two", `<div align="right">${T("a")}${T("b")}</div>`, 0, `<p>before</p><div align="right">${T("b")}</div><p>after</p>`],
       ["second of two", `<div align="right">${T("a")}${T("b")}</div>`, 1, `<p>before</p><div align="right">${T("a")}</div><p>after</p>`],
     ]) {
@@ -358,6 +358,30 @@ async function suite() {
         await undo(win);
         t.ok(`${key}, ${name}: undo`, html(win) === before, html(win));
       }
+    }
+    // The block with an id: where the caret stands then. Where no paragraph of the writer's own is beside it, the
+    // editor leaves its line; in a quote or a signature it does what it does by itself.
+    const block = `<div align="right" id="k">${T("a")}</div>`, quote = "<blockquote type=\"cite\"><p>q</p></blockquote>", signature = "<div class=\"moz-signature\">-- <br>me</div>";
+    for (const [name, before, want] of [
+      ["text behind", `<p>before</p>${block}<p>after</p>`, "<p>before</p><p>Zafter</p>"],
+      ["text before", `<p>before</p>${block}`, "<p>beforeZ</p>"],
+      ["alone", block, "Z"],
+      ["between a quote and a signature", quote + block + signature, `${quote}Z${signature}`],
+      ["text before, a signature behind", `<p>before</p>${block}${signature}`, `<p>beforeZ</p>${signature}`],
+      ["in a quote", `<p>before</p><blockquote type="cite"><p>q</p>${block}<p>r</p></blockquote>`, "<p>before</p><blockquote type=\"cite\"><p>q</p><div align=\"right\" id=\"k\">Z</div><p>r</p></blockquote>"],
+      ["in a signature", `<p>before</p><div class="moz-signature">-- ${block}<p>me</p></div>`, "<p>before</p><div class=\"moz-signature\">-- <div align=\"right\" id=\"k\">Z</div><p>me</p></div>"],
+    ]) {
+      win.focus();
+      b.innerHTML = before;
+      clearUndo(win);
+      const holder = b.querySelector("#k");
+      d.defaultView.getSelection().setBaseAndExtent(holder, 0, holder, 1);
+      pressKey(win, "Delete");
+      await sleep(100);
+      const n = steps(win);
+      typeText(win, "Z");
+      await sleep(60);
+      t.ok(`Delete, block with an id, ${name}: one step, the writing goes on there`, n === 1 && html(win) === want, [n, html(win)]);
     }
   });
 

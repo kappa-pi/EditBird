@@ -87,6 +87,9 @@
   // and gives it in pt for a list item; everywhere else it is left out.
   const RELATIVE = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(em|rem|%)$/i;
   const isRelative = ([name, value]) => name.startsWith("margin-") && RELATIVE.test(value);
+  // A text size counted from the one around it is not written. While the styles are put on the elements it
+  // is kept under this name, for the margins in em that count from it.
+  const SCALE = "--size";
 
   function spacing(name, value, out, relative) {
     if (KEYWORD.test(value) || (relative && isRelative([name, value]))) {
@@ -128,13 +131,19 @@
     return length !== null && !length.startsWith("-") ? length : null;
   }
 
+  function textSize(value, out, relative) {
+    const size = fontSize(value);
+    if (size !== null) out.push(["font-size", size]);
+    else if (relative && RELATIVE.test(value) && !/^[+-]/.test(value)) out.push([SCALE, value.toLowerCase()]);
+  }
+
   function lineHeight(value) {
     if (/^(normal|inherit|\d*\.?\d+%?)$/i.test(value)) return value.toLowerCase();
     return pt(value);
   }
 
   // font: [style variant weight] size[/line-height] family
-  function fontShorthand(value, out) {
+  function fontShorthand(value, out, relative) {
     const m = /(?:^|\s)([\d.]+(?:px|pt|em|rem|%|in|cm|mm|pc)|x*-?(?:small|large)|medium|smaller|larger)(?:\s*\/\s*(\S+))?\s+(.+)$/i
       .exec(value);
     if (!m) return;
@@ -147,8 +156,7 @@
       else if (/^small-caps$/i.test(word)) variant = "small-caps";
     }
     out.push(["font-style", style], ["font-variant", variant], ["font-weight", weight]);
-    const size = fontSize(m[1]);
-    if (size !== null) out.push(["font-size", size]);
+    textSize(m[1], out, relative);
     const height = m[2] ? lineHeight(m[2]) : null;
     if (height !== null) out.push(["line-height", height]);
     const family = fontFamily(m[3]);
@@ -197,15 +205,14 @@
     } else if (/^(margin|padding)-(top|right|bottom|left)$/.test(name) || name === "text-indent") {
       spacing(name, value, out, relative);
     } else if (name === "font") {
-      fontShorthand(value, out);
+      fontShorthand(value, out, relative);
     } else if (name === "background") {
       backgroundShorthand(value, out);
     } else if (name === "color" || name === "background-color" || name === "text-decoration-color") {
       const known = color(value);
       if (known) out.push([name, known]);
     } else if (name === "font-size") {
-      const size = fontSize(value);
-      if (size !== null) out.push([name, size]);
+      textSize(value, out, relative);
     } else if (name === "font-family") {
       const family = fontFamily(value);
       if (family !== null) out.push([name, family]);
@@ -326,7 +333,7 @@
         let map = maps.get(element);
         if (!map) {
           map = new Map();
-          apply(map, read(element.getAttribute("style") || "").filter((pair) => !isRelative(pair)));
+          apply(map, read(element.getAttribute("style") || "").filter((pair) => !isRelative(pair) && pair[0] !== SCALE));
           maps.set(element, map);
         }
         return map;
@@ -396,22 +403,15 @@
   // The margins of a list item that are counted from something, in pt: em from the size of its text, rem from
   // that of a page, % from the width that the lists around it leave of the place. Without a known width, as
   // also in a table or a quote, a margin in % is left out.
-  function absoluteMargins(item, root, styles, roomPx) {
+  function absoluteMargins(item, root, styles, roomPx, sizePt) {
     const map = styles.of(item);
-    const up = function* () { for (let node = item; node && node !== root; node = node.parentElement) yield node; };
     for (const [name, value] of [...map]) {
       if (!isRelative([name, value])) continue;
       const [, number, unit] = RELATIVE.exec(value);
-      let whole = ROOT_PT;
-      if (unit === "em") {
-        for (const node of up()) {
-          const size = CS.cssText.toPt(styles.of(node).get("font-size") ?? "");
-          if (size === null) continue;
-          whole = size;
-          break;
-        }
-      } else if (unit === "%") {
-        const lists = [...up()].filter((node) => node.matches("ul, ol")).length;
+      let whole = unit === "em" ? sizePt : ROOT_PT;
+      if (unit === "%") {
+        let lists = 0;
+        for (let node = item; node && node !== root; node = node.parentElement) lists += Number(node.matches("ul, ol"));
         whole = roomPx > 0 && !item.closest("table, blockquote") ? Math.max(0, roomPx * 0.75 - lists * LIST_PT) / 100 : null;
       }
       if (whole === null) map.delete(name);
@@ -419,11 +419,23 @@
     }
   }
 
+  // The text size that a map says last, in pt; outer is that of the element around. Takes SCALE out.
+  function sizeIn(map) {
+    let last = null;
+    for (const [name, value] of map) if (name === SCALE || (name === "font-size" && CS.cssText.toPt(value) !== null)) last = [name, value];
+    map.delete(SCALE);
+    if (!last) return (outer) => outer;
+    if (last[0] !== SCALE) return () => CS.cssText.toPt(last[1]);
+    const [, number, unit] = RELATIVE.exec(last[1]);
+    return (outer) => (unit === "rem" ? ROOT_PT : unit === "%" ? outer / 100 : outer) * Number(number);
+  }
+
   // Cascades styleText over every element under root into the styles object. roomPx: the width of the
   // place that the clip goes to, when it is known.
   function inline(root, styleText, styles, roomPx) {
     const rules = compile(styleText, true);
     const cache = new Map();
+    const sizes = new Map();
     for (const element of root.querySelectorAll("*")) {
       const tag = element.localName;
       const classes = (element.getAttribute("class") || "").trim();
@@ -432,11 +444,14 @@
       const key = `${tag}\n${classes}\n${hasHref}\n${own}`;
       let base = cache.get(key);
       if (!base) {
-        base = rules.match(tag, classes ? classes.split(/\s+/) : [], hasHref, styles.read(own));
+        const map = rules.match(tag, classes ? classes.split(/\s+/) : [], hasHref, styles.read(own));
+        base = { sizeFrom: sizeIn(map), map };
         cache.set(key, base);
       }
-      styles.set(element, new Map(base));
-      if (tag === "li") absoluteMargins(element, root, styles, roomPx);
+      const size = base.sizeFrom(sizes.get(element.parentElement) ?? ROOT_PT);
+      sizes.set(element, size);
+      styles.set(element, new Map(base.map));
+      if (tag === "li") absoluteMargins(element, root, styles, roomPx, size);
     }
     return rules;
   }

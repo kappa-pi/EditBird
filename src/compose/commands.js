@@ -666,22 +666,43 @@
   // ---- a selected table that is deleted ----
 
   // A table on the right stands in a block of its own for Word (CS.table.seat), which goes with it
-  // (compose/table-window.js). Here the two cases in which the editor would leave a right-aligned line all
-  // the same: the block has an id, or it holds other tables too. In a quote or a signature the editor does
-  // what it does by itself.
+  // (compose/table-window.js). Here the two cases in which the editor would leave a line all the same: the
+  // block has an id, or it holds other tables too. In a quote or a signature the editor does what it does by
+  // itself.
   let isPassed = false; // the editor's own command below asks here once more
-  function deleteTable(table) {
-    const holder = table.parentNode;
-    if (!holder?.isConnected || CS.door.replace(holder, (view, map) => { map(table).remove(); }).ok) return;
-    const at = Array.prototype.indexOf.call(holder.childNodes, table);
+  function deleteByEditor(node) {
+    const parent = node.parentNode, at = parent ? Array.prototype.indexOf.call(parent.childNodes, node) : -1;
     if (at < 0) return;
-    getSelection().setBaseAndExtent(holder, at, holder, at + 1);
+    getSelection().setBaseAndExtent(parent, at, parent, at + 1);
     isPassed = true;
     try {
       document.execCommand("delete");
     } finally {
       isPassed = false;
     }
+  }
+  function deleteTable(table) {
+    const holder = table.parentNode;
+    if (!holder?.isConnected || CS.door.replace(holder, (view, map) => { map(table).remove(); }).ok) return;
+    deleteByEditor(table);
+  }
+  // The block with its only table. The caret goes to the start of the paragraph behind it, else to the end of
+  // the one before; where there is none of the writer's own, the editor leaves a line for the caret.
+  function deleteBlock(holder) {
+    if (!holder.isConnected) return;
+    const beside = (side) => {
+      let node = holder[side];
+      while (node && CS.island.isWs(node)) node = node[side];
+      return node && /^(P|DIV|H[1-6])$/.test(node.nodeName) && !CS.island.touchesFence(node, node)
+        && !node.querySelector("p,div,table,ul,ol,blockquote,pre,hr") ? node : null;
+    };
+    const next = beside("nextSibling"), place = next ?? beside("previousSibling");
+    const report = place && CS.door.replace(next ? [holder, next] : [place, holder], (view, map) => {
+      map(holder).remove();
+      const text = map(place), count = text.childNodes.length;
+      return [text, next ? 0 : count - Number(CS.island.isBr(text.lastChild))];
+    });
+    if (!report?.ok) deleteByEditor(holder);
   }
   function beforeDelete(event) {
     const selection = getSelection();
@@ -696,9 +717,9 @@
       if (!event.cancelable || others.some((n) => n.nodeName !== "TABLE")) return;
       event.preventDefault();
       setTimeout(() => deleteTable(table), 0); // the editor takes no command while it asks
-    } else if (holder.id && [...holder.attributes].every(({ name }) => /^(align|id|_moz.*)$/.test(name))) {
-      const place = Array.prototype.indexOf.call(holder.parentNode.childNodes, holder);
-      selection.setBaseAndExtent(holder.parentNode, place, holder.parentNode, place + 1);
+    } else if (event.cancelable && holder.id && [...holder.attributes].every(({ name }) => /^(align|id|_moz.*)$/.test(name))) {
+      event.preventDefault();
+      setTimeout(() => deleteBlock(holder), 0);
     }
   }
   // Once in a window, also when the scripts are put into it a second time.

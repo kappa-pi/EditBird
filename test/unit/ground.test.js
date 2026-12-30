@@ -130,6 +130,57 @@ test("a window has one sheet: a new fill is sent with those that are there, and 
   assert.ok(sent[2].css.includes("#e2efda") && !/#ffff00|#ddebf7/.test(sent[2].css));
 });
 
+test("a change looks at what changed, not at the whole message", async () => {
+  const rows = Array.from({ length: 300 }, (_, i) => `<p style="background-color: ${i % 2 ? "#ffff00" : "#ddebf7"}">${i}</p>`).join("");
+  const { sent, settle, document } = await watch(`<div id="k">${rows}</div>`), { prototype } = document.defaultView.Element, read = prototype.getAttribute;
+  let asked = 0; // attributes that are read
+  prototype.getAttribute = function (name) { asked++; return read.call(this, name); };
+  const after = async (change) => {
+    asked = 0;
+    change();
+    await settle();
+    return asked;
+  };
+  const p = document.querySelectorAll("p")[7];
+  assert.ok(await after(() => p.append(document.createElement("br"))) < 20, String(asked));
+  assert.ok(await after(() => p.setAttribute("style", "background-color: #ddebf7")) < 20, String(asked));
+  assert.equal(sent.length, 1);
+  // a new fill among them is found, also inside of what is added
+  await after(() => {
+    const div = document.createElement("div");
+    div.innerHTML = '<p>x <span style="background-color: #e2efda">y</span></p>';
+    p.after(div);
+  });
+  assert.equal(sent.length, 2);
+  assert.ok(sent[1].css.includes("#e2efda") && sent[1].css.includes("#ffff00") && sent[1].css.includes("#ddebf7"));
+  // and in more elements than are looked at one by one
+  await after(() => {
+    const div = document.createElement("div");
+    div.innerHTML = `${"<p>x</p>".repeat(200)}<p style="background-color: #fff2cc">z</p>`;
+    p.after(div);
+  });
+  assert.equal(sent.length, 3);
+  assert.ok(sent[2].css.includes("#fff2cc"));
+});
+
+test("a change that lets a rule of a style sheet reach other elements looks at them too", async () => {
+  const fill = (css) => /background-color|bgcolor|:where\(\.c|:where\(p/.test(css);
+  for (const [head, change] of [
+    // a style sheet that is added
+    ["", (d) => { const s = d.createElement("style"); s.textContent = ".c { background-color: #ffff00 }"; d.body.append(s); }],
+    // a class counts with the next change
+    ["<style>.c.d { background-color: #ffff00 }</style>", (d) => { d.querySelector(".c").classList.add("d"); d.body.append(d.createElement("br")); }],
+    // the element beside the one that is new
+    ["<style>hr + p.c { background-color: #ffff00 }</style>", (d) => d.querySelector(".c").before(d.createElement("hr"))],
+  ]) {
+    const { sent, settle, document } = await watch(`${head}<p>a</p><p class="c">b</p>`);
+    assert.equal(sent.filter(({ css }) => fill(css)).length, 0, head);
+    change(document);
+    await settle();
+    assert.equal(sent.filter(({ css }) => fill(css)).length, 1, head);
+  }
+});
+
 test("many changes at once make one sheet, and one is asked for at a time", async () => {
   let answered;
   const { sent, settle, document } = await watch('<p style="background-color: #ffff00">a</p>', { answer: (n) => (n === 2 ? new Promise((done) => { answered = done; }) : Promise.resolve(true)) });
