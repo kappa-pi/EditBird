@@ -88,7 +88,7 @@
       if (el === document.body) break;
     }
     if (found.sizePt === undefined) found.shownPt = parseFloat(getComputedStyle(document.body).fontSize) * 0.75;
-    found.roomPx = roomAt(node.nodeType === 1 ? node : node.parentNode);
+    found.roomPx = roomOf(range);
     return found;
   }
 
@@ -97,6 +97,11 @@
     const box = element?.closest("td, th, li, blockquote, div, body") ?? document.body, style = getComputedStyle(box);
     return ["paddingLeft", "paddingRight", "borderLeftWidth", "borderRightWidth"]
       .reduce((rest, side) => rest - (parseFloat(style[side]) || 0), box.getBoundingClientRect().width);
+  }
+
+  function roomOf(range) {
+    const node = CS.state.typedIn(range);
+    return roomAt(node.nodeType === 1 ? node : node.parentNode);
   }
 
   // For "keep source" in a table cell or list item: the text colour that it hands on, and the one the
@@ -120,7 +125,7 @@
     try {
       return CS.paste.run({ html: clip.html, plain: clip.plain, rtf: clip.rtf, files: clip.pictures }, {
         window, mode, lists: "real", keepUrls: addresses(),
-        target: mode === "merge" ? lookAt(range) : undefined,
+        target: mode === "merge" ? lookAt(range) : { roomPx: roomOf(range) },
         place: mode === "keep" ? placeAt(range) : undefined,
       });
     } catch (e) {

@@ -245,6 +245,7 @@
     // The open lists, the outermost first: { level, group, rtl, list, item, next, skipped }.
     let open = [];
     let last = null;
+    const below = new Map(); // item -> the lists that came into it
     for (const entry of entries) {
       const { paragraph, marker, level, group, rtl } = entry;
       const { look } = entry.shared;
@@ -261,8 +262,10 @@
       if (!top || top.level < level) {
         const list = CS.list.create(paragraph.ownerDocument, { ...look, start: number ?? 1 });
         if (rtl || top?.rtl) list.setAttribute("dir", rtl ? "rtl" : "ltr");
-        if (top) top.item.appendChild(list);
-        else paragraph.before(list);
+        if (top) {
+          top.item.appendChild(list);
+          below.set(top.item, [...(below.get(top.item) ?? []), list]);
+        } else paragraph.before(list);
         // Levels without an item of their own are only an indent.
         top = { level, group, rtl, list, item: null, next: number ?? 1, skipped: level - (top?.level ?? 0) - 1 };
         open.push(top);
@@ -277,6 +280,7 @@
       paragraph.remove();
       last = open[0].list;
     }
+    for (const [item, lists] of below) CS.paste.clean.keepColor(item, lists, styles);
     return entries.length;
   }
 

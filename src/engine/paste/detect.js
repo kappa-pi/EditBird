@@ -61,12 +61,42 @@
     && [...text.matchAll(TAG_START)].some(([, attributes]) => [...attributes.matchAll(ATTRIBUTE)]
       .some(([, name, value]) => /^class$/i.test(name) && /^["']?Mso/.test(value)));
 
-  // A cell as Word writes it: a line in the colour of the window's text and Word's own padding. Tells a
-  // table of a mail whose classes a web mail renamed or dropped. style: a style attribute, or the whole tag.
-  const isWordCell = (style) => /\bborder[\w-]*\s*:[^;"']*\bwindowtext\b/i.test(style)
-    && /\bpadding\s*:\s*0(?:cm|in|pt)\s+5\.4pt\s+0(?:cm|in|pt)\s+5\.4pt\s*(?:[;"']|$)/i.test(style);
-  const hasWordCell = (text) => /\bwindowtext\b/i.test(text)
-    && (text.match(/<t[dh]\b[^>]*>/gi) || []).some(isWordCell);
+  // Word's own padding of a cell, none above and 5.4pt at the sides, in any way of writing it.
+  function hasWordPadding(decls) {
+    const sides = {};
+    for (const { name, value } of decls) {
+      const [, side] = /^padding(?:-(top|right|bottom|left))?$/.exec(name) ?? [null];
+      if (side) sides[side] = value;
+      else if (name === "padding") {
+        const [top, right = top, bottom = top, left = right] = CS.cssText.splitValue(value);
+        Object.assign(sides, { top, right, bottom, left });
+      }
+    }
+    const is = (side, pt) => Math.abs((CS.cssText.toPt(sides[side] ?? "") ?? NaN) - pt) < 0.05;
+    return is("top", 0) && is("bottom", 0) && is("left", 5.4) && is("right", 5.4);
+  }
+
+  // A cell as Word writes it, told by its padding and one more sign: a line in the colour of the window's
+  // text, or the width said twice, in px as the attribute and in pt, cm or in as the style. Tells a table
+  // of a mail whose classes a web mail renamed or dropped, the second sign also one without lines or with
+  // the colour or the padding written another way. style and width: what the two attributes say.
+  function isWordCell(style, width) {
+    if (/\bborder[\w-]*\s*:[^;"']*\bwindowtext\b/i.test(style)
+      && /\bpadding\s*:\s*0(?:cm|in|pt)\s+5\.4pt\s+0(?:cm|in|pt)\s+5\.4pt\s*(?:[;"']|$)/i.test(style)) return true;
+    if (!/^\d+$/.test(width ?? "") || !WORD_SIDE.test(style)) return false;
+    const decls = CS.cssText.parseDecls(style);
+    const said = decls.findLast(({ name }) => name === "width")?.value ?? "";
+    return /(?:pt|cm|in)$/i.test(said) && Math.abs((CS.cssText.toPt(said) ?? NaN) * 4 / 3 - Number(width)) <= 1 && hasWordPadding(decls);
+  }
+  const WORD_SIDE = /(?<![\d.])(?:5\.4pt|7\.2px)/i;
+  const WORD_TABLE = /(?:^|\s)(?:x_)*Mso/; // a web mail puts x_ before each class
+  const attributesOf = (tag) => new Map([...tag.replace(/^<[\w:-]+/, "").matchAll(ATTRIBUTE)]
+    .map(([, name, value]) => [name.toLowerCase(), value.replace(/^(["'])([\s\S]*)\1$/, "$2")]));
+  const hasWordTable = (text) => (/x_Mso/.test(text) && (text.match(/<table\b[^<>]*>/gi) || []).some((tag) => WORD_TABLE.test(attributesOf(tag).get("class") ?? "")))
+    || ((/\bwindowtext\b/i.test(text) || WORD_SIDE.test(text)) && (text.match(/<t[dh]\b[^<>]*>/gi) || []).some((tag) => {
+      const attributes = attributesOf(tag);
+      return isWordCell(attributes.get("style") ?? "", attributes.get("width"));
+    }));
 
   function withoutComments(text) {
     let rest = "", at = 0;
@@ -90,7 +120,7 @@
       || (hasWordClass(shown) ? "word" : null)
       || (/urn:schemas-microsoft-com:office:excel/i.test(text) ? "excel" : null)
       || (/urn:schemas-microsoft-com:office:word/i.test(text) ? "word" : null)
-      || (hasWordCell(shown) ? "word" : null)
+      || (hasWordTable(shown) ? "word" : null)
       || (/urn:schemas-microsoft-com|[;"'{\s]mso-[a-z-]+\s*:/i.test(text) ? "office" : "other");
     return { source, hasStyle, named: program !== null };
   }
@@ -228,6 +258,7 @@
 
   CS.paste.detect = detect;
   CS.paste.isWordCell = isWordCell;
+  CS.paste.isWordTableClass = (names) => WORD_TABLE.test(names);
   CS.paste.hasLocalAddress = hasLocalAddress;
   CS.paste.split = split;
   CS.paste.countCells = countCells;

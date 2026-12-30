@@ -215,6 +215,55 @@
     }
   }
 
+  const BLACK = "#000000";
+
+  // Lists that come to stand in an item, but do not stand in it in the clip, must not take its colour. No
+  // value says "the colour of the message", so the colour goes from the item to what it holds itself, and
+  // its number or bullet gives it up. Where a colour is set around the item, the lists say that one
+  // instead. A black counts as none: automaticColor() may take it out.
+  function keepColor(item, lists, styles) {
+    const map = styles.of(item), color = map.get("color");
+    const takes = (list) => !styles.of(list).has("color") && [...list.children].some((one) => (styles.of(one).get("color") ?? BLACK) === BLACK);
+    const taking = lists.filter(takes);
+    if (!color || color === "inherit" || !taking.length) return;
+    let around = item.parentElement;
+    while (around && around.localName !== "body" && !styles.of(around).has("color")) around = around.parentElement;
+    if (around && around.localName !== "body") {
+      for (const list of taking) styles.of(list).set("color", styles.of(around).get("color"));
+      return;
+    }
+    // The fill goes with the colour: a light text is not seen without it.
+    const own = [...map].filter(([name]) => name === "color" || name === "background-color");
+    for (const [name] of own) map.delete(name);
+    let run = null;
+    for (const node of [...item.childNodes]) {
+      if (lists.includes(node) || isBlock(node)) {
+        run = null;
+        if (lists.includes(node)) continue;
+        // A list of the item's own says it on its items: another one can join it (CS.list.repair).
+        for (const one of node.matches("ul, ol") ? node.children : [node]) {
+          for (const [name, value] of own) if (!styles.of(one).has(name)) styles.of(one).set(name, value);
+        }
+      } else if (run) {
+        run.append(node);
+      } else if (node.nodeType === 1 || (node.nodeType === 3 && !isSpace(node.data))) {
+        run = item.ownerDocument.createElement("span");
+        styles.set(run, new Map(own));
+        node.replaceWith(run);
+        run.append(node);
+      }
+    }
+  }
+
+  // The lists that stand directly in a list go into the item before them (CS.list.repair).
+  function keepColors(body, styles) {
+    for (const list of body.querySelectorAll(":is(ul, ol) > :is(ul, ol)")) {
+      let item = list.previousElementSibling;
+      while (item && item.localName !== "li") item = item.previousElementSibling;
+      if (item) keepColor(item, [list], styles);
+    }
+  }
+
   // Leaves only elements of the closed list. A quote of the clip becomes an ordinary indented block:
   // its marks would make it a part of the message that the writer did not write. Returns how many
   // elements went with their content.
@@ -241,6 +290,7 @@
     }
     liftLists(body, styles);
     completeLists(body);
+    keepColors(body, styles);
     return gone;
   }
 
@@ -444,8 +494,6 @@
     }
   }
 
-  const BLACK = "#000000";
-
   // Keep source: Word and Excel write the automatic text colour as a fixed black, which nobody can
   // read in a dark editor. Such text gets no colour. On a fill of the clip the black stays, because
   // the fill does not follow the editor.
@@ -543,7 +591,8 @@
   const pixels = (element, map) => Number(/^([\d.]+)px$/.exec(map.get("width") ?? "")?.[1]
     ?? /^\d+$/.exec(element.getAttribute("width") || "")?.[0]) || 0;
 
-  // The width in px that a table says it has: its own, else that of its columns or of its widest row.
+  // The width in px that a table says it has: its own, else that of its columns or of its widest row. Its
+  // own counts also where the columns add up to more: Word and Betterbird both show that one.
   function saidWidth(table, styles) {
     const own = (what) => [...table.querySelectorAll(what)].filter((element) => element.closest("table") === table);
     const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -989,5 +1038,5 @@
     return parts.join("");
   }
 
-  CS.paste.clean = { isDeep, known, removeHidden, boxes, fill, automaticColor, merge, commonSize, widen, lighten, clean, textHtml, textOf };
+  CS.paste.clean = { isDeep, known, keepColor, removeHidden, boxes, fill, automaticColor, merge, commonSize, widen, lighten, clean, textHtml, textOf };
 })((globalThis.CS = globalThis.CS || {}));

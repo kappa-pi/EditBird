@@ -155,12 +155,18 @@
     }
 
     const styles = CS.paste.officeCss.createStyles();
-    const rules = CS.paste.officeCss.inline(body, parts.styleText, styles);
+    const rules = CS.paste.officeCss.inline(body, parts.styleText, styles, target?.roomPx);
     unwrapMarked(body, styles, parts.marker);
 
     const fromWord = source === "word" || (source === "office" && CS.paste.isFromWord(body, styles));
     // A mail holds tables of other origin beside those of Word; a clip that Word names as its own does not.
-    const ownTable = (table) => named || source === "excel" || CS.paste.isWordTable(table, styles);
+    // Asked once for each table: the steps below change the widths that tell.
+    const asked = new Map();
+    const ownTable = (table) => {
+      if (named || source === "excel") return true;
+      if (!asked.has(table)) asked.set(table, CS.paste.isWordTable(table, styles));
+      return asked.get(table);
+    };
     if (source === "excel") CS.paste.excel(body, styles);
     else if (fromWord) {
       CS.paste.word(body, styles, { lists: parts.lists, typed: options.lists === "typed", warn, ownTable });

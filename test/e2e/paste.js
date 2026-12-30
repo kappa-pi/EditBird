@@ -1185,8 +1185,52 @@ async function suite() {
     }
   });
 
+  await step("list items: margins in em and %, a list below a coloured item", async () => {
+    const left = (d, text) => { const r = d.createRange(); r.selectNodeContents(holding(d, text)); return r.getClientRects()[0].left; };
+    // Without a style sheet such a clip is left to the mail program in "keep".
+    const web = (h) => ({ html: `<style>p { margin: 0 }</style>${h}`, plain: "x" });
+    for (const mode of ["keep", "merge"]) {
+      const rows = '<li>none</li><li style="margin-left: 2em">two em</li><li style="margin-left: 10%">per cent</li>';
+      let { win, d } = await put(web(`<ul style="font-size: 12pt">${rows}</ul>`), mode, SOURCE);
+      const width = d.querySelector("ul").getBoundingClientRect().width - 40;
+      const is = ["two em", "per cent"].map((text) => left(d, text) - left(d, "none"));
+      t.ok(`list items, ${mode}: 2em of 12pt are 32 px, 10 % are those of the width there`, Math.abs(is[0] - 32) < 1 && Math.abs(is[1] - width / 10) < 1, { is, width });
+      t.ok(`list items, ${mode}: one undo step`, countUndo(win).n === 1);
+      ({ d } = await put(web('<ol><ul type="circle"><li>none</li><li style="margin-left: 2em">two em</li></ul></ol>'), mode, SOURCE));
+      t.ok(`list items, ${mode}: a list directly in a list keeps the margin of its item too`, Math.abs(left(d, "two em") - left(d, "none") - 32) < 1, left(d, "two em") - left(d, "none"));
+    }
+    const { win, d } = await put(web('<ol><li>one</li><li style="color: #c00000">two</li><ul><li>below</li></ul><li>three</li></ol>'), "keep", "<p>alpha beta</p>");
+    const looks = await asWritten(d, () => ["one", "two", "below", "three"].map((text) => css(holding(d, text)).color === css(d.body).color ? "default" : css(holding(d, text)).color));
+    t.ok("a list below a red item: only the item is red", String(looks) === "default,rgb(192, 0, 0),default,default" && holding(d, "below").closest("ol li") !== null, looks);
+    t.ok("a list below a red item: one undo step", countUndo(win).n === 1);
+  });
+
   // ---- a table without lines, and the widths of tables that are not from Word or Excel ----
-  await step("Word tables without lines", async () => {
+  await step("Outlook tables without lines, as a web mail hands them on", async () => {
+    const text = await read("real-outlook-tables.html");
+    const bare = text.slice(text.indexOf("<table"), text.lastIndexOf("</table>") + 8).replace(/ class="Mso\w+"/g, "").replace(/border(?:-\w+)*:(?!collapse)[^;"]*;/g, "");
+    for (const mode of ["keep", "merge"]) {
+      const { win, fresh } = await put({ html: bare, plain: "x" }, mode, SOURCE);
+      const [first] = fresh("table"), widths = [...first?.rows[0].cells ?? []].map((c) => Math.round(c.getBoundingClientRect().width));
+      t.ok(`Outlook tables without lines, ${mode}: the columns of 110 pt, one undo step`, widths.length === 3 && widths.every((w) => Math.abs(w - 147) <= 1) && countUndo(win).n === 1, widths);
+    }
+  });
+
+  await step("a table that says less than its cells stays in its place", async () => {
+    const cell = (w) => `<td width=${w} style='font-size:10.0pt'>some words in it</td>`;
+    for (const [what, table, shown] of [
+      ["200 for 2 x 200", `<table class=MsoNormalTable width=200><tr>${cell(200)}${cell(200)}</tr></table>`, 400],
+      ["500 for 2 x 400", `<table class=MsoNormalTable width=500><tr>${cell(400)}${cell(400)}</tr></table>`, 700],
+      ["rows of 500 that need 800", `<table class=MsoNormalTable><tr>${cell(100)}${cell(400)}</tr><tr>${cell(400)}${cell(100)}</tr></table>`, 700],
+    ]) {
+      const { fresh } = await put({ html: `<html><head><meta name=ProgId content=Word.Document></head><body><!--StartFragment-->${table}<!--EndFragment--></body></html>`, plain: "x" },
+        "merge", '<div style="width: 700px; font-size: 20pt"><p>alpha beta</p></div>');
+      const width = Math.round(fresh("table")[0].getBoundingClientRect().width);
+      t.ok(`${what}, merge from 10 pt into 20 pt in 700 px: ${shown} px`, width === shown, width);
+    }
+  });
+
+  await step("Word tables without lines, whole clip", async () => {
     const clip = { html: await read("made-word-tables.html"), plain: "Two tables\nName\tRole\n\nRuled\tBare" };
     for (const mode of ["keep", "merge"]) {
       const { win, d, fresh } = await put(clip, mode, SOURCE);

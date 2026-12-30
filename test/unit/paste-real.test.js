@@ -404,11 +404,48 @@ test("a class or a cell of Word counts in a tag only, not in words, a title or a
   }
   const { html } = paste("<p style='mso-margin-top-alt:auto'>write class=MsoNormal there</p>");
   assert.doesNotMatch(html, /margin/);
-  for (const clip of ["<a ".repeat(60000), "<!--".repeat(60000), "a".repeat(200000), '<a "'.repeat(60000), "<a '<a \"".repeat(30000)]) {
+  for (const clip of ["<td 5.4pt ".repeat(60000), "<table x_Mso ".repeat(60000), `<td style='${"padding:7.2px;".repeat(20000)}' width=1>`, "<a ".repeat(60000), "<!--".repeat(60000), "a".repeat(200000), '<a "'.repeat(60000), "<a '<a \"".repeat(30000)]) {
     const before = performance.now();
     CS.paste.detect(`${clip} class=Mso <a ${clip}`);
     assert.ok(performance.now() - before < 1000, clip.slice(0, 12));
   }
+});
+
+test("tables of Outlook without lines, or as a web mail writes them, are told by Word's padding and the width said twice", async () => {
+  const selection = classless(cut(await outlook("tables"), "<table", "</table>"));
+  const bare = selection.replace(/border(?:-\w+)*:(?!collapse)[^;"]*;/g, "");
+  assert.doesNotMatch(bare, /windowtext|Mso\w+Table/);
+  const padding = (value) => (text) => text.replace(/padding:0cm 5\.4pt 0cm 5\.4pt/g, value);
+  const all = [["446", "244", "244"], ["133", "133", "133"]];
+  for (const [what, clip, [tables, cells]] of [
+    ["no lines", bare, [["441", "240", "240"], all[1]]],
+    ["black lines", selection.replace(/windowtext/g, "#000000"), all],
+    ["short padding", padding("padding:0cm 5.4pt")(selection), all],
+    ["padding in px", padding("padding:0px 7.2px")(selection), all],
+    ["padding side by side", padding("padding-top:0in;padding-right:5.4pt;padding-bottom:0in;padding-left:5.4pt")(selection), all],
+    ["renamed class, no padding", '<table class="x_MsoNormalTable"><tr><td width=100>a</td><td width=50>b</td></tr></table>', [["150"], ["100", "50"]]],
+    ["renamed twice", '<table class="x_x_MsoTableGrid"><tr><td width=100 style="padding:0cm 3.0pt 0cm 3.0pt">a</td></tr></table>', [["100"], ["92"]]],
+  ]) {
+    assert.equal(CS.paste.detect(clip).source, "word", what);
+    for (const mode of ["keep", "merge"]) {
+      const { html, warnings } = paste(clip, { mode, target: TARGET });
+      assert.deepEqual(warnings, [], what);
+      const body = bodyOf(html);
+      assert.deepEqual(tablesOf(body), tables, what);
+      assert.deepEqual([...body.querySelector("tr").cells].map((c) => c.getAttribute("width")), cells, what);
+      // What was pasted and is copied again is no table of Word: its widths are without the padding.
+      if (!/class="x_/.test(clip)) assert.equal(CS.paste.detect(html).source, "other", what);
+    }
+  }
+  // In larger text such a table grows, and only once.
+  const sized = `<div style="font-size:11.0pt">${bare}</div>`;
+  assert.deepEqual(tablesOf(bodyOf(paste(sized, { mode: "merge", target: { sizePt: 22 } }).html)), ["882", "480", "480"]);
+  // One sign alone, or a width that does not agree.
+  for (const cell of ['width=200 style="width:150.0pt;padding:4px"', 'width=200 style="width:100.0pt;padding:0cm 5.4pt"', 'width=200 style="width:200px;padding:0cm 5.4pt"',
+    'width=200 style="padding:0cm 5.4pt"', 'style="width:150.0pt;padding:0cm 5.4pt"', 'width=200 style="width:150.0pt;padding:5.4pt"', 'width=200 style="width:150.0pt;padding:0 15.4pt"']) {
+    assert.equal(CS.paste.detect(`<table><tr><td ${cell}>x</td></tr></table>`).source, "other", cell);
+  }
+  assert.equal(CS.paste.detect('<table title="x_MsoNormalTable"><tr><td>x_Mso</td></tr></table>').source, "other");
 });
 
 // One line for each item: its text, its mark, how many lists it stands in and its left margin.
@@ -486,6 +523,78 @@ test("a list directly in a list, without an item before it, keeps its marks and 
   const colors = (style, inner = "") => [...bodyOf(paste(`<ol><li style="${style}">one</li></ol><ol><ul type="circle"><li style="${inner}">a</li></ul></ol>`).html).querySelectorAll("li")].map(colorOf);
   assert.deepEqual(colors("color:#c00000"), ["#c00000", null]);
   assert.deepEqual(colors("color:#c00000", "color:#1f497d"), ["#c00000", "#1f497d"]);
+});
+
+test("a list item keeps a margin in em, rem or %", () => {
+  const margins = (html, options) => {
+    const { html: result, warnings } = paste(html, options);
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(CS.out.lintHtml(result, { window }), [], html);
+    return [...bodyOf(result).querySelectorAll("li")].map((li) => ["top", "right", "bottom", "left"].map((side) => styleOf(li).get(`margin-${side}`) ?? "-").join(" "));
+  };
+  const lifted = (style) => `<ol><ul type="circle"><li style="${style}">a</li></ul></ol>`, plain = (style) => `<ul><li style="${style}">a</li></ul>`;
+  for (const [html, want] of [
+    [plain("margin-left:2em"), "0pt - 0pt 24pt"], [lifted("margin-left:2em"), "0pt - 0pt 60pt"],
+    [plain("margin:.5em 0 .5em 2em"), "6pt 0pt 6pt 24pt"], [plain("font-size:20pt;margin-left:2rem"), "0pt - 0pt 24pt"],
+    [plain("font-size:20pt;margin-left:2em"), "0pt - 0pt 40pt"],
+    [`<div style="font-size:10pt">${plain("margin-left:2em")}</div>`, "0pt - 0pt 20pt"],
+    ['<ol><li>one</li></ol><ol start="2"><ul type="circle"><li style="margin-left:1em">a</li></ul></ol>', ["0pt - 0pt -", "0pt - 0pt 12pt"]],
+    // The one that counts, by the rules of a style sheet.
+    [plain("margin-left:10pt;margin-left:2em"), "0pt - 0pt 24pt"], [plain("margin-left:2em;margin-left:10pt"), "0pt - 0pt 10pt"],
+    [`<style>li{margin-left:2em}.a{margin-left:3em}</style><ul><li class="a">a</li></ul>`, "0pt - 0pt 36pt"],
+    [plain("margin-left:-2em"), "0pt - 0pt 0pt"], [lifted("margin-left:-2em"), "0pt - 0pt 36pt"],
+    // The place is not known.
+    [plain("margin-left:5%"), "0pt - 0pt -"], [lifted("margin-left:5%"), "0pt - 0pt 36pt"],
+  ]) for (const mode of ["keep", "merge"]) assert.deepEqual(margins(html, { mode }), [want].flat(), html);
+  // 700 px are 525 pt, less 30 pt for each list around the item.
+  for (const [html, want] of [[plain("margin-left:10%"), "0pt - 0pt 49.5pt"], [lifted("margin-left:10%"), "0pt - 0pt 82.5pt"],
+    [`<table><tr><td>${plain("margin-left:10%")}</td></tr></table>`, "0pt - 0pt -"]]) {
+    for (const mode of ["keep", "merge"]) assert.deepEqual(margins(html, { mode, target: { roomPx: 700 } }), [want], html);
+  }
+  // Other elements are read as before.
+  assert.equal(paste('<p style="margin-left:2em">x</p>').html, "<p>x</p>");
+  assert.match(paste('<style>p{margin-left:10pt}</style><p style="margin-left:2em">x</p>').html, /margin-left: 10pt/);
+  assert.equal(CS.paste.fallback({ html: plain("margin-left:2em") }, { window }).html.includes("em"), false);
+  // The Reading part hands match() the declarations of an element as they are, and gets them back so.
+  const { match } = CS.paste.officeCss.compile("p, li { color: red; margin-top: 1em }");
+  for (const tag of ["p", "li"]) assert.deepEqual([...match(tag, [], false, [["margin-left", "2em", false]])], [["color", "#ff0000"], ["margin-left", "2em"]]);
+  assert.deepEqual(CS.paste.officeCss.expand("margin", "2em 0"), [["margin-right", "0pt"], ["margin-left", "0pt"]]);
+});
+
+test("a list after a coloured item does not take its colour", () => {
+  const colors = (html, options) => {
+    const { html: result, warnings } = paste(html, options);
+    assert.deepEqual(warnings, []);
+    assert.deepEqual(CS.out.lintHtml(result, { window }), [], html);
+    const body = bodyOf(result);
+    assert.equal(CS.list.read(body).valid, true);
+    const walker = body.ownerDocument.createTreeWalker(body, 4), found = [];
+    while (walker.nextNode()) if (walker.currentNode.data.trim()) found.push(`${walker.currentNode.data.trim()} ${colorOf(walker.currentNode.parentElement)}`);
+    return found.join(", ");
+  };
+  const red = "color:#c00000";
+  const word = (level, style, text) => `<p class=MsoListParagraph style='${style}mso-list:l0 level${level} lfo1'><span style='mso-list:Ignore'>${level === 1 ? "1." : "a."}&nbsp;</span>${text}</p>`;
+  for (const [html, want] of [
+    [`<ol><li>one</li><li style="${red}">two</li><ul><li>a</li></ul><li>three</li></ol>`, "one null, two #c00000, a null, three null"],
+    [`<ol><li style="${red}"><b>two</b> x<p>y</p>z</li><ul><li>a</li></ul></ol>`, "two #c00000, x #c00000, y #c00000, z #c00000, a null"],
+    [`<ol><li style="${red}">two</li><ul type="disc"><li>a</li></ul><ol type="a"><li>b</li></ol></ol>`, "two #c00000, a null, b null"],
+    // A list that stands in the item in the clip has its colour, also when another one joins it.
+    [`<ol><li style="${red}">two<ul><li>own</li></ul></li><ul><li>a</li></ul></ol>`, "two #c00000, own #c00000, a null"],
+    [`<ol><li style="${red}">two<ul><li>own</li></ul></li></ol>`, "two #c00000, own #c00000"],
+    // Word's black is the colour of the message.
+    [WORD(`<ol><li class=MsoNormal style="${red}">two</li><ul><li class=MsoNormal style="color:black">a</li></ul></ol>`), "two #c00000, a null"],
+    [WORD(word(1, `${red};`, "two") + word(2, "", "a") + word(2, "color:black;", "b")), "two #c00000, a null, b null"],
+    // A colour around the lists is said on the inner one.
+    [`<ol style="color:#1f497d"><li style="${red}">two</li><ul><li>a</li></ul></ol>`, "two #c00000, a #1f497d"],
+    [`<ol><li style="${red}">two</li><ul><li style="color:#008000">a</li></ul></ol>`, "two #c00000, a #008000"],
+  ]) assert.equal(colors(html), want, html);
+  // The number keeps the colour wherever the list has one of its own.
+  const [li] = bodyOf(paste(`<ol><li style="${red}">two</li><ul><li style="color:#008000">a</li></ul></ol>`).html).querySelectorAll("li");
+  assert.equal(styleOf(li).get("color"), "#c00000");
+  // Light text goes nowhere without its fill.
+  const { html } = paste('<ol><li style="color:white;background:navy">two</li><ul><li>a</li></ul></ol>');
+  assert.match(html, /<span style="color: #ffffff; background-color: #000080">two<\/span>/);
+  assert.equal(colors(`<ol><li style="${red}">two</li><ul><li>a</li></ul></ol>`, { mode: "merge", target: TARGET }), "two #1f497d, a #1f497d");
 });
 
 test("merge: a table grows no wider than its place, and its columns keep their shares", async () => {

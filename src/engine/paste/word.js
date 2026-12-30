@@ -146,10 +146,10 @@
   // table style; where both are gone, the cells tell. A mail can hold other tables besides: those of a
   // web page or of another program.
   function isWordTable(table, styles) {
-    if (hasWordClass(table)) return true;
+    if (CS.paste.isWordTableClass(table.getAttribute("class") || "")) return true;
     const own = (what) => [...table.querySelectorAll(what)].filter((element) => element.closest("table") === table);
     return [table, ...own("tr")].some((element) => [...styles.of(element).keys()].some((name) => name.startsWith("mso-yfti-")))
-      || own("td, th").some((cell) => CS.paste.isWordCell(cell.getAttribute("style") || ""));
+      || own("td, th").some((cell) => CS.paste.isWordCell(cell.getAttribute("style") || "", cell.getAttribute("width")));
   }
 
   // Whether an element of a clip that names no program was written by Word: by its class, its place in a

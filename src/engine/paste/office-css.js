@@ -83,8 +83,13 @@
     return [t[0], t[1] ?? t[0], t[2] ?? t[0], t[3] ?? t[1] ?? t[0]];
   }
 
-  function spacing(name, value, out) {
-    if (KEYWORD.test(value)) {
+  // A margin counted from the size of the text or the width of the place. inline() asks for it (relative)
+  // and gives it in pt for a list item; everywhere else it is left out.
+  const RELATIVE = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))(em|rem|%)$/i;
+  const isRelative = ([name, value]) => name.startsWith("margin-") && RELATIVE.test(value);
+
+  function spacing(name, value, out, relative) {
+    if (KEYWORD.test(value) || (relative && isRelative([name, value]))) {
       out.push([name, value.toLowerCase()]);
       return;
     }
@@ -182,15 +187,15 @@
 
   // One declaration as a list of [name, value] in the forms the output rules want.
   // A value that cannot be used gives an empty list.
-  function expand(name, value) {
+  function expand(name, value, relative = false) {
     const out = [];
     if (name.startsWith("mso-")) {
       out.push([name, value]);
     } else if (name === "margin" || name === "padding") {
       const four = fourSides(value);
-      if (four) SIDES.forEach((side, i) => spacing(`${name}-${side}`, four[i], out));
+      if (four) SIDES.forEach((side, i) => spacing(`${name}-${side}`, four[i], out, relative));
     } else if (/^(margin|padding)-(top|right|bottom|left)$/.test(name) || name === "text-indent") {
-      spacing(name, value, out);
+      spacing(name, value, out, relative);
     } else if (name === "font") {
       fontShorthand(value, out);
     } else if (name === "background") {
@@ -230,8 +235,8 @@
   }
 
   // [name, value, important] for every longhand, the important ones last: they win.
-  function expandAll(decls) {
-    const pairs = decls.flatMap((d) => expand(d.name, d.value).map((pair) => [...pair, d.important]));
+  function expandAll(decls, relative) {
+    const pairs = decls.flatMap((d) => expand(d.name, d.value, relative).map((pair) => [...pair, d.important]));
     return pairs.some((pair) => pair[2])
       ? [...pairs.filter((pair) => !pair[2]), ...pairs.filter((pair) => pair[2])] : pairs;
   }
@@ -310,7 +315,7 @@
     const read = (text) => {
       let entries = cache.get(text);
       if (!entries) {
-        entries = expandAll(CS.cssText.parseDecls(text));
+        entries = expandAll(CS.cssText.parseDecls(text), true);
         cache.set(text, entries);
       }
       return entries;
@@ -321,7 +326,7 @@
         let map = maps.get(element);
         if (!map) {
           map = new Map();
-          apply(map, read(element.getAttribute("style") || ""));
+          apply(map, read(element.getAttribute("style") || "").filter((pair) => !isRelative(pair)));
           maps.set(element, map);
         }
         return map;
@@ -339,13 +344,13 @@
   }
 
   // Rules in the order they apply: by specificity, then as written.
-  function compile(styleText) {
+  function compile(styleText, relative = false) {
     const byTag = new Map();
     const byClass = new Map();
     let order = 0;
     for (const rule of CS.cssText.parseRules(styleText)) {
       if (!rule.selectors) continue;
-      const pairs = expandAll(rule.decls);
+      const pairs = expandAll(rule.decls, relative);
       for (const selector of rule.selectors) {
         const linked = /^(a(?:\.[\w-]+)*):link$/i.exec(selector);
         const simple = CS.cssText.matchSimple(linked ? linked[1] : selector);
@@ -377,6 +382,7 @@
         .sort((a, b) => a.rank - b.rank || a.order - b.order)
         .map((r) => r.pairs);
       layers.push(own);
+      if (relative && tag !== "li") layers.forEach((pairs, i) => { layers[i] = pairs.some(isRelative) ? pairs.filter((pair) => !isRelative(pair)) : pairs; });
       for (const pairs of layers) apply(map, pairs);
       for (const pairs of layers) apply(map, pairs.filter((pair) => pair[2]));
       return map;
@@ -384,9 +390,39 @@
     return { match };
   }
 
-  // Cascades styleText over every element under root into the styles object.
-  function inline(root, styleText, styles) {
-    const rules = compile(styleText);
+  const ROOT_PT = 12; // the text size of a browser
+  const LIST_PT = 30; // the indent that it gives each list
+
+  // The margins of a list item that are counted from something, in pt: em from the size of its text, rem from
+  // that of a page, % from the width that the lists around it leave of the place. Without a known width, as
+  // also in a table or a quote, a margin in % is left out.
+  function absoluteMargins(item, root, styles, roomPx) {
+    const map = styles.of(item);
+    const up = function* () { for (let node = item; node && node !== root; node = node.parentElement) yield node; };
+    for (const [name, value] of [...map]) {
+      if (!isRelative([name, value])) continue;
+      const [, number, unit] = RELATIVE.exec(value);
+      let whole = ROOT_PT;
+      if (unit === "em") {
+        for (const node of up()) {
+          const size = CS.cssText.toPt(styles.of(node).get("font-size") ?? "");
+          if (size === null) continue;
+          whole = size;
+          break;
+        }
+      } else if (unit === "%") {
+        const lists = [...up()].filter((node) => node.matches("ul, ol")).length;
+        whole = roomPx > 0 && !item.closest("table, blockquote") ? Math.max(0, roomPx * 0.75 - lists * LIST_PT) / 100 : null;
+      }
+      if (whole === null) map.delete(name);
+      else map.set(name, CS.cssText.fmtPt(Number(number) * whole));
+    }
+  }
+
+  // Cascades styleText over every element under root into the styles object. roomPx: the width of the
+  // place that the clip goes to, when it is known.
+  function inline(root, styleText, styles, roomPx) {
+    const rules = compile(styleText, true);
     const cache = new Map();
     for (const element of root.querySelectorAll("*")) {
       const tag = element.localName;
@@ -400,6 +436,7 @@
         cache.set(key, base);
       }
       styles.set(element, new Map(base));
+      if (tag === "li") absoluteMargins(element, root, styles, roomPx);
     }
     return rules;
   }
