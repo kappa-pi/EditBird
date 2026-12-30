@@ -245,6 +245,18 @@ test("outdent moves an item behind the one that holds its list", () => {
   assert.equal(two.querySelectorAll("li")[1].querySelector("ul").textContent, "c");
 });
 
+test("indent gives a new list the kind it is asked for, where there is none to join", () => {
+  const typed = (type, html = "<ol><li>a</li><li>b</li></ol>") => {
+    const root = copy(html);
+    assert.equal(L.indent([item(root, "b")], { typeOf: (li) => (li === item(root, "b") ? type : null) }).ok, true);
+    return shape(root);
+  };
+  assert.equal(typed({ kind: "bullet", style: "circle" }), typed({ kind: "bullet", style: "circle" }, "<ol><li>a<ul type=\"circle\" style=\"list-style-type: circle\"></ul></li><li>b</li></ol>"));
+  assert.match(typed({ kind: "bullet", style: "circle" }), /ul:circle/);
+  assert.equal(typed({ kind: "bullet", style: "decimal" }), typed(null), "a style that does not fit its kind is not taken");
+  assert.equal(typed(undefined), typed(null));
+});
+
 test("repair joins what is no item to the item beside it, and no number changes", () => {
   const stray = copy("<ol><li>a</li> text <b>bold</b><li>c</li><br><li>d</li></ol>");
   L.repair(stray);

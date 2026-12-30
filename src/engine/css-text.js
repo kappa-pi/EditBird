@@ -233,12 +233,14 @@
     return blocks;
   }
 
-  function parseRules(cssText) {
+  // isOpen(prelude): a block of rules ("@media ...") whose rules are read too, in their place.
+  function parseRules(cssText, isOpen = () => false) {
     const rules = [];
     for (const { prelude, body } of blocksOf(cssText)) {
       if (prelude.startsWith("@")) {
         const list = /^@list (.+)$/i.exec(prelude);
         if (list) rules.push({ atList: list[1], decls: parseDecls(body) });
+        else if (isOpen(prelude)) rules.push(...parseRules(body, isOpen));
       } else if (prelude) {
         rules.push({ selectors: splitValue(prelude, ","), decls: parseDecls(body) });
       }
@@ -249,12 +251,15 @@
   // The rules in the blocks "@scope { ... }", as the mail program writes the style sheet of a message
   // that it quotes. null when a block names a scope of its own: that one is not read. "<!--" and "-->" are
   // nothing in a sheet, but in a block they belong to the next rule, and the mail program leaves that one out.
+  // The rules for every screen count; one with a condition ("and (max-width: ...)") depends on the reader.
+  const onScreen = (prelude) => /^@media\b/i.test(prelude)
+    && splitValue(prelude.slice("@media".length), ",").some((query) => /^(only\s+)?(screen|all)$/i.test(query.trim()));
   function scopedRules(cssText) {
     const MARKER = "\u0001";
     const scopes = blocksOf(cssText, MARKER).map(({ prelude, body }) => ({ prelude: prelude.replaceAll(MARKER, "").trim(), body }))
       .filter(({ prelude }) => /^@scope\b/i.test(prelude));
     return scopes.some(({ prelude }) => prelude.length > "@scope".length) ? null
-      : scopes.flatMap(({ body }) => parseRules(body)).filter(({ selectors }) => !selectors?.some((s) => s.includes(MARKER)));
+      : scopes.flatMap(({ body }) => parseRules(body, onScreen)).filter(({ selectors }) => !selectors?.some((s) => s.includes(MARKER)));
   }
 
   // tag, .class, tag.class, tag.a.b. Anything else is null.

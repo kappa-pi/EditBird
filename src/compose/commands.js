@@ -38,13 +38,14 @@
   }
 
   // Runs a command on the selection: once on every part of it that is the writer's own, each its own
-  // undo step; of several ranges (Ctrl and drag) the last first.
+  // undo step; of several ranges (Ctrl and drag) the last first. many: the command takes several parts in one
+  // go, so one step does where no quote lies between them; it answers "parts" when it cannot after all.
   // once: an insertion, made at the last part or cell only. whole: the command takes the
   // whole message, not the selection. notice "fence": the selection also covers a quote, a forwarded message or a signature,
   // which stays as it is; "block-format": the format at the caret is that of the whole block, and nothing was
   // written. A failure after the first part gives the steps made before it.
   //   command.run(args, {range, cells, parts}) -> {ok, steps, error}
-  //     range   the part, a live Range; null for a cell selection
+  //     range   the part, a live Range, or a list of them for a command with "many"; null for a cell selection
   //     cells   the selected table cells, or null
   //     begun   what command.begin(ranges) gave: called once, with all parts or cells as ranges, before
   //             anything is changed, for a command that must do the same to each
@@ -66,6 +67,10 @@
       const ownOf = (now, [i, j]) => CS.island.own(document, CS.sel.rangeOf([now[i][0], now[i][1], now[j][2], now[j][3]]));
       const all = list.flatMap((pair) => ownOf(ranges, pair).ranges);
       const shared = { cells: null, begun: all.length ? command.begin?.(all) : null };
+      if (command.many && all.length > 1 && !all.some((range) => range.collapsed) && !holdsFence(hullOf(all))) {
+        const joined = command.run(args, { ...shared, range: all });
+        if (joined.ok || !APART.has(joined.error)) return joined;
+      }
       let failed = all.length ? null : "fence", any = false, notice = null;
       for (const pair of list.reverse()) {
         const now = CS.sel.current().ranges; // a change makes new nodes
@@ -86,6 +91,19 @@
       console.error(e);
       return fail("exception", steps);
     }
+  }
+
+  // Errors of several parts in one go after which each is tried alone: nothing has been changed.
+  const APART = new Set(["parts", "fence", "no-block", "not-together", "not-applied", "hidden-style"]);
+  // From the start of the first to the end of the last of these ranges, which follow each other.
+  const hullOf = (ranges) => {
+    const hull = ranges[0].cloneRange(), last = ranges.at(-1);
+    hull.setEnd(last.endContainer, last.endOffset);
+    return hull;
+  };
+  function holdsFence(range) {
+    const own = CS.island.own(document, range);
+    return own.crossed || own.ranges.length !== 1;
   }
 
   // The cells of a table cell selection (one range around each cell), or null.
@@ -178,16 +196,20 @@
         });
       }));
     }
-    const target = targetOf(range);
+    const ranges = [range].flat(), target = targetOf(hullOf(ranges));
     if (!target) return fail("fence");
     let { first, last, content } = target;
     if (content && concerns && concerns(first)) content = false;
     const root = first.parentNode, start = CS.char.offsetOf(root, root, Array.prototype.indexOf.call(root.childNodes, first));
-    const from = Math.max(0, CS.char.offsetOf(root, range.startContainer, range.startOffset) - start);
-    const to = CS.char.offsetOf(root, range.endContainer, range.endOffset) - start;
-    if (to <= from || !range.toString()) return done(0); // nothing but pictures or line breaks
-    const edit = plan(root, start, from, to, CS.island.run(first, last));
-    return outcome(CS.door.replace([first, last], (view) => { edit(view); }, { content, units: true }));
+    const edits = [];
+    for (const part of ranges) {
+      const from = Math.max(0, CS.char.offsetOf(root, part.startContainer, part.startOffset) - start);
+      const to = CS.char.offsetOf(root, part.endContainer, part.endOffset) - start;
+      // the last part goes first: the places of the others stay right
+      if (to > from && part.toString()) edits.unshift(plan(root, start, from, to, CS.island.run(first, last)));
+    }
+    if (!edits.length) return done(0); // nothing but pictures or line breaks
+    return outcome(CS.door.replace([first, last], (view) => { for (const edit of edits) edit(view); }, { content, units: true }));
   }
 
   // ---- the toggles ----
@@ -208,6 +230,7 @@
   for (const name of ["bold", "italic", "underline", "strike", "sub", "sup"]) {
     register(`font.${name}`, {
       level: "B",
+      many: true,
       begin: (ranges) => (ranges[0].collapsed ? null : CS.state.has(ranges, name)),
       run(args, { range, cells, begun }) {
         if (range && range.collapsed) return toggleAtCaret(name, range);
@@ -249,6 +272,7 @@
 
   register("font.size", {
     level: "B",
+    many: true,
     run({ pt }, { range, cells }) {
       if (!Number.isFinite(pt) || pt < 1 || pt > 400) return fail("bad-argument");
       return setProp(range, cells, "font-size", CS.cssText.fmtPt(pt));
@@ -259,6 +283,7 @@
   const isFontName = (name) => typeof name === "string" && /[^\s"'\\;:{}<>(),]/.test(name);
   register("font.name", {
     level: "B",
+    many: true,
     run({ name }, { range, cells }) {
       if (!isFontName(name)) return fail("bad-argument");
       return setProp(range, cells, "font-family", CS.out.fontStack(name));
@@ -269,6 +294,7 @@
   for (const [id, prop, none] of [["font.color", "color", "auto"], ["font.highlight", "background-color", "none"]]) {
     register(id, {
       level: "B",
+      many: true,
       run({ color }, { range, cells }) {
         if (color === none) return dropProp(range, cells, prop);
         if (typeof color !== "string" || !HEX.test(color)) return fail("bad-argument");
@@ -300,6 +326,7 @@
   for (const [id, up] of [["font.grow", true], ["font.shrink", false]]) {
     register(id, {
       level: "B",
+      many: true,
       run(args, { range, cells }) {
         if (range && range.collapsed) {
           const target = targetOf(range);
@@ -315,6 +342,7 @@
 
   register("font.clear", {
     level: "B",
+    many: true,
     run(args, { range, cells }) {
       if (range && range.collapsed) {
         const target = targetOf(range);
@@ -336,6 +364,7 @@
   // Letter case changes the text alone: at a caret that of the word there.
   register("font.case", {
     level: "B",
+    many: true,
     run({ mode }, { range, cells }) {
       if (!["upper", "lower", "sentence", "title", "toggle"].includes(mode)) return fail("bad-argument");
       const text = range && range.collapsed ? wordRange(range) : range;
@@ -361,7 +390,7 @@
   // shown[i] = {wrapped, top, bottom, left, align} says how block i looked. A line that became a paragraph
   // has no margins, so that it looks as before. check(shown) gives an error or nothing.
   function onBlocks(range, cells, edit, check) {
-    const ranges = cells ? cells.map(rangeIn) : [range];
+    const ranges = cells ? cells.map(rangeIn) : [range].flat();
     // blocks, and lines of loose text (arrays of nodes) that become paragraphs
     const found = ranges.flatMap((r) => CS.para.paragraphsIn(document.body, r)).filter((p) => Array.isArray(p) || !p.querySelector(CS.island.FENCE));
     if (!found.length) return fail("no-block");
@@ -394,8 +423,9 @@
   // caret the whole paragraph. Nothing is written instead: what shows then is the reader's own look.
   register("format.clearAll", {
     level: "C",
+    many: true,
     run(args, { range, cells }) {
-      const ranges = cells ? cells.map(rangeIn) : [range];
+      const ranges = cells ? cells.map(rangeIn) : [range].flat();
       const found = ranges.flatMap((r) => CS.para.paragraphsIn(document.body, r));
       const nodes = found.flat();
       if (!nodes.length) return fail("no-block");
@@ -431,6 +461,7 @@
 
   register("para.space", {
     level: "C",
+    many: true,
     run({ beforePt, afterPt }, { range, cells }) {
       const valid = (v) => Number.isFinite(v) && v >= 0 && v <= 400;
       if (!valid(beforePt) || !valid(afterPt)) return fail("bad-argument");
@@ -441,6 +472,7 @@
   // Nothing is written when every paragraph shows the alignment already.
   register("para.align", {
     level: "C",
+    many: true,
     run({ value }, { range, cells }) {
       if (!["left", "center", "right", "justify"].includes(value)) return fail("bad-argument");
       return onBlocks(range, cells, (blocks, shown) => {
@@ -452,6 +484,7 @@
 
   register("para.lineSpacing", {
     level: "C",
+    many: true,
     run(args, { range, cells }) {
       const spacing = CS.para.lineSpacing(args);
       if (!spacing) return fail("bad-argument");
@@ -471,6 +504,7 @@
   // A negative first line (hanging) needs a left margin at least as large.
   register("para.indent", {
     level: "C",
+    many: true,
     run({ leftPt, rightPt, firstLinePt }, { range, cells }) {
       const given = [leftPt, rightPt, firstLinePt].filter((v) => v !== undefined);
       const bad = !given.length || !given.every((v) => Number.isFinite(v) && Math.abs(v) <= 1000)
@@ -494,6 +528,7 @@
   for (const [id, step] of [["para.indentMore", INDENT_STEP], ["para.indentLess", -INDENT_STEP]]) {
     register(id, {
       level: "C",
+      many: true,
       run: (args, { range, cells }) => onBlocks(range, cells, (blocks, shown) => {
         let changed = false;
         blocks.forEach((el, i) => {
@@ -628,7 +663,51 @@
   // What came of a command that no panel sent: the button of the add-on says it.
   const say = (result) => send({ cs: "report", result }).catch((e) => console.error(e));
 
+  // ---- a selected table that is deleted ----
+
+  // A table on the right stands in a block of its own for Word (CS.table.seat), which goes with it
+  // (compose/table-window.js). Here the two cases in which the editor would leave a right-aligned line all
+  // the same: the block has an id, or it holds other tables too. In a quote or a signature the editor does
+  // what it does by itself.
+  let isPassed = false; // the editor's own command below asks here once more
+  function deleteTable(table) {
+    const holder = table.parentNode;
+    if (!holder?.isConnected || CS.door.replace(holder, (view, map) => { map(table).remove(); }).ok) return;
+    const at = Array.prototype.indexOf.call(holder.childNodes, table);
+    if (at < 0) return;
+    getSelection().setBaseAndExtent(holder, at, holder, at + 1);
+    isPassed = true;
+    try {
+      document.execCommand("delete");
+    } finally {
+      isPassed = false;
+    }
+  }
+  function beforeDelete(event) {
+    const selection = getSelection();
+    if (isPassed || !/^deleteContent/.test(event.inputType) || selection.rangeCount !== 1) return;
+    const { startContainer: holder, startOffset: at, endContainer, endOffset } = selection.getRangeAt(0);
+    const table = holder.childNodes[at];
+    if (endContainer !== holder || endOffset !== at + 1 || table?.nodeName !== "TABLE") return;
+    if (holder.nodeName !== "DIV" || !/^(left|right)$/i.test(holder.getAttribute("align") ?? "")) return;
+    if (CS.island.touchesFence(holder, holder)) return;
+    const others = [...holder.childNodes].filter((n) => n !== table && !CS.island.isWs(n));
+    if (others.length) {
+      if (!event.cancelable || others.some((n) => n.nodeName !== "TABLE")) return;
+      event.preventDefault();
+      setTimeout(() => deleteTable(table), 0); // the editor takes no command while it asks
+    } else if (holder.id && [...holder.attributes].every(({ name }) => /^(align|id|_moz.*)$/.test(name))) {
+      const place = Array.prototype.indexOf.call(holder.parentNode.childNodes, holder);
+      selection.setBaseAndExtent(holder.parentNode, place, holder.parentNode, place + 1);
+    }
+  }
+  // Once in a window, also when the scripts are put into it a second time.
+  if (typeof document !== "undefined" && !CS.deleteListening) {
+    CS.deleteListening = true;
+    document.addEventListener("beforeinput", beforeDelete, true);
+  }
+
   CS.commands = { register, run, send, say, isPlainText, setPlainText, has: (id) => registry.has(id), singleBlock, shownMargins };
   // For the commands that other files register.
-  CS.commands.tools = { fail, done, outcome, ownRuns, onBlocks, wordRange };
+  CS.commands.tools = { fail, done, outcome, ownRuns, onBlocks, wordRange, hullOf };
 })((globalThis.CS = globalThis.CS || {}));

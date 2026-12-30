@@ -165,8 +165,12 @@ test("the fix of a line spacing leaves what is written, and takes away a value t
 
 test("the fix of a line height in per cent keeps its weight, and takes the rule away that makes single lines of a number", () => {
   const { body, left } = fixAll('<p style="line-height: 115% !important; mso-line-height-rule: exactly; margin: 0pt">a <span style="font-size: 24pt">b</span></p>');
-  assert.equal(body.firstChild.getAttribute("style"), "line-height: 1.15 !important; margin: 0pt; mso-line-height-alt: 115%");
+  assert.equal(body.firstChild.getAttribute("style"), "line-height: 1.15 !important; margin: 0pt; mso-line-height-alt: 115% !important",
+    "Word reads the property of its own only with the same weight");
   assert.deepEqual(left, []);
+  // the rule for a line height that Word shows tighter
+  const word = fixAll('<p style="line-height: 1.15 !important; margin: 0pt">a <span style="font-size: 24pt">b</span></p>');
+  assert.equal(word.body.firstChild.getAttribute("style"), "line-height: 1.15 !important; margin: 0pt; mso-line-height-alt: 115% !important");
 });
 
 test("no fix where there is nothing to fix: exact spacing, a border that is not seen", () => {
@@ -193,7 +197,10 @@ test("a list mark, and a border that is not the same all round or has a colour t
   assert.deepEqual(report.items.map((i) => [i.id, i.fix, i.fenced]), [["box-on-cell", null, false], ["picture-border", null, false], ["list-marker", null, false],
     ["quote-style", { call: "CS.out.writeQuoteStyles", path: [], args: [], needs: "quote" }, false]]);
   assert.equal(report.counts.fenced, 2, "the rest of a quote is only counted");
-  for (const [border, has] of [["1pt solid rgba(255, 0, 0, 0.5)", true], ["1pt solid #ff000080", true], ["1pt solid", true], ["1pt solid hsl(0, 50%, 50%)", false], ["1pt solid var(--c)", false]]) {
+  for (const [border, has] of [["1pt solid rgba(255, 0, 0, 0.5)", true], ["1pt solid #ff000080", true], ["1pt solid", true], ["1pt solid hsl(0, 50%, 50%)", false], ["1pt solid var(--c)", false],
+    // the border is drawn in one look: none is offered where the sides differ
+    ["1pt solid #ff0000; border-color: #ff0000 #00ff00", false], ["1pt solid #ff0000; border-width: 1pt 3pt", false], ["1pt solid #ff0000; border-style: solid dashed", false],
+    ["1pt solid #ff0000; border-color: #f00 red", true], ["1pt solid #ff0000; border-width: 3pt 4px", true], ["1pt solid; border-color: red blue; border: 1pt solid red", true]]) {
     const [item] = R.build(bodyOf(`<p><img src="cid:a@example.com" width="9" height="9" style="border: ${border}"></p>`)).items.filter((i) => i.id === "picture-border");
     assert.equal(!!item.fix, has, border);
   }
@@ -236,7 +243,10 @@ test("the rules of a quote's sheet begin below the element that holds it, which 
     return [quote.getAttribute("style"), ...[...quote.querySelectorAll("p, li")].map((n) => n.getAttribute("style"))];
   };
   assert.deepEqual(fixed("*{margin:0;padding:0} blockquote{border-left:3pt solid #ff0000} blockquote p{color:#111111} p{color:#222222} & p{color:#333333}"),
-    ["margin: 0pt", "margin: 0; padding: 0; color: #222222"]);
+    ["margin: 0pt", "margin: 0; padding: 0; color: #333333"], "& has no weight, the later rule wins");
+  assert.deepEqual(fixed("&{color:#111111} & p{color:#222222} p{color:#333333} :scope p{font-weight:bold} p{font-weight:normal}"), ["color: #111111; margin: 0pt", "color: #333333; font-weight: bold"]);
+  // a block for the screen counts in its place, one for the printer or with a condition does not
+  assert.deepEqual(fixed("p{color:#111111} @media screen{p{color:#222222;margin:0}} p{margin:1pt} @media print{p{color:#333333}} @media (min-width:9px){p{color:#444444}}"), ["margin: 0pt", "color: #222222; margin: 1pt"]);
   assert.deepEqual(fixed("p{direction:rtl}"), ["margin: 0pt", "direction: rtl"]);
   assert.deepEqual(fixed(":scope{color:#111111} :scope > p{color:#222222} > p{font-weight:bold}"), ["color: #111111; margin: 0pt", "font-weight: bold; color: #222222"]);
   // the colours of the system are Word's own
@@ -252,7 +262,7 @@ test("every quote and forwarded message is written by one fix, the signature by 
     + `<blockquote type="cite"><style>@scope { p { color: #333333 } }</style><p>x</p></blockquote>`);
   assert.deepEqual(report.items.filter((i) => i.id === "quote-style").map((i) => [i.path, i.fix.path]), [[[1, 0], []]]);
   assert.deepEqual([...body.querySelectorAll("p")].map((n) => n.getAttribute("style")), [null, "color: #222222", "color: #333333"]);
-  assert.deepEqual(left, ["quote-style", "inline-only"], "that of the signature stays, without a fix");
+  assert.deepEqual(left, ["inline-only"], "that of the signature stays, named as what it is");
 });
 
 test("the style sheets of quotes are read once for a report", () => {
@@ -264,12 +274,47 @@ test("the style sheets of quotes are read once for a report", () => {
   assert.equal(sheets.length, 2);
 });
 
-test("the style sheet in a signature of one's own, or with a scope that is not read, has no fix", () => {
-  for (const html of ['<div class="moz-signature"><style>@scope { p { color: red } }</style><p>x</p></div>',
-    '<blockquote type="cite"><style>@scope (.k) { p { color: red } }</style><p>x</p></blockquote>']) {
-    const [item] = R.build(bodyOf(`<p>a</p>${html}`)).items.filter((i) => i.id === "quote-style");
-    assert.equal(item.fix, null, html);
-  }
+test("a quote's style sheet with a scope that is not read has no fix; that of a signature is no quote's", () => {
+  const itemsOf = (html) => R.build(bodyOf(`<p>a</p>${html}`)).items.map((i) => [i.id, i.fix]);
+  assert.deepEqual(itemsOf('<blockquote type="cite"><style>@scope (.k) { p { color: red } }</style><p>x</p></blockquote>'), [["quote-style", null]]);
+  const signature = '<div class="moz-signature"><style>@scope { p { color: red } }</style><p>x</p></div>';
+  assert.deepEqual(itemsOf(signature), [["inline-only", null]]);
+  assert.deepEqual(itemsOf(`<blockquote type="cite">${signature}</blockquote>`).map(([id]) => id), ["quote-style"], "one in a quote goes with it");
+});
+
+test("the fix of a quote hides in Word what its sheet hides, and gives a picture its border", () => {
+  const { body, left } = fixAll('<p>mine</p><blockquote type="cite"><style>@scope { .h { visibility: hidden } .h b { visibility: visible } img { border: 0 } img.k { border: 1pt solid #ff0000 } }</style>'
+    + '<p class="h">x <b>y</b> <i style="visibility: visible">z</i></p><p><img class="k" src="cid:a@example.com" width="9"><img src="cid:b@example.com" width="9"></p></blockquote>');
+  assert.deepEqual([...body.querySelectorAll("blockquote p, b, i, img")].map((n) => n.getAttribute("style")),
+    ["visibility: hidden; mso-hide: all", "visibility: visible; mso-hide: none", "visibility: visible", null, "border: 1pt solid #ff0000", null]);
+  assert.deepEqual(left, []);
+});
+
+test("the fix of a quote gives a picture the border that is seen, in whatever order its sheet says it", () => {
+  const styleOf = (css, attributes = "") => {
+    const { body } = fixAll(`<p>mine</p><blockquote type="cite"><style>@scope { ${css} }</style><p>x <img src="cid:a@example.com" width="9"${attributes}></p></blockquote>`);
+    return body.querySelector("img").getAttribute("style");
+  };
+  const red = "2px solid #ff0000", RED = "1.5pt solid #ff0000";
+  for (const [css, want, attributes] of [
+    // what comes last takes away or draws
+    [`img{border-top:${red}} img{border:0}`, null], [`img{border:0} img{border-top:${red}}`, `border: 0; border-top: ${RED}`],
+    [`img{border-left:${red}} img{border:none}`, null], [`img{border:none} img{border-left:${red}}`, `border: none; border-left: ${RED}`],
+    [`img{border:${red}} img{border-style:none}`, null], [`img{border-style:none} img{border:${red}}`, `border-style: none; border: ${RED}`],
+    [`img{border:${red}} img{border-width:0}`, null], [`img{border-width:0} img{border:${red}}`, `border-width: 0; border: ${RED}`],
+    [`img{border:${red}} img{border:initial}`, null], [`img{border-top:${red}} img{border:unset}`, null],
+    // on one side
+    [`img{border:${red}} img{border-top:0}`, `border: ${RED}; border-top: 0`], [`img{border-top:0} img{border:${red}}`, `border-top: 0; border: ${RED}`],
+    [`img{border:${red}} img{border-style:none solid}`, `border: ${RED}; border-style: none solid`],
+    // "important" goes before the order
+    [`img{border-top:${red} !important} img{border:0}`, `border: 0; border-top: ${RED}`], [`img{border:0 !important} img{border-top:${red}}`, null],
+    // none was there, none is written; a width alone draws none
+    ["img{border:0}", null], ["img{border:0} img{border-width:3px}", null],
+    // beside what the picture says itself
+    ["img{border:0}", "border: 0", ' border="1"'], ["img{border-width:initial}", "border-width: medium", ' border="1"'], ["img{border:0}", "border: 1pt solid #0000ff", ' style="border: 1pt solid #0000ff"'],
+    ["img{border:0 !important}", "vertical-align: top; border: 0", ' style="border: 1pt solid #0000ff; vertical-align: top"'],
+    [`img{border-top:${red}}`, "border: 0", ' style="border: 0"'],
+  ]) assert.equal(styleOf(css, attributes), want, css + (attributes ?? ""));
 });
 
 test("the border of a picture is drawn in by the caller, and what he sends is checked", () => {

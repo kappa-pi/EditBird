@@ -212,7 +212,17 @@
   }
 
   // Whether the border is the same on all sides, as far as the style says.
-  const isEven = (img) => !CS.cssText.parseDecls(img.getAttribute("style") || "").some(({ name }) => /^border-(top|right|bottom|left)(-(width|style|color))?$/.test(name));
+  function isEven(img) {
+    const same = { width: true, style: true, color: true }, { colorOnWhite, toPt } = CS.cssText;
+    for (const { name, value } of CS.cssText.parseDecls(img.getAttribute("style") || "")) {
+      const [is, side, , part] = /^border(-(?:top|right|bottom|left))?(-(width|style|color))?$/.exec(name) ?? [];
+      if (!is) continue;
+      if (side) return false;
+      if (part) same[part] = new Set(CS.cssText.splitValue(value).map((t) => (part === "color" ? colorOnWhite(t) : toPt(t)) ?? t.toLowerCase())).size <= 1;
+      else Object.assign(same, { width: true, style: true, color: true }); // "border" says all of them anew
+    }
+    return same.width && same.style && same.color;
+  }
 
   // Whether the colour the style names for the border can be read; one that names none is black.
   function isColorRead(img) {

@@ -187,6 +187,30 @@ async function suite() {
   await key("Tab with items selected", ol(items("a", "bb", "cc")), range("bb", "cc"), "Tab", {}, ol(li("a" + made("ol", "lower-alpha", items("bb", "cc")))));
   await key("Shift+Tab goes a level out", ol(li("a" + ol(li("b")))), caret("b", 0), "Tab", { Shift: true }, ol(items("a", "b")));
   await key("Shift+Tab on the first level leaves the list", ol(items("a", "b")), caret("b", 0), "Tab", { Shift: true }, ol(li("a")) + p("b"));
+  // A list pasted from elsewhere mixes kinds: an item that goes out and comes back finds the one it had.
+  await step("out and in again", async () => {
+    const CIRCLE = made("ul", "circle", items("bb", "cc")), mixed = ol(li("a" + CIRCLE) + li("d")), out = ol(li("a") + items("bb", "cc") + li("d"));
+    for (const [name, select, go] of [["the commands", range("bb", "cc"), (id) => run(id)], ["Tab", range("bb", "cc"), (id) => pressKey(win, "Tab", id === "list.outdent" ? { Shift: true } : {})]]) {
+      load(mixed);
+      select();
+      await go("list.outdent");
+      await sleep(80);
+      t.ok(`out and in again, ${name}: out`, b.innerHTML === out, b.innerHTML);
+      await go("list.indent");
+      await sleep(80);
+      t.ok(`out and in again, ${name}: the circles are back`, b.innerHTML === mixed && steps() === 2, [b.innerHTML, steps()]);
+    }
+    load(ol(li("a" + made("ul", "square", li("bb" + made("ul", "circle", li("cc")))))));
+    const deep = b.innerHTML;
+    caretAt(d, "cc", 1);
+    for (const id of ["list.outdent", "list.outdent", "list.indent", "list.indent"]) { await run(id); await sleep(40); }
+    t.ok("two levels out and in again: both kinds are back", b.innerHTML === deep, sdiff(deep, b.innerHTML));
+    load(out);
+    range("bb", "cc")();
+    await run("list.indent");
+    await sleep(40);
+    t.ok("items that were never deeper follow the list they are in", b.innerHTML === ol(li("a" + made("ol", "lower-alpha", items("bb", "cc"))) + li("d")), b.innerHTML);
+  });
   await step("Tab on the first item", async () => {
     load(ul(items("a", "b")));
     caretAt(d, "a", 0);

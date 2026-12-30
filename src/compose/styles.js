@@ -108,7 +108,28 @@
     return Array.isArray(block) ? at - CS.char.offsetOf(root, root, Array.prototype.indexOf.call(root.childNodes, block[0])) : at;
   }
 
+  // The same on several parts of the text. A line of loose text becomes a paragraph and loses its line
+  // break, after which the selection behind it cannot be counted out: then each part goes alone.
+  function characterStyles(def, set, ranges) {
+    const parts = ranges.map((range) => ({ range, found: blocksAt([range]) })).filter(({ found }) => found.length).reverse();
+    if (!parts.length) return fail("no-block");
+    if (parts.some(({ found }) => found.some(Array.isArray))) return fail("parts");
+    const nodes = parts.toReversed().flatMap(({ found }) => found.flat());
+    const where = CS.island.of(document, rangeRound(nodes[0], nodes[nodes.length - 1]));
+    if (!where.ok) return fail("fence");
+    const jobs = parts.map(({ range, found }) => ({
+      found, from: unitsIn(found[0], range.startContainer, range.startOffset), to: unitsIn(found[found.length - 1], range.endContainer, range.endOffset),
+    }));
+    return outcome(CS.door.replace(where.target, (view, map) => {
+      for (const { found, from, to } of jobs) {
+        if (!CS.style.apply(found.map(map), def, { set, from, to }).ok) return false;
+      }
+      return undefined;
+    }, { units: true }));
+  }
+
   function characterStyle(def, set, range, cells) {
+    if (Array.isArray(range)) return characterStyles(def, set, range);
     const text = cells || !range.collapsed ? range : wordRange(range);
     if (!cells && !text) return done(0);
     const found = blocksAt(cells ? cells.map(rangeIn) : [text]);
@@ -128,6 +149,7 @@
 
   register("style.apply", {
     level: "B",
+    many: true,
     run({ id }, { range, cells }) {
       const set = styleSet(), def = set.find((d) => d.id === id);
       if (!def) return fail("bad-argument");
@@ -138,6 +160,7 @@
 
   register("style.clear", {
     level: "B",
+    many: true,
     run(args, { range, cells }) {
       const set = styleSet();
       return paragraphStyle(range, cells, (blocks) => asNormal(CS.style.clear(blocks, { set }), set));
@@ -342,22 +365,27 @@
 
   register("box.apply", {
     level: "C",
+    many: true,
     run(args, { range, cells }) {
       if (!CS.box.validate(args)) return fail("bad-argument");
-      const found = blocksAt(cells ? cells.map(rangeIn) : [range]);
+      // several parts of the text get a box each, selected cells one
+      const groups = Array.isArray(range) ? range.map((part) => blocksAt([part])).filter((group) => group.length)
+        : [blocksAt(cells ? cells.map(rangeIn) : [range])];
+      const found = groups.flat();
       if (!found.length) return fail("no-block");
       const units = unitsOf(found), last = units[units.length - 1];
-      const font = CS.state.fontAt(units[0].parentNode);
+      const fonts = groups.map((group) => CS.state.fontAt(unitsOf(group)[0].parentNode));
       // at the very end of the message an empty paragraph follows the box, for the text after it
       const atEnd = last.parentNode === document.body && onlyFiller(last.nextSibling);
       let refused = null;
       const rep = onUnits(found, (view, map) => {
         const before = view.innerHTML;
-        const copies = found.map((b) => (Array.isArray(b) ? b.map(map) : map(b)));
-        const result = CS.box.apply(copies, args, { font });
-        if (!result.ok) {
-          refused = result.reason;
-          return false;
+        for (const [i, group] of groups.entries()) {
+          const result = CS.box.apply(group.map((b) => (Array.isArray(b) ? b.map(map) : map(b))), args, { font: fonts[i] });
+          if (!result.ok) {
+            refused = result.reason;
+            return false;
+          }
         }
         if (view.innerHTML === before) return false;
         if (atEnd) view.append(normalParagraph());
@@ -370,8 +398,9 @@
 
   register("box.clear", {
     level: "C",
+    many: true,
     run(args, { range, cells }) {
-      const found = blocksAt(cells ? cells.map(rangeIn) : [range]);
+      const found = blocksAt(cells ? cells.map(rangeIn) : [range].flat());
       const boxed = found.filter((b) => CS.box.boxOf(firstNode(b)));
       if (!boxed.length) return done(0);
       const boxes = unitsOf(boxed);

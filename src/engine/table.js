@@ -949,8 +949,6 @@
       } else for (const n of nodes) n.remove();
     }
   }
-  // A right-aligned block that holds more than the table puts it on the right for Word too.
-  const isInRight = (node) => CS.out.sideAround(node) === "right";
   // The text of a table keeps its side in the block it gets. In the editor and in Word it takes none over
   // from a block with text-align round the table; other mail programs may.
   function keepSide(table) {
@@ -1172,7 +1170,7 @@
   CS.table = {
     insertRow, insertColumn, deleteRows, deleteColumns, merge, split,
     shading, borders, columnWidth, tableWidth, distributeColumns, rowHeight,
-    headerRow, headerCell, position, place, seat, seatOf, isInRight, holdRows, clearSeat, plainFont, cellPadding, align, valign,
+    headerRow, headerCell, position, place, seat, seatOf, holdRows, clearSeat, plainFont, cellPadding, align, valign,
     preset, create, normalize,
     presets: () => [...PRESETS],
   };

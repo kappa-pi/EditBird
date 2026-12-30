@@ -391,9 +391,9 @@
   // ---- rows without text ----
   // The line height of a font by its size, as Word shows it; 1.15 for the others.
   const LINE_TIMES = { calibri: 1.22, aptos: 1.22, verdana: 1.21, tahoma: 1.2, "segoe ui": 1.33 };
-  // The height in pt of the line that text in an empty cell would have in Word.
-  function lineIn(cell) {
-    const inner = cell.querySelector("br")?.parentElement ?? cell, size = sizeAt(inner);
+  // The height in pt of the line that text in an element would have in Word.
+  function lineOf(inner) {
+    const size = sizeAt(inner);
     let font = null, line = null;
     for (let n = inner; n; n = n.parentElement) {
       const style = styleOf(n);
@@ -404,6 +404,34 @@
     const name = String(font ?? "").split(",")[0].replace(/["']/g, "").trim().toLowerCase();
     const single = size * (LINE_TIMES[name] ?? 1.15), [, times, unit] = /^(\d*\.?\d+)(%?)$/.exec(line ?? "") ?? [];
     return times ? single * (Number(times) / (unit ? 100 : 1)) : CS.cssText.toPt(line) || single;
+  }
+
+  // The height in pt that an empty cell shows between its paddings: its lines, and the margins its blocks
+  // name, of which the larger one counts where two meet.
+  function lineIn(cell) {
+    const marginOf = (el, side) => {
+      const { margin, [`margin-${side}`]: own } = Object.fromEntries(CS.cssText.parseDecls(styleOf(el)).map((d) => [d.name, d.value]));
+      const [top, , bottom = top] = CS.cssText.splitValue(margin ?? "");
+      const value = own ?? (side === "top" ? top : bottom), em = /^(\d*\.?\d+)em$/i.exec(value ?? "");
+      return Math.max(0, (em ? Number(em[1]) * sizeAt(el) : CS.cssText.toPt(value)) || 0);
+    };
+    let height = 0, space = 0, lines = 0;
+    const walk = (el) => {
+      for (const child of el.children) {
+        if (child.localName === "br") {
+          height += space + lineOf(el);
+          space = 0;
+          lines += 1;
+          continue;
+        }
+        const isBlock = !INLINE_TAGS.has(child.localName);
+        if (isBlock) space = Math.max(space, marginOf(child, "top"));
+        walk(child);
+        if (isBlock) space = Math.max(space, marginOf(child, "bottom"));
+      }
+    };
+    walk(cell);
+    return lines ? height + space : lineOf(cell);
   }
 
   // The rows of a table that show a line while writing but hold no text at all: Word shows only the
@@ -421,9 +449,11 @@
 
   // ---- the style sheet of a quoted message ----
   // What Word reads of a style. On inline elements it knows only what is said of letters.
-  const OF_LETTERS = /^(font-(family|size|style|weight|variant)|color|background-color|text-(decoration|transform)|letter-spacing|vertical-align)$/;
+  const OF_LETTERS = /^(font-(family|size|style|weight|variant)|visibility|color|background-color|text-(decoration|transform)|letter-spacing|vertical-align)$/;
   const OF_BLOCKS = /^(text-(align|indent)|direction|line-height|mso-line-height-rule|((margin|padding)(-(top|right|bottom|left))?)|border(-(top|right|bottom|left))?(-(width|style|color))?|list-style(-type)?|page-break-(before|after|inside))$/;
   const OF_TABLES = /^(border-(collapse|spacing)|width|height|white-space)$/;
+  // Word draws none, but other mail programs that drop the sheet do.
+  const OF_PICTURES = /^border(-(top|right|bottom|left))?(-(width|style|color))?$/;
   const UNSEEN = new Set(["style", "script", "meta", "title", "link", "base", "head", "template", "br"]);
   // A state that comes and goes, or a part that is no element.
   const FLEETING = /::|:(hover|active|focus|visited|target|before|after|first-l)/i;
@@ -434,6 +464,10 @@
 
   // The declarations that Word reads for one of a style sheet, in the form this add-on writes.
   function forWord(element, { name, value }) {
+    // a picture has no border of its own that a sheet could go back to
+    if (element.localName === "img" && OF_PICTURES.test(name) && /^(initial|unset|revert|revert-layer)$/i.test(value)) {
+      return [{ name, value: name.endsWith("-width") ? "medium" : name.endsWith("-color") ? "currentcolor" : "none" }];
+    }
     if (/\b(var|calc|env|min|max|clamp)\(/i.test(value) || /^(initial|unset|revert|revert-layer)$/i.test(value)) return [];
     if (name === "font") {
       return Object.entries(CS.cssText.fontParts(value)).filter(([, part]) => part !== "")
@@ -442,9 +476,12 @@
     // no address goes from the sheet into the text; the colour beside one does
     if (/\burl\(/i.test(value) && !name.startsWith("background")) return [];
     if (name === "display") return /^none$/i.test(value) ? [{ name, value: "none" }] : [];
+    // Word does not know visibility: it hides text by a property of its own
+    if (name === "visibility") return [{ name, value }, { name: "mso-hide", value: /^visible$/i.test(value) ? "none" : "all" }];
     const isInline = INLINE_TAGS.has(element.localName);
     const isRead = OF_LETTERS.test(name) || name === "background" || (!isInline && OF_BLOCKS.test(name))
-      || (OF_TABLES.test(name) && PX_SIZED.has(element.localName) && element.localName !== "img");
+      || (OF_TABLES.test(name) && PX_SIZED.has(element.localName) && element.localName !== "img")
+      || (OF_PICTURES.test(name) && element.localName === "img");
     if (!isRead) return [];
     const { colorOnWhite, fmtPt, splitValue, toPt } = CS.cssText;
     if (name === "background" || name === "background-color") {
@@ -480,17 +517,19 @@
   }
 
   // The elements that a rule in the block "@scope { }" of a style sheet formats, root being the element the
-  // sheet stands in: a selector starts below it, and only ":scope" is the element itself. One with "&", or
-  // one that names the scope further inside, is not read here: the mail program shows what it says, but the
-  // check neither names nor writes it.
+  // sheet stands in: a selector starts below it, unless it names that element itself, by ":scope" or by
+  // "&", which is the same with no weight (measured in Betterbird 153). One that names what stands round
+  // that element ("body :scope p") is not read: the fix works on a copy of the quote alone.
   function inScope(root, selector) {
-    const bare = selector.replace(/\\./g, "x").replace(/"[^"]*"|'[^']*'/g, "").replace(/\[[^\]]*\]/g, "[]").trim();
-    if (bare.includes("&")) return [];
-    if (!/:scope\b/i.test(bare)) return [...root.querySelectorAll(`:scope ${selector}`)];
-    const [, first, rest] = /^([^\s>+~]*)(.*)$/s.exec(bare);
-    if (!/^[\w-]*:scope/i.test(first) || /:scope\b/i.test(first.replace(/:scope/i, "") + rest)) return [];
-    if (rest.trim() !== "") return [...root.querySelectorAll(selector)];
-    return root.matches(selector) ? [root] : [];
+    let isNamed = false;
+    const full = selector.trim().replace(/\\.|"[^"]*"|'[^']*'|\[[^\]]*\]|&|:scope\b/gi, (part) => {
+      const isRoot = part === "&" || /^:scope$/i.test(part);
+      isNamed ||= isRoot;
+      return isRoot ? ":scope" : part;
+    });
+    if (!isNamed || /^[>+~]/.test(full)) return [...root.querySelectorAll(`:scope ${full}`)];
+    if (full.split(":scope").slice(0, -1).some((before) => /[\s>+~]/.test(before.split(/[(,]/).pop().trimStart()))) return [];
+    return [...(root.matches(full) ? [root] : []), ...root.querySelectorAll(full)];
   }
 
   // What the style sheets of quoted messages in `part` say of its elements and their own style does not:
@@ -536,9 +575,28 @@
     return styles;
   }
 
+  // The border that a picture shows on each side by its attribute and these declarations, "" for none.
+  function bordersOf(img, decls) {
+    const wide = parseInt(img.getAttribute("border"), 10) || 0, isOn = wide > 0;
+    const sides = ["top", "right", "bottom", "left"].map((side) => ({ side, width: isOn ? `${wide}px` : "medium", style: isOn ? "solid" : "none", color: "" }));
+    for (const { name, value } of [...decls.filter((d) => !d.important), ...decls.filter((d) => d.important)]) {
+      const [is, side, part] = /^border(?:-(top|right|bottom|left))?(?:-(width|style|color))?$/.exec(name) ?? [];
+      if (!is) continue;
+      const tokens = CS.cssText.splitValue(value.toLowerCase()), [t, r = t, b = t, l = r] = tokens;
+      const isStyle = (token) => BORDER_STYLES.test(token) || token === "inherit";
+      const isWidth = (token) => /^(thin|medium|thick|[+-]?\.?\d.*)$/.test(token);
+      // the short form says all three anew
+      const all = part ? null : { style: tokens.find(isStyle) ?? "none", width: tokens.find(isWidth) ?? "medium", color: tokens.find((x) => !isStyle(x) && !isWidth(x)) ?? "" };
+      sides.forEach((s, i) => {
+        if (!side || side === s.side) Object.assign(s, all ?? { [part]: side ? t : [t, r, b, l][i] });
+      });
+    }
+    return sides.map(({ width, style, color }) => (/^(none|hidden)$/.test(style) || ZERO.test(width) ? "" : `${width} ${style} ${color}`));
+  }
+
   // The style of an element with the declarations of style sheets worked in; null when it says them.
   function withSheet(element, given) {
-    const own = CS.cssText.parseDecls(styleOf(element));
+    let own = CS.cssText.parseDecls(styleOf(element));
     const says = (name, isImportant) => own.some((d) => d.name === name && (!isImportant || d.important));
     given.sort((a, b) => {
       const at = a.rank.findIndex((n, i) => n !== b.rank[i]);
@@ -554,7 +612,19 @@
         last.set(name, { name, value, important: decl.important });
       }
     }
-    const sheet = [...last.values()].filter((d) => !says(d.name, d.important));
+    let sheet = [...last.values()].filter((d) => !says(d.name === "mso-hide" ? "visibility" : d.name, d.important));
+    if (element.localName === "img" && sheet.some(({ name }) => OF_PICTURES.test(name))) {
+      // what counts is the border seen in the end: "border: 0" of a sheet for every picture says nothing new,
+      // but it takes away what stands before it
+      const isOther = ({ name }) => !OF_PICTURES.test(name);
+      const was = bordersOf(element, own), said = (d) => ({ ...d, important: false });
+      const seen = bordersOf(element, [...sheet.filter((d) => !d.important), ...own, ...sheet.filter((d) => d.important).map(said)]);
+      if (seen.every((border, i) => border === was[i])) sheet = sheet.filter(isOther);
+      else if (!seen.some(Boolean)) {
+        own = own.filter(isOther);
+        sheet = [...sheet.filter(isOther), { name: "border", value: "0", important: true }];
+      }
+    }
     const ahead = sheet.filter((d) => !d.important), behind = sheet.filter((d) => d.important);
     if (!ahead.length && behind.every((d) => own.some((o) => o.name === d.name && o.value === d.value))) return null;
     const kept = own.filter((o) => !behind.some((d) => d.name === o.name));
@@ -731,11 +801,9 @@
       // The mail program confines the style sheet of a message it quotes to the quote. This is said
       // also where quotes are left out: the writer sends the quote, and it was shown to him as it was.
       if (quotes && element.localName === "style" && /@scope\b/i.test(element.textContent) && element.closest(FENCED)) {
-        const part = outerFence(element), loss = lossOf(part);
-        if (loss !== 0) {
-          report(element, "quote-style", "warn", "Word does not read @scope: the quote loses its style sheet",
-            { isWritable: loss > 0 && !part.matches(".moz-signature") });
-        }
+        // The signature is no quote: its style sheet is named there as any other ("inline-only").
+        const part = outerFence(element), loss = part.matches(".moz-signature") ? 0 : lossOf(part);
+        if (loss !== 0) report(element, "quote-style", "warn", "Word does not read @scope: the quote loses its style sheet", { isWritable: loss > 0 });
       }
       if (skipFenced && element.closest(FENCED)) continue;
       checkElement(element, classes, (rule, severity, message) => {

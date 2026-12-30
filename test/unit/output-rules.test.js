@@ -271,13 +271,16 @@ test("what Word shows of a line spacing, a table, a list and a picture border", 
       ["<blockquote type=\"cite\"><style>@scope { p { color: #ff0000 } }</style><p style=\"color: #00ff00\">x</p></blockquote>", 0],
       ["<blockquote type=\"cite\"><style>@scope { p { box-shadow: none } a:hover { color: #ff0000 } }</style><p>x <a>y</a></p></blockquote>", 0],
       ["<blockquote type=\"cite\"><style>@scope (.k) { p { box-shadow: none } }</style><p>x</p></blockquote>", 1],
-      // the element that holds the sheet is not in its scope, nor is a selector with "&"; what stands outside does not count
-      ...["blockquote { color: #ff0000 }", "body p { color: #ff0000 }", "blockquote p { color: #ff0000 }", "& p { color: #ff0000 }", "p & { color: #ff0000 }", "div :scope { color: #ff0000 }", ".x p { color: #ff0000 }"]
+      // the element that holds the sheet is not in its scope; what stands outside does not count
+      ...["blockquote { color: #ff0000 }", "body p { color: #ff0000 }", "blockquote p { color: #ff0000 }", "body :scope p { color: #ff0000 }", "p:not(body &, i) { color: #ff0000 }", "p & { color: #ff0000 }", "div :scope { color: #ff0000 }", ".x p { color: #ff0000 }"]
         .map((rule) => [`<div class="x"><blockquote type="cite"><style>@scope { ${rule} }</style><p>x</p></blockquote></div>`, 0]),
-      ...[":scope { color: #ff0000 }", ":scope > p { color: #ff0000 }", "> p { color: #ff0000 }", "p:not([a='&']) { color: #ff0000 }"]
+      ...[":scope { color: #ff0000 }", ":scope > p { color: #ff0000 }", "> p { color: #ff0000 }", "p:not([a='&']) { color: #ff0000 }",
+        "& { color: #ff0000 }", "& p { color: #ff0000 }", "&[type] p { color: #ff0000 }", ":is(:scope) p { color: #ff0000 }", "p:not(& b) { color: #ff0000 }",
+        "@media screen { p { color: #ff0000 } }", "@media print, only screen { p { color: #ff0000 } }", "@media all { <!-- b { color: #ff0000 } p { color: #ff0000 } }"]
         .map((rule) => [`<blockquote type="cite"><style>@scope { ${rule} }</style><p>x</p></blockquote>`, 1]),
       // no element of the quote has a rule; the rule behind "<!--" or "-->" in a scope is left out by the mail program
-      ...["<!-- .k { color: #ff0000 } -->", "<!-- p { color: #ff0000 } -->", "--> p { color: #ff0000 }", "<!-- /* a */ p, p.k { color: #ff0000 } -->"]
+      ...["@media print { p { color: #ff0000 } }", "@media screen and (max-width: 9px) { p { color: #ff0000 } }", "@media not screen { p { color: #ff0000 } }", "@media all { <!-- p { color: #ff0000 } }",
+        "<!-- @media screen { p { color: #ff0000 } } -->", "<!-- .k { color: #ff0000 } -->", "<!-- p { color: #ff0000 } -->", "--> p { color: #ff0000 }", "<!-- /* a */ p, p.k { color: #ff0000 } -->"]
         .map((rule) => [`<blockquote type="cite"><style>@scope { ${rule} }</style><p>x</p></blockquote>`, 0]),
       ...["<!-- @font-face { font-family: X } p { color: #ff0000 } -->", "<!-- a { color: #ff0000 } p { color: #ff0000 } -->"]
         .map((rule) => [`<blockquote type="cite"><style><!-- @scope { ${rule} } --></style><p>x</p></blockquote>`, 1]),

@@ -172,16 +172,20 @@
     if (id === "row-empty") return CS.table ? fix("CS.table.holdRows", element, found) : null;
     if (id === "table-side" || id === "table-held") return CS.table ? fix("CS.table.seat", element, found) : null;
     if (id === "cell-own-font") return CS.table ? fix("CS.table.plainFont", element.closest("table"), found, [sizeOf?.(element.closest("table")) ?? null]) : null;
-    if (id === "line-height-word") {
-      return styleFix(found, { "mso-line-height-alt": CS.cssText.wordLineOf(element.getAttribute("style") || "") });
-    }
+    // Word takes an "important" line height before the property that is meant for it, unless that one is too.
+    const isFirst = () => declsOf(element).findLast((d) => d.name === "line-height")?.important;
+    const forWord = (style) => {
+      const alt = CS.cssText.wordLineOf(style);
+      return { "mso-line-height-alt": alt && isFirst() ? `${alt} !important` : alt };
+    };
+    if (id === "line-height-word") return styleFix(found, forWord(element.getAttribute("style") || ""));
     if (id === "line-height-percent") {
       const style = element.getAttribute("style") || "";
       const line = { "line-height": String(Number((parseFloat(CS.cssText.lineHeightOf(style)) / 100).toFixed(4))) };
-      if (CS.cssText.parseDecls(style).findLast((d) => d.name === "line-height")?.important) line["line-height"] += " !important";
+      if (isFirst()) line["line-height"] += " !important";
       // "exactly" beside a line height without a unit makes single lines in Word
       if (/^exactly$/i.test(CS.cssText.getProp(style, "mso-line-height-rule") ?? "")) line["mso-line-height-rule"] = null;
-      return styleFix(found, { ...line, "mso-line-height-alt": CS.cssText.wordLineOf(CS.cssText.setProps(style, line)) });
+      return styleFix(found, { ...line, ...forWord(CS.cssText.setProps(style, line)) });
     }
     if (id === "line-height-exact") return styleFix(found, { "mso-line-height-rule": "exactly" });
     return Object.hasOwn(REWRITES, id) ? rewriteFix(id, found) : null;

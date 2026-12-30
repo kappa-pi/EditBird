@@ -341,7 +341,7 @@ test("two tables in one right-aligned block stay in it, and each says where its 
   assert.equal(CS.out.lintTree(holder).filter((f) => f.rule === "table-side").length, 0);
   // a copy of the table alone does not show the block
   const alone = tableOf(`<section>${right}</section>`);
-  assert.deepEqual([T.isInRight(tables[0]), T.isInRight(alone), T.seat(alone, { around: CS.out.sideAround(tables[0]) }) === alone, T.seat(alone).nodeName], [true, false, true, "DIV"]);
+  assert.deepEqual([T.seat(alone, { around: CS.out.sideAround(tables[0]) }) === alone, T.seat(alone).nodeName], [true, "DIV"]);
 });
 
 test("a table on the left of a block that is centred or right-aligned gets a block for Word, whatever says the side", () => {
@@ -368,6 +368,17 @@ test("a row without text gets the height of a line, on the cells that are its ow
   assert.deepEqual([...table.querySelectorAll("td")].map((c) => [c.getAttribute("height"), M.getStyle(c, "height"), c.innerHTML]),
     [[null, null, "a"], [null, null, "b"], ["18", "18px", "<br>"], [null, null, ""], [null, null, ""]]);
   assert.equal(T.holdRows(table).ok, false, "nothing is left to do");
+});
+
+test("the height of a row without text counts its lines and the margins of its paragraphs", () => {
+  // a line of 12 pt Arial is 18 px; margins that meet count once, the larger one
+  for (const [inside, px] of [["<p><br></p>", 18], ['<p style="margin: 6pt 0pt"><br></p>', 34], ['<p style="margin-top: 0pt; margin-bottom: 12pt"><br></p>', 34], ['<p style="margin: 6pt 0pt 12pt"><br></p>', 42],
+    ['<p style="margin: 6pt 0pt"><br></p><p style="margin: 6pt 0pt"><br></p>', 61], ['<div style="margin: 10pt 0pt"><p style="margin: 6pt 0pt"><br></p></div>', 45], ['<p style="margin: 1em 0pt -5pt"><br></p>', 34],
+    ["<br><br>", 37], ['<p style="margin: 6pt 0pt; font-size: 24pt"><br></p>', 53]]) {
+    const table = tableOf(`<table style="font: 12pt Arial, sans-serif"><tbody><tr><td>${inside}</td></tr></tbody></table>`);
+    assert.equal(T.holdRows(table).ok, true, inside);
+    assert.equal(M.getStyle(table.querySelector("td"), "height"), `${px}px`, inside);
+  }
 });
 
 test("a table that only the block round it puts on the right stays there until it is moved", () => {

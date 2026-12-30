@@ -157,8 +157,8 @@
   const NOTICES = [["fence", "fence"], ["kept", "painter-kept"], ["style-set", "painter-style-set"], ["no-word", "painter-no-word"]];
 
   function paint(format, range, cells) {
-    const ranges = cells ? cells.map(contentsOf) : [range];
-    const island = islandOf(format, ranges[0], cells);
+    const ranges = cells ? cells.map(contentsOf) : [range].flat();
+    const island = islandOf(format, cells ? ranges[0] : CS.commands.tools.hullOf(ranges), cells);
     if (!island) return fail("fence");
     const { target, content } = island;
     const first = Array.isArray(target) ? target[0] : target;
@@ -182,7 +182,8 @@
         margins: (block) => ({ topPt: spaceOf(block), bottomPt: spaceOf(block) }),
       };
       let changed = false;
-      for (const [startNode, startOffset, endNode, endOffset] of places) {
+      // parts of the text from the last to the first: the places of the others stay right
+      for (const [startNode, startOffset, endNode, endOffset] of cells ? places : places.reverse()) {
         const result = CS.painter.apply(view, { startNode, startOffset, endNode, endOffset }, format, options);
         if (!result || !Array.isArray(result.warnings)) {
           refused = true;
@@ -227,6 +228,7 @@
   });
   CS.commands.register("painter.apply", {
     level: "C",
+    many: true,
     run({ format } = {}, { range, cells }) {
       const checked = format ? CS.painter.validate(format) : null;
       const wanted = checked ? (checked.ok ? checked.format : null) : picked;

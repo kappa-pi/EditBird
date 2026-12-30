@@ -83,7 +83,7 @@
     range.selectNodeContents(cell);
     return range;
   };
-  const rangesOf = ({ range, cells }) => (cells ? cells.map(rangeIn) : [range]);
+  const rangesOf = ({ range, cells }) => (cells ? cells.map(rangeIn) : [range].flat());
 
   // The range from the first to the last of these nodes.
   function around(nodes) {
@@ -184,6 +184,7 @@
   for (const [id, kind] of [["list.bullets", "bullet"], ["list.numbers", "number"]]) {
     register(id, {
       level: "C",
+      many: true,
       // one direction for every part of the selection: off when all of it is such a list already
       begin(ranges) {
         const { items, paras } = picked(ranges);
@@ -203,6 +204,7 @@
 
   register("list.type", {
     level: "C",
+    many: true,
     run({ style } = {}, context) {
       const kind = CS.list.kindOfStyle(style);
       if (!kind) return fail("bad-argument");
@@ -222,12 +224,43 @@
     });
   };
 
-  for (const [id, call] of [["list.indent", "indent"], ["list.outdent", "outdent"]]) {
-    register(id, { level: "C", run: (args, context) => onItems(context, (copies) => CS.list[call](copies)) });
+  // An item that went a level up and comes back finds the kind of list it had there, such as the bullets
+  // below a number of a pasted list: what it left, by the item, the last one last. Any other change of
+  // the list makes new items, which know nothing of it.
+  const left = new WeakMap();
+  const pickedIn = () => picked(CS.sel.current().ranges.map(CS.sel.rangeOf)).items;
+  // known: what is to be known of the items afterwards. The command keeps the selection, so they are
+  // the items there.
+  function leave(result, known) {
+    const items = result.ok && result.steps ? pickedIn() : [];
+    if (items.length === known.length) items.forEach((item, i) => { if (known[i].length) left.set(item, known[i]); });
+    return result;
   }
+
+  register("list.outdent", {
+    level: "C",
+    many: true,
+    run(args, context) {
+      const known = picked(rangesOf(context)).items.map((item) => {
+        const list = item.parentNode;
+        return depthOf(list) > 1 ? [...(left.get(item) ?? []), { kind: list.nodeName === "OL" ? "number" : "bullet", style: styleOf(list) }] : [];
+      });
+      return leave(onItems(context, (copies) => CS.list.outdent(copies)), known);
+    },
+  });
+  register("list.indent", {
+    level: "C",
+    many: true,
+    run(args, context) {
+      const known = picked(rangesOf(context)).items.map((item) => left.get(item) ?? []);
+      return leave(onItems(context, (copies) => CS.list.indent(copies, { typeOf: (copy) => known[copies.indexOf(copy)]?.at(-1) })),
+        known.map((types) => types.slice(0, -1)));
+    },
+  });
 
   register("list.scheme", {
     level: "C",
+    many: true,
     run({ scheme } = {}, context) {
       if (!CS.list.schemes().includes(scheme)) return fail("bad-argument");
       return onItems(context, (copies) => {
@@ -375,6 +408,7 @@
 
   register("legal.apply", {
     level: "C",
+    many: true,
     run({ level, scheme } = {}, context) {
       const chosen = legalPicked(context);
       if (!chosen.length) return fail("no-block");
@@ -384,6 +418,7 @@
 
   register("legal.level", {
     level: "C",
+    many: true,
     run({ by } = {}, context) {
       if (by !== 1 && by !== -1) return fail("bad-argument");
       const chosen = numberedPicked(context);
@@ -394,6 +429,7 @@
 
   register("legal.remove", {
     level: "C",
+    many: true,
     run(args, context) {
       const chosen = numberedPicked(context);
       if (!chosen.length) return fail("not-legal");

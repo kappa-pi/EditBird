@@ -302,6 +302,144 @@ async function suite() {
     t.ok("font.strike caret twice is off again", html(win) === "<p>aQwbc</p>", html(win));
   });
 
+  // Several ranges (Ctrl and drag): one step, the text between them stays; a quote between them makes two.
+  await step("several ranges", async () => {
+    const win = await freshWin(), d = editorDoc(win), b = d.body, s = d.defaultView.getSelection();
+    const pick = (...texts) => {
+      s.removeAllRanges();
+      for (const text of texts) {
+        const r = d.createRange();
+        r.setStart(...at(d, text, 0));
+        r.setEnd(...at(d, text, text.length));
+        s.addRange(r);
+      }
+    };
+    const shown = () => [...Array(s.rangeCount).keys()].map((i) => s.getRangeAt(i).toString()).join("|");
+    const own = "<p>alpha one</p><p>beta two</p><table><tbody><tr><td>cell</td></tr></tbody></table><p>gamma three</p>", quote = "<blockquote type=\"cite\"><p>quoted</p></blockquote>";
+    for (const [id, args] of [["font.bold"], ["font.size", { pt: 20 }], ["font.color", { color: "#ff0000" }], ["font.case", { mode: "upper" }], ["para.space", { beforePt: 3, afterPt: 3 }], ["para.align", { value: "center" }],
+      ["para.lineSpacing", { multiple: 1.5 }], ["para.indentMore"], ["style.apply", { id: "heading1" }], ["style.apply", { id: "emphasis" }], ["box.apply", { fill: "#ffff00" }], ["list.bullets"], ["legal.apply", { level: 1 }]]) {
+      b.innerHTML = own;
+      clearUndo(win);
+      pick("alpha", "gamma");
+      const r = await run(win, id, args ?? {});
+      await sleep(40);
+      const after = html(win), n = steps(win), now = shown(), name = `${id} ${args?.id ?? ""} on two ranges`;
+      t.ok(name + ": one step", r.ok && r.steps === 1 && n === 1, [r, n]);
+      t.ok(name + ": what lies between stays, the selection too", after.includes(own.slice(own.indexOf("<p>beta"), own.indexOf("<p>gamma"))) && /^alpha.*gamma/i.test(now.replace("|", " ")) && s.rangeCount === 2, [now, after]);
+      await undo(win);
+      t.ok(name + ": undo", html(win) === own, sdiff(own, html(win)));
+    }
+    b.innerHTML = own.replace("<p>beta", quote + "<p>beta");
+    clearUndo(win);
+    pick("alpha", "gamma");
+    const r = await run(win, "font.bold");
+    t.ok("two ranges with a quote between: a step each, the quote stays", r.ok && r.steps === 2 && steps(win) === 2 && html(win).includes(quote), [r, html(win)]);
+  });
+
+  // A selected table that is deleted takes a right-aligned block with an id along, and leaves no line among others.
+  await step("a deleted table on the right", async () => {
+    const win = await freshWin(), d = editorDoc(win), b = d.body;
+    const T = (x) => `<table border="1" width="100"><tbody><tr><td>${x}</td></tr></tbody></table>`;
+    for (const [name, inside, pickAt, want] of [
+      ["block with an id", `<div align="right" id="k">${T("a")}</div>`, 0, "<p>before</p><br><p>after</p>"],
+      ["first of two", `<div align="right">${T("a")}${T("b")}</div>`, 0, `<p>before</p><div align="right">${T("b")}</div><p>after</p>`],
+      ["second of two", `<div align="right">${T("a")}${T("b")}</div>`, 1, `<p>before</p><div align="right">${T("a")}</div><p>after</p>`],
+    ]) {
+      for (const key of ["Delete", "Backspace"]) {
+        const before = `<p>before</p>${inside}<p>after</p>`;
+        win.focus();
+        b.innerHTML = before;
+        clearUndo(win);
+        d.defaultView.getSelection().setBaseAndExtent(b.children[1], pickAt, b.children[1], pickAt + 1);
+        pressKey(win, key);
+        await sleep(100);
+        t.ok(`${key}, ${name}: no line is left`, html(win) === want, html(win));
+        t.ok(`${key}, ${name}: one step`, steps(win) === 1, steps(win));
+        await undo(win);
+        t.ok(`${key}, ${name}: undo`, html(win) === before, html(win));
+      }
+    }
+  });
+
+  // Delete and Backspace on, before, between and behind right-aligned tables: the editor is asked once, never again
+  // and again, the caret stays where the writer puts it, one undo brings the start back. In a quote or a signature
+  // the editor does what it does by itself.
+  await step("Delete and Backspace at tables on the right", async () => {
+    const win = await freshWin(), d = editorDoc(win), b = d.body, s = d.defaultView.getSelection();
+    const T = (x) => `<table border="1" width="100"><tbody><tr><td>${x}</td></tr></tbody></table>`;
+    const seat = (inside) => `<div align="right">${inside}</div>`, both = T("a") + T("b");
+    const count = () => b.querySelectorAll("table").length;
+    for (const [where, wrap] of [["own text", (x) => x], ["quote", (x) => `<blockquote type="cite">${x}</blockquote>`],
+      ["signature", (x) => `<div class="moz-signature">${x}</div>`], ["forwarded message", (x) => `<div class="moz-forward-container">${x}</div>`],
+      ["quote in the second table", (x) => x.replace("<td>b", "<td><blockquote type=\"cite\">q</blockquote>b")]]) {
+      const page = (inside) => `<p>before</p>${wrap(seat(inside))}<p>after</p>`, start = page(both);
+      const line = where === "own text" ? "" : "<br>"; // the line that the editor leaves
+      let asked = 0;
+      const press = async (pick, key) => {
+        win.focus();
+        b.innerHTML = start;
+        clearUndo(win);
+        pick(b.querySelector("div[align]"));
+        asked = 0;
+        const seen = () => { asked++; };
+        d.addEventListener("beforeinput", seen, false);
+        pressKey(win, key);
+        await sleep(150);
+        d.removeEventListener("beforeinput", seen, false);
+      };
+      for (const key of ["Delete", "Backspace"]) {
+        for (const [i, left, typed] of [[0, line + T("b"), "Z" + T("b")], [1, T("a") + line, T("a") + "Z"]]) {
+          const name = `${where}, ${key} on table ${i + 1} of 2`, pick = (h) => s.setBaseAndExtent(h, i, h, i + 1);
+          await press(pick, key);
+          t.ok(`${name}: it is gone`, html(win) === page(left), html(win));
+          t.ok(`${name}: asked once`, asked === (where === "own text" ? 2 : 1), asked); // the door's own insert is the second
+          t.ok(`${name}: one step`, steps(win) === 1, steps(win));
+          await undo(win);
+          t.ok(`${name}: undo`, html(win) === start, html(win));
+          await press(pick, key);
+          typeText(win, "Z");
+          await sleep(50);
+          t.ok(`${name}: a letter goes where it was`, html(win) === page(typed), html(win));
+          await press(pick, key);
+          s.collapse(...at(d, "after", 2));
+          await sleep(150);
+          typeText(win, "Z");
+          await sleep(50);
+          t.ok(`${name}: the caret can go elsewhere`, html(win) === page(left).replace("after", "afZter"), html(win));
+        }
+        const places = [["before the tables", (h) => s.collapse(h, 0)], ["between the tables", (h) => s.collapse(h, 1)], ["behind the tables", (h) => s.collapse(h, 2)],
+          key === "Delete" ? ["at the end of the text before", () => s.collapse(...at(d, "before", 6))] : ["at the start of the text behind", () => s.collapse(...at(d, "after", 0))]];
+        for (const [place, pick] of places) {
+          const name = `${where}, ${key} ${place}`;
+          await press(pick, key);
+          const n = steps(win);
+          t.ok(`${name}: asked once, both tables stay`, asked === 1 && count() === 2 && n <= 1, [asked, n, html(win)]);
+          // Backspace changes nothing here, nor does Delete in the text before
+          t.ok(`${name}: what is not deleted stays`, n === 1 || html(win) === start, html(win));
+          if (n) await undo(win);
+          t.ok(`${name}: undo`, html(win) === start, html(win));
+          await press(pick, key);
+          const pressed = b.textContent;
+          typeText(win, "Z");
+          await sleep(50);
+          t.ok(`${name}: a letter is added, nothing goes`, count() === 2 && b.textContent.split("Z").length === 2 && b.textContent.replace("Z", "") === pressed, html(win));
+        }
+      }
+    }
+    // the door cannot change the block: the editor deletes the table, once
+    b.innerHTML = `<p>before</p>${seat(both)}<p>after</p>`;
+    clearUndo(win);
+    await csEval(win, "CS.door.kept = CS.door.replace; CS.door.replace = () => ({ ok: false, error: \"not-applied\" });");
+    let asked = 0;
+    d.addEventListener("beforeinput", () => { asked++; }, false);
+    s.setBaseAndExtent(b.children[1], 0, b.children[1], 1);
+    pressKey(win, "Delete");
+    await sleep(300);
+    await csEval(win, "CS.door.replace = CS.door.kept; delete CS.door.kept;");
+    t.ok("without the door: the editor deletes it, asked twice", html(win) === `<p>before</p>${seat(`<br>${T("b")}`)}<p>after</p>` && asked === 2, [asked, html(win)]);
+    t.ok("without the door: one step", steps(win) === 1, steps(win));
+  });
+
   // a table cell selection (one range around each cell): only those cells change
   await step("cell selection", async () => {
     const win = await freshWin(), d = editorDoc(win), b = d.body;

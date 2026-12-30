@@ -479,8 +479,9 @@
     return node !== null;
   }
 
-  // Each item goes into a list at the end of the item before it.
-  function indent(items) {
+  // Each item goes into a list at the end of the item before it. typeOf(item): the { kind, style } that a
+  // new list for it is to have, or nothing for that of its level.
+  function indent(items, { typeOf } = {}) {
     const list = chosen(items);
     if (!list) return fail("selection");
     if (!list.every((item) => isValid(topOf(item.parentElement)))) return fail("invalid-tree");
@@ -500,7 +501,9 @@
       const holder = run[0].previousElementSibling;
       let target = lastList(holder);
       if (!target) {
-        target = create(from.ownerDocument, { kind: kindOf(from), style: styleBelow(from) });
+        const wanted = typeOf?.(run[0]);
+        const type = wanted && fits(wanted.kind, wanted.style) ? wanted : { kind: kindOf(from), style: styleBelow(from) };
+        target = create(from.ownerDocument, type);
         holder.append(target);
       }
       const oldStyle = styleOf(from);

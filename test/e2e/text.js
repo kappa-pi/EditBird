@@ -116,8 +116,8 @@ async function suite() {
     };
     const fixture = P("one two three") + P("four five");
     for (const [name, words, id, args, count, want] of [
-      ["colour", ["one", "three", "five"], "font.color", { color: "#ff0000" }, 3, P(red("one") + " two " + red("three")) + P("four " + red("five"))],
-      ["bold", ["one", "five"], "font.bold", {}, 2, P("<b>one</b> two three") + P("four <b>five</b>")],
+      ["colour", ["one", "three", "five"], "font.color", { color: "#ff0000" }, 1, P(red("one") + " two " + red("three")) + P("four " + red("five"))],
+      ["bold", ["one", "five"], "font.bold", {}, 1, P("<b>one</b> two three") + P("four <b>five</b>")],
       ["indent, two in one paragraph", ["one", "three"], "para.indentMore", {}, 1, null],
     ]) {
       b.innerHTML = fixture;
