@@ -143,7 +143,7 @@ again starts with no record: deleting a mention there takes nobody off.
 Letters typed into the To box and not yet made into a recipient are lost when a mention adds a person
 to To: the mail program empties the box when the field is set, and no call of the add-on interface shows
 that there are any. A complete address is made into a recipient when the box is left, so only an
-unfinished one is concerned.
+unfinished one is concerned. With "Cc" chosen for mentions the text in To stays; with "none" no field is set.
 
 ### Backspace
 

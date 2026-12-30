@@ -11,7 +11,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - The panel has the tabs **Format text**, **Styles**, **Lists**, **Insert** and **Picture**.
 - **Pin**, or Alt+Shift+W, opens the panel in a window of its own beside the message.
 - A right click in the message has many of the commands under **EditBird**.
-- Ctrl+Z takes back one action of the add-on in one step.
+- Ctrl+Z takes back one action of the add-on in one step. As a rule this also holds for several places selected
+  with Ctrl; where quoted text lies between them, each side is a step of its own.
 - Font, size, a step larger or smaller, subscript and superscript, letter case, colour, highlight, alignment,
   indents, line spacing and space before and after are under **Format text**. **Whole message** on the **Styles**
   tab sets font, size and spacing for all your own text at once. A horizontal line is on the **Insert** tab.
@@ -23,7 +24,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 ## Paste from Word and Excel <!-- paste -->
 
 - Copy in Word, Excel, PowerPoint, a web page or a mail, and paste into the message with Ctrl+V as usual.
-- Text from Word and Excel keeps its own look. Everything else takes the font of your message.
+- Text from Word and Excel keeps its own look. Everything else takes the font of your message. Text copied from a
+  mail that Word or classic Outlook wrote is as a rule treated as text from Word.
 - Change this on the options page under **Paste from Word**, **Paste from Excel** and
   **Paste from web pages and other mail**: **keep source formatting**, **merge formatting** or **text only**.
 - For one paste only, press first **Format text** > **Clipboard** > **Keep source**, **Merge** or
@@ -190,7 +192,8 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   a style sheet in it, which classic Outlook leaves out, so the quote loses its fonts and colours there.
   Its **Fix** writes them into the quoted text, and bullets that Outlook would show as numbers are bullets again. It
   asks once for all quotes, and the words stay the same.
-- A table row without text is lower in classic Outlook than here. **Fix** gives it the height of one line.
+- A table row without text is lower in classic Outlook than here. **Fix** gives it the height of its empty lines,
+  with the space of their paragraphs.
 - When you send, a message with pictures that would not arrive is held: **The message was not sent**, with
   **Go to the picture**, **Remove it**, **Add the sizes**, **Send anyway** and **Cancel**.
 - The same window names pictures without a size. **Add the sizes** gives them one; when some are left, it
@@ -227,9 +230,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - Contract numbering is typed text; Enter does not number the new paragraph.
 - Links, symbols and the page colour are done by the mail program's own menus.
 - In a dark theme the message is written on a dark page. Text without a colour of its own is shown there in black
-  on a pale highlight, box or cell, as the reader sees it. A colour you choose is shown as it is: a dark
-  one is hard to read on the dark page and fine for a reader on white. The mail program's button for the dark message
-  mode, in the compose window, shows the message on white.
+  on a pale highlight, box or cell, as the reader sees it. A colour you choose is shown as it is; a dark one gets
+  a pale edge round its letters on the dark page. The edge is not sent. The mail program's button for the dark
+  message mode, in the compose window, shows the message on white.
 
 ## Known limits <!-- limits -->
 
@@ -271,29 +274,46 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - A forwarded message keeps its winmail.dat when not everything in it could be taken.
 - No command changes anything inside quoted text, a forwarded message or a signature. Three things can:
   the reply header, the restored winmail.dat text in a reply, and the source window after it has asked.
-- With the dark mode of Windows and the setting mail.dark-reader.enabled, bright fills of quoted table
-  cells are removed when the reply opens, and they are missing in the sent mail.
+- With the dark mode of Windows and the setting mail.dark-reader.enabled, the mail program removes fills of quoted
+  table cells when the reply opens, and they are missing in the sent mail. White text of a header row stays
+  white when its dark fill is lost, so it cannot be read on a white page. With the setting off the fills stay.
 - Shapes, SmartArt, charts and equations do not come across as such. There is no text behind or in front
   of pictures, no tab stops and no double or dotted underline. Comments, formulas, conditional formats,
   tracked changes and text boxes are not kept.
 - A list cannot show 1.1.1. numbering; a list marked a) is shown as a.
+- A pasted list below a coloured list item does not take its colour. The number or bullet of that item can then have
+  the colour of the message, while its text keeps its own.
 - A screen reader gets no notice of the list of names after @. It reads the list as one text and does not say
   which name is marked.
-- When a mention adds a person, letters typed in **To** that are not yet a recipient are lost.
+- When a mention adds a person to **To**, letters typed there that are not yet a recipient are lost. With **Cc**
+  chosen under **Add a mentioned person to** they stay.
 - winmail.dat: the files are not in the attachment bar, there are no invitation buttons, a repeating
   meeting gives only its first date, and a body that is only rich text shows as plain text.
 
 ## Not tested <!-- nottested -->
 
-- Versions other than Betterbird 153 and Thunderbird 161, in which the add-on was tested.
-- How Gmail and the new Outlook for Windows show the messages. In classic Outlook a set of test messages was looked at.
-- A real paste from the system clipboard out of Word and Excel.
-- A screen reader.
-- A press of a real mouse for the format painter.
+- Versions other than Betterbird 153 and Thunderbird 161, in which the add-on was tested. Thunderbird 153 itself
+  was not tried.
+- The last changes in Thunderbird 161: the full tests were last run there on the add-on as it was before them.
+- macOS and Linux: the tests in the mail program ran on Windows.
+- Betterbird 153 with Windows in light mode since the last changes, and a display scaling other than 125 %.
+- How Gmail, Apple Mail, Outlook on the web and the new Outlook for Windows show the messages. In classic Outlook
+  a set of test messages was looked at.
+- A winmail.dat written by Outlook itself. The files used in the tests were made for them, so a real one may show
+  faults that are not known yet.
+- The words and dates of the reply header beside those of an Outlook in each language.
+- Sending through a real mail server. The tests sent to a test server on the same computer.
+- A real paste from the system clipboard out of Word and Excel since the last changes to pasting; it was done with an
+  earlier state of the add-on. A real paste out of PowerPoint, a browser or a screenshot was not tried.
+- An automatic update from GitHub itself. It was tried with a local server in its place.
+- A screen reader, and a Greek keyboard layout.
+- A real mouse. The tests used simulated mouse events, also for the format painter.
 
 ## Which add-ons this replaces <!-- replaces -->
 
-Keep an old add-on until you have seen that EditBird does what you used it for.
+Keep an old add-on until you have seen that EditBird does what you used it for, but switch it off in the Add-ons
+Manager while you use EditBird. Two add-ons that do the same work can clash. With Excel2Mail switched on, for example,
+a simulated Ctrl+V in the compose window gave no paste event, and that event is what EditBird acts on.
 
 - Font Size px/pt: covered are size in pt, line spacing and both for the whole message. Not covered: a size
   or a line spacing typed in px.

@@ -30,6 +30,7 @@ style sheet formats. `cell-width`, `cell-font`, `cell-own-font`, `cell-bgcolor` 
 reported once for a table, at its first place; `row-empty` once at the table, whatever the number of rows.
 `quote-style` is reported once for a message, at the first quote whose style sheet says something that its elements
 do not say, also when quotes are left out; `isWritable` says whether `CS.out.writeQuoteStyles` has something to write.
+The style sheet of a signature is no quote's: `inline-only` names it.
 With `quotes: false` it is not looked for.
 
 | Id | Severity | Says | `value` |

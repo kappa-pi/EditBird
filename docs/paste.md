@@ -17,7 +17,7 @@ const result = CS.paste.run(
 |---|---|
 | `window` | the window whose `DOMParser` and sanitiser are used |
 | `mode` | `keep` (default), `merge` or `text` |
-| `target` | used by `merge`: the font of the message. `shownPt`: the size its text is shown in when it names none; it is not written, only the columns of a table grow with it. `roomPx`: the width of the place in px; no table grows beyond it, its own indent counted |
+| `target` | used by `merge`: the font of the message. `shownPt`: the size its text is shown in when it names none; it is not written, only the columns of a table grow with it. `roomPx`: the width of the place in px; no table grows beyond it, its own indent counted. `keep` reads `roomPx` too, for the margin of a list item in % |
 | `lists` | `real` (default): Word lists become `<ul>` and `<ol>`; `typed`: they stay text |
 | `keepUrls` | array or `Set` of addresses the sanitiser keeps as they are |
 | `pictureSizes` | `Map` or object: picture address to `{ width, height }` in px, for pictures without a size in the clip |
@@ -51,11 +51,13 @@ Scripts load in this order: `vendor/purify.min.js`, `engine/css-text.js`, `engin
    padding and the font is repeated on each cell. Lines have the width of `mso-border-alt`, which is the
    one Word shows, in every clip that has this property for a line of the same style. Mail that Outlook
    wrote, copied from the reading window, names no program. Its text is read as Word's. So is each table
-   in it with a class `Mso...`, an `mso-yfti-` property, or a cell with a `windowtext` line and
-   Word's padding with all four sides and their units (`0cm 5.4pt 0cm 5.4pt`): Word and Outlook write these, and the last one stays where a web mail has renamed
-   the classes. The widths of other tables in it stay. A table of Outlook without lines, or one that a web mail has
-   rewritten (another colour in place of `windowtext`, the padding in px), has none of these signs and is read as an
-   ordinary table.
+   in it with a class `Mso...` (also `x_Mso...`, as a web mail renames it), an `mso-yfti-` property,
+   or a cell that Word or Outlook wrote. Such a cell has a `windowtext` line and the padding `0cm 5.4pt 0cm 5.4pt`; or
+   it has that padding in any way of writing it (two values, four properties, px) and its width twice, in px as the
+   attribute and in pt, cm or in as the style. The second form also tells a table without lines, or one with another
+   colour in place of `windowtext`. The widths of other tables in it stay. A table with other cell margins and
+   without any of the names is read as an ordinary table. A clip of which only such a table tells its origin
+   follows the setting for Word.
 4. **Excel** (`excel.js`). Column widths and row heights go onto the cells, hidden rows and
    columns are removed, merged cells are kept, numbers are aligned as Excel shows them. One single
    cell becomes a piece of text with the font of the cell.
@@ -107,6 +109,14 @@ cannot undo an insertion with most of it loose between blocks:
   wrongly) or would hand on a colour or font, the inner list comes out before the outer one: it keeps its marks and gets
   36pt of left margin for the level. An item around it would be a line of its own in Word 16, with a number, whatever
   `list-style-type` says.
+- A list directly in a list that has an item before it goes into that item, and Word's lower levels go into the item
+  above. They do not take the colour of that item: a colour set around the lists is written on the inner one, and
+  without such a colour the item's colour (with its fill) moves to the item's own text, so its number or bullet has
+  the colour of the message. Other formats of the item, such as bold, or a fill without a colour, still reach the
+  list below.
+- A margin of a list item in em, rem or % becomes pt: em from the nearest text size that the clip names in pt (12 pt
+  when it names none), rem from 12 pt, % from the width at the caret less 30 pt for each list around the item.
+  In a table or a quote of the clip a margin in % is left out. On other elements margins in these units are left out.
 - Every other element goes and its content stays.
 
 If a step fails, the result is the sanitised fragment, brought into the output form when that

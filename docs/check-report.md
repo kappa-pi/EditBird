@@ -50,17 +50,19 @@ object, so it is run once.
 | `table-side`, `table-held` | `CS.table.seat` | |
 | `row-empty` | `CS.table.holdRows` | |
 | `cell-own-font` | `CS.table.plainFont`, with the size of the text round the table | |
-| `picture-border` of a border that is the same on all sides, in a colour that can be read | `CS.picture.drawnBorder` | `drawn`: the picture with its border drawn in |
+| `picture-border` of a border that has one width, one style and one colour on all sides, also when `border-width`, `border-style` or `border-color` name them one by one, in a colour that can be read | `CS.picture.drawnBorder` | `drawn`: the picture with its border drawn in |
 | `quote-style` | `CS.out.writeQuoteStyles` on `root`: every quote and forwarded message in it, not the signature | `quote`: nothing to measure; it changes quoted text, so the caller asks the writer first |
 
 No fix is offered where the engine has no call for it: the size of the message, local addresses,
 fonts, classes, margins, boxes, ignored effects, a picture border with sides of its own or in a colour such as
-`hsl()` or `currentcolor`, `list-marker`, and `quote-style` in the writer's signature or with a sheet that names its
+`hsl()` or `currentcolor`, `list-marker`, and `quote-style` with a sheet that names its
 own scope. The fix of `line-height-word` leaves the line height as it is written and adds, corrects or
 takes away `mso-line-height-alt`; that of `line-height-percent` writes the number and that property, and takes away
-`mso-line-height-rule: exactly`. A percentage with `!important` keeps it on the number, and Word then gives the line the
-height that the mail program shows (23.06 pt in the case measured, 26.4 pt before). The fix of
-`row-empty` writes the height of one line of text in the font of the cell as `height`, attribute and CSS in px, on the cells of the row; no character is put into a cell. A half-transparent
+`mso-line-height-rule: exactly`. A percentage with `!important` keeps it on the number. Where the line height is
+`!important`, `mso-line-height-alt` is written so too: Word otherwise reads the line height itself and makes single
+lines (23.0 pt in the case measured, 26.4 pt with both). The fix of
+`row-empty` writes the height of the empty lines in the row, in their font, with the margins that their paragraphs name (of
+two that meet the larger one), as `height`, attribute and CSS in px, on the cells of the row; no character is put into a cell. A half-transparent
 border is drawn in the colour it has on white. A rewrite that cannot read a value leaves it,
 and the finding stays. A table around `root` is not part of what is checked and gets no fix.
 
@@ -83,16 +85,20 @@ several findings is offered for those it takes away. A finding whose fix is not 
 The fix of `quote-style` writes what the bare `@scope { }` of a quote gives to its elements as inline styles,
 the heavier and later rule first as in a browser, and only properties that Word reads, `direction`
 (right-to-left text) among them. The style sheet stays,
-and a style the element has itself wins. Rules in `@media` and the like, and selectors such as `:hover`, are
-left out. A selector is matched as the mail program matches it: below the element that holds the sheet, that
-element itself only by `:scope`. A rule with `&`, or with `:scope` elsewhere than at its start, is shown by Betterbird 153,
-but the check neither names nor writes it. The rule behind a `<!--` or `-->` inside the block
+and a style the element has itself wins. Rules in `@media screen` and `@media all` count in their place; those in
+`@media` with a condition, `@supports`, `@layer`, `@container` and nested rules, and selectors such as `:hover` or
+`::before`, are left out. A selector is matched as the mail program matches it: below the element that holds the
+sheet, that element itself only by `:scope` or `&` (which has no weight). A selector that names what stands round the
+quote (`body :scope p`) is shown by Betterbird 153, but the check neither names nor writes it: the fix works on a copy
+of the quote. The rule behind a `<!--` or `-->` inside the block
 is left out, as the mail program leaves it out. The colours of the system, such as `windowtext`, are written as
 they are; a half-transparent colour is written as it looks on white, also where the cell or block has a fill. A
 list item whose mark is named in that sheet (`mso-list: l0 level1 ...`) loses this property: Word then shows the
 bullet or letter that the mail program shows, in place of a number.
-Not written: a picture's border that the sheet gives, `visibility: hidden`, and the rules in `@media screen`,
-which the mail program does show.
+`visibility: hidden` gets `mso-hide: all` beside it, `visible` `mso-hide: none`, because Word does not know
+`visibility`. A border of a picture is written as it is seen in the end, so one that a later rule takes away is not;
+Word draws none. Not written, though the mail program shows it: `float`, the size and the margins of a
+picture, and what Word does not read, such as shadows and rounded corners.
 
 After a refusal the caller drops the copy. After a fix, build the report again: the other fixes are
 those of the old content.

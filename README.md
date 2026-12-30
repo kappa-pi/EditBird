@@ -102,6 +102,7 @@ A release adds one entry to the `updates` list of [`updates.json`](updates.json)
 - [Keys](docs/keys.md)
 - [Architecture](docs/architecture.md) and [output rules](docs/output-rules.md)
 - [Privacy](PRIVACY.md)
+- [Notes for reviewers of the add-on](docs/reviewer-notes.md)
 - [Vendored files](VENDOR.md) and [third-party code](THIRD_PARTY.md)
 - [Changelog](CHANGELOG.md)
 

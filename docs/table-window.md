@@ -32,7 +32,10 @@ table starts from (a preset, a table style or a saved table). `Insert` puts it i
 
 A row of buttons is one Tab stop with arrow keys inside. The window's own close button asks through
 `beforeunload` while there are changes. The mail program shows its own question then ("Leave page"
-or "Stay on page"), once the user has clicked or typed in the window; before that it asks nothing.
+or "Stay on page"), once the user has clicked or typed in the window; before that it asks nothing. One closing
+brings one question: Escape and `Cancel` the window's own, the close button of the window the program's
+(the same in Betterbird 153 and Thunderbird 161). Only who presses the close button while the window's own question
+stands gets the program's too.
 
 Row heights are given in cm or pt. Rows are sorted with `Sort…` in the tab Layout, see "Sort".
 
@@ -341,7 +344,10 @@ sentence, and stays in the storage. The window opens also when the storage does 
 - A table that only a `<div align="right">` of another program puts on the right, and that says nothing of its
   place, is given to the window with the margins of a table on the right, so that the window shows it there. They
   are not written into the message unless the place is changed.
-- A table on the right that is selected and deleted or typed over takes its block along. "Delete Table" in
+- A table on the right that is selected and deleted or typed over takes its block along. For Delete and Backspace
+  `compose/commands.js` does the same where the block has an `id`, and takes one of several tables out of such a block
+  without leaving a line. Both only in the writer's own text: in a quote, a forwarded message or a signature, and
+  where a table of the block holds a quote, the editor does what it does by itself. "Delete Table" in
   the mail program's own menu leaves an empty right-aligned line: its event does not tell it from the deletion
   of a row.
 - "Left" for a table in a centred or right-aligned block or cell, or in a header cell (`<th>`) that says no side

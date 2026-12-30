@@ -80,7 +80,9 @@ commands do, which is why those are level B.
 
 - A selection that covers a quote, a forwarded message or a signature acts on every part of it that is
   own text, each part in its own undo step: `steps` counts them and `notice` is `fence`.
-- Of several text ranges (Ctrl and drag) each is changed, the last first, in its own undo step. Paragraph
+- Several text ranges (Ctrl and drag) are changed in one undo step by a command that says with `many: true` that it
+  takes a list of ranges. With a quote, a forwarded message or a signature between them, and for a character
+  style on lines that are no paragraphs, each is changed in its own, the last first. Paragraph
   commands take ranges that share a paragraph as one.
 - Gecko reports every command as enabled in a plain-text window too. The compose script asks the
   background page once, `{cs: "hello"}`; without an answer it looks at the style of the body

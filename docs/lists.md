@@ -41,7 +41,7 @@ directly in a list (the tree leaves it out) or a list has a style of the other k
 | `setStart(list, n)` | the list starts at `n` (0 only for `decimal`) |
 | `restart(item, n = 1)` | splits the list at the item; the part from there starts at `n` |
 | `continuePrevious(list)` | joins the list with the one right before it; with text between them a numbered list counts on |
-| `indent(items)` | each item goes into a list at the end of the item before it |
+| `indent(items, { typeOf })` | each item goes into a list at the end of the item before it. `typeOf(item)` may give the `{ kind, style }` of a list that has to be made for the item; without it, or when the two do not fit, the list takes the look of its level |
 | `outdent(items)` | one level up; an item of the first level becomes a `<p>`, and the numbers after it go on. What stands behind a nested list in the item that holds it goes with the item that moves out, its text as a paragraph of its own: nothing changes its place |
 | `scheme(list, name)` | `numbers` (`1.`, `a.`, `i.`, repeating) or `bullets` (disc, circle, square) on every level of the tree |
 | `toParagraphs(items)` | the items become paragraphs, whatever their level; the items of the first level after them keep their number. Nested items after them keep their level, as a left margin, but their numbers start again: `b.` and `c.` become `a.` and `b.` |

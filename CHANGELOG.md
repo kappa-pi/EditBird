@@ -10,6 +10,8 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   "Styles", "Lists", "Insert", "Picture". The context menu has the same order.
 - When a window of the add-on closes, the keyboard is in the message again, where it was. Windows
   opened from the panel have the keyboard at once.
+- In the popup of the "Format" button Tab goes from control to control from the first press, and after Escape the
+  message has the keyboard again when it had it before.
 - An update of the add-on waits until its windows are closed, so that nothing typed in them is lost.
 - One set of colours for the panel and every window, light and dark; under a theme with colours of its own the
   colours of the system are used.
@@ -23,8 +25,9 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   and tables, boxes and captions no longer name a font of their own when the message names none.
 - A table in a right-aligned line that another program wrote stays on the right when it is changed in the table window,
   and the window shows it there. A picture in such a line that gets a caption stays on the right too.
-  Words behind the picture after a line break follow the caption without an empty line. A table on the right that
-  is selected and deleted leaves no empty right-aligned line behind.
+  Words behind the picture after a line break follow the caption without an empty line. A table on the right in
+  your own text that is selected and deleted with Delete or Backspace leaves no empty right-aligned line behind, also
+  when it stands there with other tables.
 - Pasted text keeps a line spacing of this add-on in both forms, so classic Outlook shows it too.
 - "Check for Outlook" names nine more things that show in another way, most of them in classic Outlook, in old and
   pasted text too: a line spacing without that second form, one in per cent with larger letters in it, a table placed
@@ -33,16 +36,28 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   Greek letters, and the style sheet of a quoted message. The first six have **Fix**, and so has the picture border:
   it is drawn into the picture. The **Fix** of a quoted message writes its fonts, colours and spacing into its text,
   for every quote at once, and its list marks show again in place of numbers. It also writes the direction of
-  right-to-left text. It asks first, and "Fix all" leaves quoted text alone.
+  right-to-left text. Text that the style sheet of the quote hides stays hidden there, and its rules for the screen
+  count as well. It asks first, and "Fix all" leaves quoted text alone.
+- The **Fix** of a table row without text counts all its empty lines and the space of their paragraphs, and that of a
+  line spacing also holds for one marked `!important`. A picture border whose sides differ is not offered to be drawn
+  in, because it would be drawn alike on all sides. The style sheet in your own signature is not called that of a quoted
+  message.
 - A notice of the add-on is no longer lost when the background page goes to rest at that moment.
 - Tables pasted from Word have the line widths that Word shows (a thin line is 0.5 pt, no longer 1 pt), also when the
   copied text does not name Word.
 - In text copied from a displayed Outlook mail, only the tables that Word or Outlook wrote are read as theirs; another
-  table in the same mail keeps its width. Such a table is also recognised when a web mail has renamed its classes.
+  table in the same mail keeps its width. Such a table is also recognised when it has no lines, or when a web mail has
+  renamed its classes or written its colours or padding in another way; its columns get the widths that Outlook wrote.
 - A list copied from Word by itself has no gaps between its items where Word shows none.
 - A list that Outlook wrote directly inside another list, such as a bullet below a number without a text of its own, keeps
   its marks and its level when pasted, and becomes a true second level of the list before it where there is one. Before,
   the bullet became a number one level up.
+- A pasted list item keeps its margin when the copied text gives it in em, rem or per cent (per cent not inside a
+  table or a quote).
+- A pasted list below a coloured item does not take the colour of that item. Where no colour is set around the list, the
+  number or bullet of the coloured item then has the colour of the message; its text keeps its own.
+- A list item that goes a level out and in again gets back the kind of list it had, such as the circles of a pasted
+  list.
 - A pasted picture is named after its bytes: a JPEG that Word calls PNG is stored as a JPEG.
 - The automatic black of Word and Excel is no longer written as a fixed colour, so pasted text can be read in a
   dark editor. On a cell or text with a fill of its own the black stays.
@@ -52,9 +67,13 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   message that names no text size. They grow with the text up to the width of the message, or of the cell or list item
   they are pasted into, and no further; an indent of the table counts too.
 - In a dark theme, text without a colour of its own can be read on a pale highlight, box or cell while you write:
-  it is shown in black there, as the reader sees it. The message itself is not changed.
-- The context menu no longer shows "Lists" or "Table properties…" for a moment where there is no list or table.
-- The table window keeps the table in view with text at 200 and 300 %, and a question about Quick Parts opens
+  it is shown in black there, as the reader sees it. This holds for a half-clear highlight inside a white box, for
+  gradients and for fills from a style sheet in the message too. Links can be read on a pale page with a text colour of its
+  own, and dark text on the dark page keeps its colour and gets a pale edge. The message itself is not changed.
+- The context menu no longer shows "Lists" or "Table properties…" for a moment where there is no list or table, nor
+  the entry of the add-on in a plain-text message when the add-on has been at rest.
+- The table window keeps the table in view with text at 200 and 300 %, and the control that has the keyboard is not
+  hidden by the buttons at the foot, in a narrow window either. A question about Quick Parts opens
   with the keyboard on the answer that changes nothing.
 - A pasted Excel range makes a smaller message (a sheet of 1,200 cells: 192,000 characters instead of 277,000) and
   looks the same.
@@ -66,6 +85,8 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   back at sending.
 - A compose window that does not answer no longer holds the menu, the windows or sending: after 10 seconds the
   add-on goes on without it.
+- A command on several places selected with Ctrl is one undo step. Where a quote, a forwarded message or a signature lies
+  between them, it is one step for each side; a character style on text outside paragraphs is one for each place.
 - "Whole message" says how many undo steps it took when quoted text lies between your own.
 - The sentence about a hidden element of another mail now says to take the element out in the window "HTML source".
   This was tried on two shapes of it: a style within the selection, and a meta at the start of the next line.
@@ -133,6 +154,7 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   text only, chosen in the options or for one paste, and the last paste again in another mode. Foreign HTML is
   cleaned; the add-on sees only what is pasted.
 - Picture border, shadow, rounded corners and size on the chosen picture.
-- Before sending: a message with pictures that are only on this computer, did not load or have no size is stopped
-  and they are listed. The message is never changed without a click; the stop can be switched off.
+- Before sending: a message with pictures that are only on this computer, did not load, or lack the width or height
+  that classic Outlook needs is stopped and they are listed. A picture with no size at all is listed with them, but
+  does not stop the message. The message is never changed without a click; the stop can be switched off.
 - Panel under the "Format" button and as a window of its own, context menu entries and keyboard shortcuts.

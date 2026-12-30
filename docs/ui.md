@@ -64,11 +64,19 @@ in it. The arrow keys also change the tab when a tab has the focus. In a list, a
 the closed list only browse; Enter takes the value, Escape or leaving the list puts the old one back. A
 value chosen in the open list is taken at once.
 A field takes its value on Enter, or when it is left for another control of the panel; then the keyboard
-stays in the panel. Escape puts back what was shown. Escape in the popup is taken by
-the mail program, which closes it and tells no page of the key. After a click on a tab or into a field of the popup
-nothing has the keyboard then; the add-on cannot tell this from a click on the subject, which must keep the
-keyboard, and leaves it. When the keyboard leaves the panel altogether (a
+stays in the panel. Escape puts back what was shown. When the keyboard leaves the panel altogether (a
 click into the message), a value that was typed and not taken goes: the selection may be another one.
+
+Escape in the popup is taken by the mail program, which closes it and tells no page of the key. The popup holds a
+port to the compose script (`popup:<time its page began>`). When it closes, the message takes the keyboard if it had it when
+the popup opened, or was given it since (`compose/main.js`). It does so with `document.documentElement.focus()`, which
+takes the keyboard from nothing that belongs to the mail program: a click on the subject that closes the popup
+keeps the keyboard there. When the popup was opened from the subject and a field in it was entered, nothing has
+the keyboard after Escape.
+
+A fresh popup has the keyboard, but its keys do not reach the page, and Tab alone would go to the first control again and
+again. An empty frame before the first control and one behind the last (`gates()` in `panel.js`) take the first Tab
+and hand it on; they go at the first use.
 
 A window that a button of the panel opens has the keyboard. When a window of the add-on closes, whatever opened it,
 the message has the keyboard at its old place, also when the subject or an address field had it before
@@ -94,8 +102,10 @@ more and less, clear formatting, clear all formatting, copy and paste formatting
 group (border, no border, shadow, corners, original size), Paste (next paste and last paste again, each in three
 modes), Styles, Lists (inside a list only), and opening the pinned window. The entries act on the
 selection, so they need no knowledge of what was clicked. In a plain-text message they are hidden, from the moment
-its window comes to the front; the first menu of a window that was brought to the front just then may show the add-on's
-entry for a moment. The entries do not show which formats are on.
+its window comes to the front. The background page remembers which windows write plain text, and the compose script of
+such a window keeps it awake with a message every 20 s (asleep, it would come after the menu). Once in the tests
+(Thunderbird 161, one menu) the entries still showed for a moment; the cause is not known. The entries do not show
+which formats are on.
 
 The entries that belong to a place (Picture, Lists, "Table properties…", saving a selection as a Quick Part) are
 hidden, but for the moment in which they are put into an open menu, when the message has said what is there. The
@@ -245,7 +255,7 @@ signature.
 |---|---|
 | `list.bullets`, `list.numbers` | the paragraphs become a list; a list of the other kind changes; off when all of the selection is such a list |
 | `list.type {style}` | `disc`, `circle`, `square`, `dash`, `decimal`, `lower-alpha`, `upper-alpha`, `lower-roman`, `upper-roman`, `lower-greek` for the lists of the selected items |
-| `list.indent`, `list.outdent` | one level in or out, up to nine; out of the first level an item becomes a paragraph. When the first selected item has no item above it in its list, none moves in |
+| `list.indent`, `list.outdent` | one level in or out, up to nine; out of the first level an item becomes a paragraph. When the first selected item has no item above it in its list, none moves in. An item that comes back in gets the kind of list it left, while the message window is open and no other list command has changed the item |
 | `list.start {start}`, `list.restart {value}` | the number the list begins with; a new list from the item on |
 | `list.continue` | joins the list right before, or numbers on from the one before in the same cell or quote |
 | `list.scheme {scheme}` | `numbers` or `bullets` on every level of the list |
@@ -330,18 +340,24 @@ table, the picture, a Quick Part) stays white, with an edge that is seen in dark
 
 In a dark theme the mail program shows the message being written on a dark page, with light text where the
 message states no colour. On a pale highlight, box or cell that text had a contrast of 1.02 to 1.15 : 1.
-`compose/ground.js` finds the fills (`style` and `bgcolor` attributes, those of the page included), and the background
+`compose/ground.js` finds the fills (`style` and `bgcolor` attributes, those of the page included, and the rules of style
+sheets in the message; those of a quote only inside quotes), and the background
 page puts a style sheet of the origin "user" into the window (`scripting.insertCSS`): text that has the editor's own
 colour is shown in black on a pale fill (17 : 1 and more), links in the colour they have on a light page. A window
 has one such sheet; when the fills change the old one is taken back. The message is looked at once for each frame
-drawn, however many changes it had.
+drawn, however many changes it had. A half-clear fill is judged with the fills it lies on, a gradient by its worst
+place. A page with its own text colour keeps that; only its links take the colour for light pages.
 
 - The sheet is not in the document. The message is stored and sent byte for byte as without it.
 - A colour that the message states wins, also one that is inherited, with one exception: an inherited colour that is
   exactly the editor's own light text colour cannot be told from no colour and is shown black. `inherit` and
   `currentcolor` state none. The panel reads "Automatic" as before.
-- Fills given by a style sheet inside the message or by `background-image` (a gradient) are not looked at.
-- A colour the writer chose is not shown in another one: `#c00000` has 2.21 : 1 on the dark page. The mail
+- What a background picture shows is not known, so it is not looked at.
+- A colour the writer chose is not shown in another one. One with less than 3 : 1 on the dark page (`#c00000` has
+  2.21 : 1) gets a pale edge round its letters (`text-shadow`), but not on a fill. The mail
   program's own button for the dark message mode shows the message on white.
+- When a reply opens in a dark theme, the mail program itself takes fills of table cells and dark text
+  colours out of the quoted message (its setting `mail.dark-reader.enabled`). It does so before any add-on sees the message, with EditBird switched off
+  too, and they are missing in what is sent. With that setting off they stay.
 
 Every key the add-on listens to is in `docs/keys.md`.
