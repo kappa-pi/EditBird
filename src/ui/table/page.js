@@ -212,6 +212,11 @@ export async function start() {
     controls.element, newPanel.element);
   shell.append(h("header", {}, h("h1", { "data-i18n": "tableWinTitle" }), top), notice, main, foot);
   document.body.append(shell);
+  // Large text or a narrow window breaks the buttons of the foot into several lines. What has the keyboard
+  // is scrolled clear of them (table.css), so the page says how high they are.
+  new ResizeObserver(() => {
+    shell.style.setProperty("--foot", `${Math.ceil(foot.getBoundingClientRect().height)}px`);
+  }).observe(foot);
 
   // ---------------------------------------------------------------- showing
 

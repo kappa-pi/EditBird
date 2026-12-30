@@ -972,7 +972,7 @@ async function suite() {
         + "tab: [Math.round(r(tab).top - r(d.querySelector('header')).bottom), Math.round(r(tab).bottom)], foot: Math.round(r(d.querySelector('.foot')).bottom)};");
       // the table stays in view whatever has the keyboard, and does not cover it
       const kept = [];
-      for (const [zoom, w, h] of [[3, 700, 600], [2, 700, 600], [3, 900, 640], [3, 820, 560]]) {
+      for (const [zoom, w, h] of [[3, 700, 600], [2, 700, 600], [3, 900, 640], [3, 820, 560], [3, 560, 700]]) {
         top.resizeTo(w, h);
         view.xulBrowser.browsingContext.textZoom = zoom;
         await sleep(900);

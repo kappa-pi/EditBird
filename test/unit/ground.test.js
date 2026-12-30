@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import "../../src/compose/ground.js";
 
-const { channels, kindOf, sheet, plain } = globalThis.CS.ground;
+const { channels, kindOf, layers, dim, sheet, plain } = globalThis.CS.ground;
 const PAGE = [42, 42, 46];
 
 test("computed colours are read in the forms the program writes", () => {
@@ -29,6 +29,23 @@ test("a fill is pale when black reads better on it than the text of the editor",
   for (const dark of [[31, 56, 100, 1], [0, 0, 0, 1], [192, 0, 0, 1], [255, 255, 255, 0.1]]) assert.equal(kindOf(dark, PAGE), "dark", String(dark));
   assert.equal(kindOf([255, 255, 255, 0], PAGE), null);
   assert.equal(kindOf(null, PAGE), null);
+});
+
+test("a half-clear fill is judged with what lies under it, a gradient by its worst place", () => {
+  assert.equal(kindOf([255, 255, 0, 0.3], PAGE), "dark");
+  assert.equal(kindOf([255, 255, 0, 0.3], [255, 255, 255]), "pale");
+  const gradient = (stops) => layers("rgba(0, 0, 0, 0)", `linear-gradient(${stops})`);
+  assert.equal(kindOf(gradient("rgb(255, 255, 0), rgb(255, 242, 204) 80%"), PAGE), "pale");
+  assert.equal(kindOf(gradient("to right, rgb(0, 0, 80), rgb(31, 56, 100)"), PAGE), "dark");
+  assert.deepEqual(layers("rgb(255, 255, 255)", "linear-gradient(rgba(0, 0, 0, 0), rgb(0, 0, 0))"), [[255, 255, 255, 1], [0, 0, 0, 1]]);
+  assert.deepEqual(layers("rgb(1, 2, 3)", 'url("x.png")'), [[1, 2, 3, 1]]);
+  assert.deepEqual(layers("rgba(0, 0, 0, 0)", "none"), []);
+});
+
+test("text is too dark for the page only when white paper would serve it better", () => {
+  for (const c of [[192, 0, 0, 1], [0, 0, 0, 1], [0, 0, 255, 1], [112, 48, 160, 1]]) assert.equal(dim(c, PAGE), true, String(c));
+  for (const c of [[255, 255, 255, 1], [0, 176, 80, 1], [255, 192, 0, 1], null]) assert.equal(dim(c, PAGE), false, String(c));
+  assert.equal(dim([192, 0, 0, 1], [255, 255, 204]), false);
 });
 
 test("the style sheet names each fill by its attributes, for a dark editor only", () => {
@@ -132,7 +149,44 @@ test("many changes at once make one sheet, and one is asked for at a time", asyn
 
 test("the page itself is served when it states a fill and no colour for its text", async () => {
   assert.match((await watch("<p>a</p>", { body: 'bgcolor="#ffffcc" style="background-color: #ffffcc"' })).sent[0].css, /^body:not\(\[text\]\):where/m);
-  assert.equal((await watch("<p>a</p>", { body: 'bgcolor="#ffffcc" text="#000000" style="background-color: #ffffcc"' })).sent.length, 0);
+  // with a colour of its own for the text only the links are served: nothing is said of the text
+  const { css } = (await watch("<p>a</p>", { body: 'bgcolor="#ffffcc" text="#000080" style="background-color: #ffffcc"' })).sent[0];
+  assert.match(css, /^body:where\([^{]*\) \{ --editbird-ground: light; \}$/m);
+  assert.doesNotMatch(css, / color: /);
+});
+
+test("a half-clear fill is named with the fills it lies on, and the more there are the later it comes", async () => {
+  const half = '<span style="background-color: rgba(255, 255, 0, 0.3)">x</span>';
+  const { css } = (await watch(`<p>${half}</p><div style="background-color: #1f3864"><div style="background-color: #ffffff">${half}</div></div>`)).sent[0];
+  const at = (kind) => css.split("\n").findIndex((line) => kind.test(line));
+  const alone = at(/^:where\(\[style="background-color: rgba\(255/), on = at(/^:where\([^ ]* #1f3864"\][^ ]* :where\([^ ]* #ffffff"\][^ ]* :where\(\[style="background-color: rgba\(255/);
+  assert.ok(alone > 0 && on > alone, css);
+  assert.match(css.split("\n")[on], /--editbird-ground: light;/);
+});
+
+test("fills of a style sheet in the message, those of a quote only in quotes", async () => {
+  const css = async (html) => (await watch(html)).sent[0]?.css ?? "";
+  const found = await css('<style>.y { background: #ffff00 } .none { color: red } .y:hover { background-color: #ffffff }</style><p class="y">a</p><p>b</p>');
+  assert.ok(found.includes(':where([class="y"]'.replace(":where(", "")) && found.includes(":where(.y) { color: "), found);
+  assert.doesNotMatch(found, /hover/);
+  assert.equal(await css("<style>.y { background: #ffff00 }</style><p>b</p>"), "");
+});
+
+test("a dark text colour keeps its colour and gets an edge, but not on a fill", async () => {
+  const { css } = (await watch('<p><span style="color: #c00000">a <span style="background-color: #ffff00">b</span></span> <span style="color: #ffc000">c</span></p>')).sent[0];
+  assert.match(css, /:where\(\[style="color: #c00000"\]:not\(\[bgcolor\]\):not\(\[color\]\)\) \{ text-shadow: var\(--editbird-edge, 0 0 1px/);
+  assert.match(css, /#ffff00"\][^{]*\{ color: [^\n]*text-shadow: none; --editbird-edge: none;/);
+  assert.match(css, /^:where\(table\),\n:where\(\[style="color: #ffc000"\][^{]*\{ text-shadow: none; \}/m);
+  assert.equal((await watch('<p style="color: #ffc000">c</p>')).sent.length, 0);
+});
+
+test("the page turns dark while the window is open: what was learned on a light one is looked at again", async () => {
+  const { sent, settle, document } = await watch('<p style="color: #c00000">a</p>', { body: 'style="color: rgb(0, 0, 0); background-color: rgb(255, 255, 255)"' });
+  const edge = () => sent.filter((m) => m.css.includes("--editbird-edge,")).length;
+  assert.equal(edge(), 0);
+  document.body.setAttribute("style", "color: rgb(249, 249, 250); background-color: rgb(42, 42, 46)");
+  await settle();
+  assert.equal(edge(), 1);
 });
 
 test("nothing is sent in a light editor, and a refused sheet is sent again", async () => {

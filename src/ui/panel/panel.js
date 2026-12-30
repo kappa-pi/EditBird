@@ -673,11 +673,44 @@ async function follow() {
   }, 1000);
 }
 
+// A fresh popup has the keyboard and no key reaches it: the mail program does not name it as the place of
+// the keyboard, and Tab goes to the first control again and again. It does name it when Tab enters a frame
+// of the page. So an empty frame stands before the first control and one behind the last; the one that Tab
+// enters hands on to that control. They go at the first use, a click included.
+function gates() {
+  const [first, last] = [0, 1].map(() => h("iframe", { "class": "gate", "aria-hidden": "true" }));
+  const used = new AbortController();
+  const away = () => {
+    used.abort();
+    first.remove();
+    last.remove();
+  };
+  // which frame it is, is known a moment after the page has lost the keyboard to it
+  window.addEventListener("blur", async () => {
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    const at = document.activeElement;
+    if (!at || (at !== first && at !== last)) return;
+    const stops = [...document.querySelectorAll("button, input, select")]
+      .filter((e) => e.tabIndex >= 0 && !e.disabled && e.getClientRects().length);
+    away();
+    stops.at(at === first ? 0 : -1).focus();
+  }, { signal: used.signal });
+  for (const type of ["pointerdown", "keydown"]) document.addEventListener(type, away, { capture: true, signal: used.signal });
+  document.body.prepend(first);
+  document.body.append(last);
+}
+
 async function start() {
+  if (!pinned) {
+    const over = await target();
+    // the message is told by it when the popup goes (compose/main.js)
+    if (over) browser.tabs.connect(over.id, { name: `popup:${performance.timeOrigin}` });
+  }
   const stored = await browser.storage.local.get(["settings", "recentColors", "borderStyles"]);
   await useLanguage(validSettings(stored.settings).language);
   if (pinned) document.body.dataset.pinned = "";
   build();
+  if (!pinned) gates();
   arrange({ h, row });
   localize();
   document.title = msg("extensionName");
@@ -690,8 +723,6 @@ async function start() {
   // what a menu entry or a shortcut could not say
   const tab = await target();
   if (tab) say(await browser.runtime.sendMessage({ cs: "last-result", tabId: tab.id }).catch(() => null));
-  // the format painter of the message is told when the popup goes
-  if (tab && !pinned) browser.runtime.connect({ name: `popup:${tab.id}` });
   setInterval(() => queue.then(refresh), POLL_MS);
 }
 

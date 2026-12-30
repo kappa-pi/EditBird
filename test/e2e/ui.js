@@ -176,6 +176,37 @@ async function suite() {
 
   // ---- the pinned window: opened from the popup, every control once ----
   let win, pin;
+  // No page of the add-on is open, so the program would stop the background page after 30 s without an event;
+  // to wake it takes longer than a right click into a window that is not in front.
+  await step("plain text, a menu after a while", async () => {
+    await closePopup().catch(() => null);
+    closeAll();
+    const written = await openCompose(), plain = await openCompose({ plain: true });
+    await commandsReady(written);
+    await commandsReady(plain);
+    const menu = plain.document.getElementById("msgComposeContext");
+    const shownIn = () => ours(menu).filter((e) => !e.hidden && !e.closest("[hidden]")).length;
+    written.focus();
+    await sleep(45000);
+    t.ok("plain text: the background page stays awake while such a window is open", extension().backgroundState === "running", extension().backgroundState);
+    const flashes = [];
+    for (let i = 0; i < 5; i++) {
+      written.focus();
+      await sleep(700);
+      plain.focus();
+      await sleep(80); // the menu opens when the button is let go
+      rightClick(editorDoc(plain), editorDoc(plain).body);
+      await waitFor(() => menu.state === "open", "the context menu", 8000, 1);
+      let most = 0;
+      for (const end = Date.now() + 250; Date.now() < end; await sleep(2)) most = Math.max(most, shownIn());
+      flashes.push(most);
+      menu.hidePopup();
+      await waitFor(() => menu.state === "closed", "the menu to close", 5000, 10);
+    }
+    t.ok("plain text: no entry shows for a moment in a window that has just come to the front", flashes.every((n) => n === 0), flashes);
+    closeAll();
+  });
+
   await step("pin", async () => {
     await closePopup().catch(() => null);
     win = await freshWin();
@@ -522,6 +553,53 @@ async function suite() {
         await closePopup().catch(() => null);
       }
     }
+  });
+
+  // The popup by its shortcut: Tab goes through it from the first control on, and after Escape the message
+  // has the keyboard, but not when the subject had it.
+  await step("the keyboard in the popup and after it", async () => {
+    const open = async () => {
+      pressKey(win, "A", { Alt: true, Shift: true });
+      const view = await waitFor(() => panelView(false), "the popup", 8000, 100);
+      await ready(view);
+      await sleep(600);
+      return view;
+    };
+    const escape = async () => {
+      pressKey(win, "Escape");
+      await waitFor(() => !panelView(false), "the popup to close", 5000, 50).catch(() => null);
+      await sleep(400);
+      pressKey(win, "x");
+      await sleep(300);
+    };
+    for (const [name, inside] of [["Tab", "tab"], ["a field", "size"], ["nothing", null]]) {
+      await fixture(win, "<p>before</p>");
+      focusEditor(win);
+      caretAt(editorDoc(win), "before", 3);
+      await sleep(300);
+      const view = await open(), seen = [];
+      if (inside === "tab") {
+        for (let i = 0; i < 4; i++) {
+          pressKey(win, "Tab");
+          await sleep(150);
+          seen.push(await inView(view, "return d.activeElement.id;"));
+        }
+        t.ok("popup: Tab goes from control to control", new Set(seen).size === 4 && seen[0] === "tab-text", seen);
+      } else if (inside) {
+        view.xulBrowser.focus(); // as a click into the panel does
+        await inView(view, "d.getElementById(arg).focus();", inside);
+        await sleep(200);
+      }
+      await escape();
+      t.ok(`popup, ${name}, Escape: typing goes into the message, at the old place`, html(win) === "<p>befxore</p>", html(win));
+    }
+    await fixture(win, "<p>before</p>");
+    win.document.getElementById("msgSubject").focus();
+    await sleep(500);
+    await open();
+    await escape();
+    t.ok("popup over the subject, Escape: the message takes nothing", html(win) === "<p>before</p>", html(win));
+    focusEditor(win);
   });
 
   await step("plain text", async () => {

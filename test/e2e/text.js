@@ -367,6 +367,34 @@ async function suite() {
         const stored = readBinary(await sendLaterTo(win, "dark-fills"));
         t.ok("dark editor: the stored message knows nothing of it", stored.includes("ddebf7") && !/editbird|1, 1, 1|srgb/.test(stored), stored);
       }
+      // a half-clear highlight on a box, fills of a style sheet and of a gradient, dark text on the dark page
+      const more = await freshWin(), e = editorDoc(more), V = e.defaultView;
+      const HALF = "background-color: rgba(255, 255, 0, 0.3)";
+      e.body.innerHTML = `<p id="plain">plain</p><div style="background-color: #ffffff">white <span id="half" style="${HALF}">half</span></div><p><span id="alone" style="${HALF}">alone</span></p>`
+        + '<p id="gradient" style="background-image: linear-gradient(to right, #ffff00, #fff2cc)">gradient</p><p id="navy" style="background: linear-gradient(#000050, #1f3864)">navy</p>'
+        + '<p><font id="dim" color="#c00000">dim <span id="dimmark" style="background-color: #ffff00">mark</span></font> <span id="gold" style="color: #ffc000">gold</span></p>'
+        + '<blockquote type="cite"><style>@scope { .y { background: #ffff00; } td { background-color: #ddebf7; } }</style><p id="ruled" class="y">ruled</p><table><tbody><tr><td id="cell">cell</td></tr></tbody></table></blockquote><p class="y" id="outside">outside</p>';
+      const whole = html(more), quote = e.querySelector("blockquote").outerHTML;
+      await sleep(900);
+      const at = (id, name = "color") => V.getComputedStyle(e.getElementById(id))[name];
+      const ink = (id) => /^(rgb\(1, 1, 1\)|color\(srgb 0\.0039\d* 0\.0039\d* 0\.0039\d*\))$/.test(at(id));
+      const inked = ["plain", "half", "alone", "gradient", "navy", "dim", "dimmark", "gold", "ruled", "cell", "outside"].filter(ink);
+      same("dark editor: a half-clear highlight on a white box, gradients and fills of a quote's style sheet", inked, ["half", "gradient", "ruled", "cell"]);
+      const edged = ["plain", "half", "dim", "dimmark", "gold", "ruled"].filter((id) => at(id, "textShadow") !== "none");
+      same("dark editor: dark text keeps its colour and has an edge, on a fill it has none", [edged, at("dim")], [["dim"], "rgb(192, 0, 0)"]);
+      t.ok("dark editor: the message and its quote are as they were", html(more) === whole && e.querySelector("blockquote").outerHTML === quote, html(more));
+      caretAt(e, "dim", 1);
+      await sleep(20);
+      t.ok("dark editor: the panel says the dark colour", (await state(more)).color === "#c00000", (await state(more)).color);
+      // a page with its own colours: links as on a light page, the text as stated
+      const own = await freshWin(), o = editorDoc(own);
+      o.body.setAttribute("bgcolor", "#ffffcc");
+      o.body.setAttribute("text", "#000080");
+      o.body.style.cssText = "background-color: #ffffcc; color: #000080";
+      o.body.innerHTML = '<p id="text">text <a id="link" href="https://example.test/">link</a></p>';
+      await sleep(900);
+      const shown = ["text", "link"].map((id) => o.defaultView.getComputedStyle(o.getElementById(id)).color);
+      same("dark editor: links on a page with its own colours", shown, ["rgb(0, 0, 128)", "rgb(0, 0, 238)"]);
     } finally {
       await theme("default-theme");
     }

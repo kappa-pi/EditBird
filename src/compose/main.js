@@ -8,7 +8,6 @@
 //   {cs: "state"}          answers the formatting at the selection, pasteNext, the mode chosen for the
 //                          next paste or null, and painter, the mode of the format painter
 //   {cs: "painted", format} the formatting the painter took in another window
-//   {cs: "popup-closed"}   the panel over this window was closed
 // The state also has picture, what the picture meant by the picture commands shows, or null.
 //   {cs: "plain"}          answers whether the window writes plain text
 //   {cs: "focus"}          gives the keyboard back to the message
@@ -17,6 +16,7 @@
 //   {cs: "send-anyway"}    for the window of that check: what it found, go to one, remove one, write
 //                          the sizes that are missing, let the next send pass. Any other page of the
 //                          add-on that sends one of these is answered {ok: false, error: "gone"}
+// The popup over this window opens a port named "popup:<time>" here and holds it as long as it is there.
 // takes over the mail program's own bold, italic, ... on a selection, and tells the background page
 // what came of it, {cs: "report", result}; and asks the background page once, {cs: "hello"}, whether
 // this window writes plain text and what formatting the painter holds.
@@ -35,6 +35,21 @@
   const gone = () => ({ ok: false, error: "gone" });
   const first = !CS.listening;
   CS.listening = true;
+  let held = false; // the message had the keyboard, or was given it, while the popup was open
+  let left = 0; // when the keyboard went elsewhere, on the clock that all pages share
+  if (first) window.addEventListener("blur", (event) => { if (event.target === window) left = performance.timeOrigin + performance.now(); }, true);
+  if (first) browser.runtime.onConnect.addListener((port) => {
+    // popup:<when its page began>: the keyboard goes when the popup shows, a moment before that
+    const began = /^popup:([\d.]+)$/.exec(port.name)?.[1];
+    if (!began) return;
+    held = document.hasFocus() || left >= Number(began) - 200;
+    port.onDisconnect.addListener(() => {
+      CS.paint.popupClosed();
+      // After Escape nothing has the keyboard. A click elsewhere closes the popup too, and what was clicked
+      // keeps it: unlike window.focus(), this takes it from nothing that belongs to the mail program.
+      if (held) document.documentElement.focus({ preventScroll: true });
+    });
+  });
   if (first) browser.runtime.onMessage.addListener((message, sender) => {
     if (message?.cs === "run") {
       if (message.typed && !document.hasFocus()) return Promise.resolve(null);
@@ -50,12 +65,12 @@
       CS.paint.receive(message.format);
       return Promise.resolve(true);
     }
-    if (message?.cs === "popup-closed") return Promise.resolve(CS.paint.popupClosed());
     if (message?.cs === "presend") return CS.fromBackground(sender) ? CS.sendCheck.presend() : Promise.resolve(gone());
     if (Object.hasOwn(CHECK, String(message?.cs))) {
       return CS.fromOwnWindow(sender, "ui/send/send.html").then((own) => (own ? CHECK[message.cs](message) : gone()));
     }
     if (message?.cs === "focus") {
+      held = true;
       window.focus();
       return Promise.resolve(true);
     }
@@ -90,7 +105,11 @@
   const noAnswer = new Promise((resolve) => { setTimeout(resolve, 5000); });
   Promise.race([CS.commands.send({ cs: "hello" }), noAnswer]).catch(() => null)
     .then((answer) => {
-      CS.commands.setPlainText(answer?.plainText ?? byStyle());
+      const plainText = answer?.plainText ?? byStyle();
+      CS.commands.setPlainText(plainText);
+      // The background page takes the entries of the add-on out of the menu when this window comes to the
+      // front. Asleep it would do that after the menu is seen; it sleeps after 30 s without a message.
+      if (plainText) setInterval(() => { CS.commands.send({ cs: "awake" }).catch(() => {}); }, 20000);
       if (answer?.painted) CS.paint.receive(answer.painted);
     });
 })((globalThis.CS = globalThis.CS || {}));

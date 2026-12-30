@@ -71,9 +71,28 @@ async function fitPlain(plain) {
   hidden = plain;
   await Promise.all(MENU.map(idOf).filter((id) => !PLACED.includes(id)).map((id) => browser.menus.update(id, { visible: !plain })));
 }
+// Which compose windows write plain text, {windowId: true or false}. A window never changes that, and to
+// ask it when it comes to the front takes longer than a right click into it.
+let kinds = null;
+const allKinds = async () => (kinds ??= (await browser.storage.session.get("plainWindows")).plainWindows ?? {});
+async function keepKind(windowId, plain) {
+  (await allKinds())[windowId] = plain;
+  await browser.storage.session.set({ plainWindows: kinds });
+}
+browser.windows.onRemoved.addListener(async (windowId) => {
+  if (!Object.hasOwn(await allKinds(), windowId)) return;
+  delete kinds[windowId];
+  await browser.storage.session.set({ plainWindows: kinds });
+});
+
 // That is done when its window comes to the front: when the menu opens it is too late.
 async function toFront(windowId) {
   if (windowId === browser.windows.WINDOW_ID_NONE) return;
+  const known = (await allKinds())[windowId];
+  if (typeof known === "boolean") {
+    await inTurn(() => fitPlain(known));
+    return;
+  }
   const [tab] = await browser.tabs.query({ active: true, windowId }).catch(() => []);
   if (tab?.type !== "messageCompose") return;
   const plain = await ask(tab, "plain");
@@ -207,11 +226,14 @@ browser.runtime.onMessage.addListener((message, sender) => {
     return Promise.all([browser.compose.getComposeDetails(sender.tab.id), browser.storage.session.get("painted")])
       .then(([details, found]) => {
         const plainText = !!details.isPlainText;
+        keepKind(sender.tab.windowId, plainText).catch((e) => console.error(e));
         // a window that has just opened came to the front before its scripts could answer
         browser.windows.get(sender.tab.windowId).then((w) => w.focused && inTurn(() => fitPlain(plainText))).catch(() => {});
         return { plainText, painted: found.painted ?? null };
       });
   }
+  // {cs: "awake"} from the compose script of a plain-text window: this page stays awake (fitPlain)
+  if (message?.cs === "awake" && sender.tab) return Promise.resolve(true);
   // {cs: "own-tab"} from a compose script: which tab is it in?
   if (message?.cs === "own-tab" && sender.tab) return Promise.resolve(sender.tab.id);
   if (message?.cs === "own-window" && sender.tab) return Promise.resolve(sender.tab.windowId);
@@ -244,11 +266,6 @@ browser.compose.onBeforeSend.addListener(async (tab) => {
   if (!stop) return {};
   openSendCheck(tab.id);
   return { cancel: true };
-});
-// The popup of a compose window holds a port open as long as it is there.
-browser.runtime.onConnect.addListener((port) => {
-  const tabId = Number(/^popup:(\d+)$/.exec(port.name)?.[1]);
-  if (tabId) port.onDisconnect.addListener(() => { browser.tabs.sendMessage(tabId, { cs: "popup-closed" }).catch(() => {}); });
 });
 browser.menus.onClicked.addListener((info, tab) => act(info.menuItemId, tab));
 browser.menus.onShown.addListener(fitMenu);
