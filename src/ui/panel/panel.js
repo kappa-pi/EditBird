@@ -676,9 +676,10 @@ async function follow() {
 // A fresh popup has the keyboard and no key reaches it: the mail program does not name it as the place of
 // the keyboard, and Tab goes to the first control again and again. It does name it when Tab enters a frame
 // of the page. So an empty frame stands before the first control and one behind the last; the one that Tab
-// enters hands on to that control. They go at the first use, a click included.
+// enters hands on to that control. They go at the first use, a click included. They are not hidden from a
+// screen reader, as the keyboard is in one of them for a moment.
 function gates() {
-  const [first, last] = [0, 1].map(() => h("iframe", { "class": "gate", "aria-hidden": "true" }));
+  const [first, last] = [0, 1].map(() => h("iframe", { "class": "gate", role: "presentation" }));
   const used = new AbortController();
   const away = () => {
     used.abort();

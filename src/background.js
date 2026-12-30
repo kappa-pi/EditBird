@@ -74,7 +74,14 @@ async function fitPlain(plain) {
 // Which compose windows write plain text, {windowId: true or false}. A window never changes that, and to
 // ask it when it comes to the front takes longer than a right click into it.
 let kinds = null;
-const allKinds = async () => (kinds ??= (await browser.storage.session.get("plainWindows")).plainWindows ?? {});
+let kindsRead = null; // one read for all who ask meanwhile: a second one would put its answer over what the first wrote down
+const allKinds = () => (kindsRead ??= browser.storage.session.get("plainWindows").then(
+  (found) => (kinds = found.plainWindows ?? {}),
+  (e) => {
+    kindsRead = null;
+    throw e;
+  },
+));
 async function keepKind(windowId, plain) {
   (await allKinds())[windowId] = plain;
   await browser.storage.session.set({ plainWindows: kinds });

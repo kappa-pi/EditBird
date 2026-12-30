@@ -391,7 +391,8 @@ async function suite() {
   });
 
   await step("new-table", async () => {
-    // an odd and an even line width: the compose window is made wider by 1 px where needed
+    // An odd and an even line width: the message gets narrower by one pixel of the screen where needed.
+    // Not the window by 1 px: at 150 % its line can go 857, 859, 859, 861 and never be even.
     for (const [odd, name] of [[1, "new-table"], [0, "new-table, even width"]]) {
       const win = await freshWin();
       const d = editorDoc(win);
@@ -401,9 +402,10 @@ async function suite() {
       win.focus();
       // the table takes the width of a line of this window
       const lineNow = async () => Math.round((await csEval(win, "return CS.tableWin.send({cs: 'tableWin.read', fresh: true})")).lineWidthPx);
+      const frame = d.defaultView.browsingContext.embedderElement;
       let line = await lineNow();
-      for (let i = 0; i < 4 && line % 2 !== odd; i++) {
-        win.resizeBy(1, 0);
+      for (let i = 1; i <= 8 && line % 2 !== odd; i++) {
+        frame.style.marginInlineEnd = `${i / win.devicePixelRatio}px`;
         await sleep(300);
         line = await lineNow();
       }
