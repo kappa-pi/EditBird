@@ -19,6 +19,7 @@ import { listsTab, showLists } from "./lists-tab.js";
 import { tableGroup } from "./table-group.js";
 import { checkGroup } from "./check-group.js";
 import { arrange, orderTabs } from "./layout.js";
+import { roomFor } from "./room.js";
 
 const query = new URLSearchParams(location.search);
 const pinned = query.has("window");
@@ -701,6 +702,35 @@ function gates() {
   document.body.append(last);
 }
 
+// While the popup is still empty it stands right below its button. What the page is told in the first moments
+// can be the place before that one, and a popup that then goes above its button is higher too: so the lowest
+// place of the first second is the one that counts.
+async function keepInSight() {
+  if (document.visibilityState !== "visible") {
+    await new Promise((resolve) => {
+      document.addEventListener("visibilitychange", resolve, { once: true });
+      setTimeout(resolve, 1000);
+    });
+  }
+  const until = performance.now() + 1000;
+  let top = -Infinity;
+  const look = () => {
+    if (window.mozInnerScreenY > top) {
+      top = window.mozInnerScreenY;
+      limit(roomFor({ top, from: screen.availTop, tall: screen.availHeight }));
+    }
+    if (performance.now() < until) setTimeout(look, 10);
+  };
+  look();
+}
+function limit(room) {
+  const root = document.documentElement;
+  root.toggleAttribute("data-low", room !== null);
+  if (room === null) return;
+  root.style.setProperty("--room", `${room}px`);
+  document.body.tabIndex = -1; // what scrolls is a stop of the Tab key otherwise, and Tab stayed on it
+}
+
 async function start() {
   if (!pinned) {
     const over = await target();
@@ -710,6 +740,7 @@ async function start() {
   const stored = await browser.storage.local.get(["settings", "recentColors", "borderStyles"]);
   await useLanguage(validSettings(stored.settings).language);
   if (pinned) document.body.dataset.pinned = "";
+  else await keepInSight();
   build();
   if (!pinned) gates();
   arrange({ h, row });

@@ -666,7 +666,9 @@ async function suite() {
 
   await step("size and place", async () => {
     const own = pin.xulBrowser.ownerDocument.defaultView.top;
-    own.resizeTo(520, 610);
+    // on a low screen (a large display scale) a size that has room under the 70 px
+    const tall = Math.min(610, Math.floor(own.screen.availHeight) - 80);
+    own.resizeTo(520, tall);
     own.moveTo(90, 70);
     await sleep(2500);
     const before = await background("return JSON.stringify(await b.storage.local.get(clone('toolBounds')));");
@@ -680,7 +682,7 @@ async function suite() {
     await sleep(800);
     const again = pin.xulBrowser.ownerDocument.defaultView.top;
     t.ok("Alt+Shift+W opens the pinned window", !!pin);
-    t.ok("size and place are remembered", Math.abs(again.outerWidth - 520) <= 2 && Math.abs(again.outerHeight - 610) <= 2
+    t.ok("size and place are remembered", Math.abs(again.outerWidth - 520) <= 2 && Math.abs(again.outerHeight - tall) <= 2
       && Math.abs(again.screenX - 90) <= 10 && Math.abs(again.screenY - 70) <= 10,
     { before, after: [again.outerWidth, again.outerHeight, again.screenX, again.screenY] });
   });
@@ -1072,6 +1074,74 @@ async function suite() {
     t.ok("options of Normal: nothing left to take back", !after[1] && after[2], after);
     await closePopup();
     await background("await b.storage.local.clear();");
+  });
+
+  // ---- a low screen ----
+  // A display scale at which the screen is 500 px high, by a preference of the mail program: the popup and the
+  // windows of the add-on do not go over its edges, and what does not fit is scrolled to.
+  await step("a low screen", async () => {
+    const PREF = "layout.css.devPixelsPerPx", main = mainWindow(), had = Services.prefs.getStringPref(PREF, "");
+    // the mail program makes its windows fit such a screen and stores their size: they get theirs back
+    const size = (w) => [Math.round(w.outerWidth), Math.round(w.outerHeight)], own = [size(main), size(win)];
+    Services.prefs.setStringPref(PREF, String(main.devicePixelRatio * main.screen.availHeight / 500));
+    try {
+      await sleep(1500);
+      closeAll();
+      win = await freshWin();
+      win.resizeTo(620, 400);
+      const seen = [], stops = [];
+      for (const at of [0, 180]) {
+        win.moveTo(0, at);
+        await sleep(500);
+        await fixture(win);
+        const view = await openPopup(win);
+        for (let i = 0; i < 4; i++) {
+          pressKey(win, "Tab");
+          await sleep(150);
+          stops.push(await inView(view, "return d.activeElement.id;"));
+        }
+        for (const tab of ["tab-text", "tab-styles", "tab-insert"]) {
+          await act(view, ["click", tab]);
+          await sleep(700);
+          seen.push([at, tab, ...await inView(view, "const from = content.screen.availTop, end = from + content.screen.availHeight, out = []; "
+            + "for (const e of d.querySelectorAll('button, input, select')) { if (!e.getClientRects().length) continue; e.scrollIntoView({block: 'nearest'}); "
+            + "const r = e.getBoundingClientRect(), hit = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), y = content.mozInnerScreenY; "
+            + "if (!(hit && (hit === e || e.contains(hit))) || y + r.bottom > end + 1 || y + r.top < from) out.push(e.id || e.textContent); } "
+            + "return [Math.round(content.mozInnerScreenY - from), content.innerHeight, content.screen.availHeight, out];")]);
+        }
+        await closePopup();
+      }
+      t.note("low screen, popup: " + JSON.stringify(seen));
+      t.ok("low screen: the popup ends at the edge of the screen and every control can be reached", seen.length === 6
+        && seen.every(([, , top, high, tall, out]) => top >= 0 && top + high <= tall + 1 && tall <= 502 && out.length === 0), seen);
+      t.ok("low screen: Tab goes from control to control in the popup, not to what scrolls", stops.length === 8
+        && [stops.slice(0, 4), stops.slice(4)].every((four) => four[0] === "tab-text" && new Set(four).size === 4 && !four.includes("")), stops);
+      const sizes = [];
+      const view = await openPopup(win);
+      await act(view, ["click", "pin"]);
+      await pinnedView();
+      await run(win, "blocks.window");
+      await run(win, "check.window");
+      await waitFor(() => pageView("/ui/library/") && pageView("/ui/check/"), "the windows", 15000, 100);
+      await sleep(1500);
+      for (const page of [panelView(true), pageView("/ui/library/"), pageView("/ui/check/")]) {
+        const top = page.xulBrowser.ownerDocument.defaultView.top, s = top.screen;
+        sizes.push([Math.round(top.screenX - s.availLeft), Math.round(top.screenY - s.availTop), Math.round(top.outerWidth), Math.round(top.outerHeight), Math.round(s.availWidth), Math.round(s.availHeight)]);
+        top.close();
+      }
+      t.ok("low screen: a window that is larger than the screen is made to fit, its title bar in sight",
+        sizes.every(([x, y, w, h, wide, tall]) => x >= -1 && y >= -1 && x + w <= wide + 1 && y + h <= tall + 1), sizes);
+    } finally {
+      if (had) Services.prefs.setStringPref(PREF, had);
+      else Services.prefs.clearUserPref(PREF);
+      await sleep(1500);
+      const small = size(main);
+      for (const [w, [wide, tall]] of [[main, own[0]], [win, own[1]]]) if (!w.closed) w.resizeTo(wide, tall);
+      await sleep(500);
+      t.note("low screen, main window before, after, given back: " + JSON.stringify([own[0], small, size(main)]));
+      closeAll();
+      await background("await b.storage.local.clear();");
+    }
   });
 
   // ---- a compose window that is open when the add-on comes ----

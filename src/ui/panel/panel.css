@@ -101,3 +101,9 @@ body:has(#notice:not(:empty)) #gallery { max-height: 184px; }
 .row:has(> #recent) { flex-wrap: nowrap; }
 #recent { flex: 1; flex-wrap: nowrap; min-width: 0; margin-top: 0; }
 #notice { max-height: 5.6em; overflow: auto; }
+
+/* A popup with less room than it wants (room.js): it scrolls, and the tabs and the notice stay in sight. */
+:root[data-low] { overflow: hidden; }
+:root[data-low] body { box-sizing: border-box; width: 376px; max-height: var(--room); overflow: hidden auto; scroll-padding-top: 4rem; }
+:root[data-low] header { position: sticky; top: -2px; z-index: 2; background: var(--back); }
+:root[data-low] #notice:not(:empty) { position: sticky; top: 1.375rem; z-index: 1; }
