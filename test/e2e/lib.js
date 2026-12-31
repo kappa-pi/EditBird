@@ -33,8 +33,9 @@ const VIEW_SIZE = FRACTIONS
   : "[content.innerWidth, content.innerHeight]";
 // The display scale when the suite begins, and whether a preference of the program sets it: a run that was
 // killed can have left one.
-const SCALE_AT_START = ((pref) => `scale ${Math.round(100 * Services.wm.getMostRecentWindow("mail:3pane")?.devicePixelRatio)} %, ${pref} `
-  + (Services.prefs.prefHasUserValue(pref) ? Services.prefs.getStringPref(pref) : "not set"))("layout.css.devPixelsPerPx");
+const scaleLine = (ratio, pref = "layout.css.devPixelsPerPx") => `scale ${ratio > 0 ? Math.round(100 * ratio) + " %" : "unknown, no main window yet"}, ${pref} `
+  + (Services.prefs.prefHasUserValue(pref) ? Services.prefs.getStringPref(pref) : "not set");
+const SCALE_AT_START = scaleLine(Services.wm.getMostRecentWindow("mail:3pane")?.devicePixelRatio);
 // The first line of every suite; run.py puts it there.
 const programLine = () => `NOTE program: ${PROGRAM.name} ${PROGRAM.version}, window sizes `
   + (FRACTIONS ? "with fractions: a view that cannot be scrolled counts in whole pixels" : "in whole pixels, taken as they are") + `; ${SCALE_AT_START}`;

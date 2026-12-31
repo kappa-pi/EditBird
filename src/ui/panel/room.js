@@ -10,14 +10,17 @@
 const MOST = 600; // what the mail program gives at most
 const BUTTON = 26; // the button, 24 px, and the border of the popup above and below it
 const EDGE = 3;
+const SURE = 20; // so much more room above that a taller button changes nothing: one of up to 44 px
 
 // top: where the empty popup begins, below its button; from, tall: the usable screen. All in CSS px.
-// A popup that is too high for the room below goes above the button only when there is more room there, not
-// when there is as much. null: a popup of any height has room, or the button is not on this screen.
+// A popup that is too high for the room below goes above the button when there is more room there. How high the
+// button is the page cannot know: a dense or a relaxed mail program has another one. So where the two rooms are
+// nearly the same the popup has the room below, which is there on both sides, and is never cut.
+// null: a popup of any height has room, or the button is not on this screen.
 export function roomFor({ top, from, tall }) {
   if (![top, from, tall].every(Number.isFinite) || tall <= 0) return null;
   const below = from + tall - top, above = top - BUTTON - from;
   if (below < 0 || above < 0) return null;
-  const room = Math.floor(above > below ? tall : below) - EDGE;
+  const room = Math.floor(above > below + SURE ? tall : below) - EDGE;
   return room < MOST ? room : null;
 }

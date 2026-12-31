@@ -22,12 +22,18 @@ test("a popup takes the room below its button, or the height of the screen when 
   assert.equal(roomFor({ top: 247.5, from: 40, tall: 570 }), 359, "a task bar at the top");
 });
 
-test("the side of the button changes where the mail program changes it", () => {
-  // two places beside each other, 1 px apart, as measured at 300 % and at 222 %
-  assert.equal(roomFor({ top: 302.33, from: 0, tall: 580 }), 274, "278.83 px below, 277.17 above: below");
-  assert.equal(roomFor({ top: 303.33, from: 0, tall: 580 }), 577, "277.83 px below, 278.17 above: above");
-  assert.equal(roomFor({ top: 403.65, from: 0, tall: 783 }), 376, "380.30 px below, 378.70 above: below");
-  assert.equal(roomFor({ top: 404.95, from: 0, tall: 783 }), null, "378.95 px below, 380.05 above: above, and 600 px have room");
+test("above the button counts only when there is clearly more room there", () => {
+  // as measured: with a button of 29 px the mail program puts this popup below, with 378 px there and 376 above
+  assert.equal(roomFor({ top: 406.35, from: 0, tall: 783 }), 373, "a taller button");
+  // the largest font of the program makes it 43 px: below again, with 371 px there and 369 above
+  assert.equal(roomFor({ top: 413.1, from: 0, tall: 783 }), 366, "the tallest button");
+  // a button of 24 px: 380.30 px below and 378.70 above is below, 378.95 and 380.05 is above
+  assert.equal(roomFor({ top: 403.65, from: 0, tall: 783 }), 376);
+  assert.equal(roomFor({ top: 404.95, from: 0, tall: 783 }), 375, "near the change of the side: the smaller room, never cut");
+  assert.equal(roomFor({ top: 303.33, from: 0, tall: 580 }), 273);
+  assert.equal(roomFor({ top: 414, from: 0, tall: 783 }), 366, "19 px more above");
+  assert.equal(roomFor({ top: 415, from: 0, tall: 783 }), null, "21 px more above, and 600 px have room");
+  assert.equal(roomFor({ top: 314, from: 0, tall: 580 }), 577);
 });
 
 test("a button that is not on the screen, or no numbers: no limit", () => {
