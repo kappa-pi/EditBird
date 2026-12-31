@@ -1072,13 +1072,41 @@ async function suite() {
     t.ok("menu: the window opens on the cell that was clicked", JSON.stringify(marked) === '["b2"]', marked);
   });
 
+  // The mail program answers composeAction.setPopup, which the background page calls when it wakes, only when
+  // every compose window has drawn its next frame. One that closes just before that draws none.
+  await step("context menu after a window that closed while the background page woke", async () => {
+    const win = await fixture(MESSAGE, "p"), other = await openCompose();
+    await backgroundPage();
+    await extension().terminateBackground({ disableResetIdleForTest: true });
+    await waitFor(() => extension().backgroundState === "stopped", "the background page to rest", 8000, 20);
+    let frames = 0, byButton = null; // whether the call that closed the window came from the mail program's button
+    other.requestAnimationFrame = () => {
+      frames += 1;
+      if (!other.closed) {
+        byButton = new Error().stack.includes("ExtensionToolbarButtons");
+        closeNoSave(other);
+      }
+      return 0;
+    };
+    await backgroundPage();
+    await waitFor(() => other.closed, "the other window to close", 8000, 20);
+    for (const [where, el, want] of [["beside a table", "p", '["New table…"]'], ["on a table", "td", '["Table properties…","New table…"]']]) {
+      const menu = await openContextMenu(win, editorDoc(win).querySelector(el));
+      t.ok(`a window closed while the background page woke: the menu ${where} has its entries`, byButton && frames > 0 && JSON.stringify(visible(menu)) === want, [byButton, frames, visible(menu)]);
+      menu.hidePopup();
+    }
+  });
+
   await step("panel", async () => {
     const win = await fixture(MESSAGE);
     const button = win.document.querySelector("toolbarbutton[id*='composeAction'], button[id*='composeAction']")
       || win.document.querySelector("[id*='composeAction']");
     button.click();
     const panel = await waitFor(() => views().find((v) => specOf(v).includes("/ui/panel/panel.html")), "the panel", 15000, 100);
-    await waitFor(() => inView(panel, "const e = d.getElementById('table-window'); return !!e && !e.disabled;"), "the button", 15000, 100);
+    await waitFor(() => inView(panel, "const e = d.getElementById('table-window'); return !!e && !e.disabled;"), "the button", 15000, 100).catch(async (e) => {
+      const state = "const b = d.getElementById('table-window'); return {ready: d.readyState, seen: d.visibilityState, controls: d.querySelectorAll('button').length, off: b && b.disabled};";
+      throw new Error(`${e.message}: ${JSON.stringify({ there: views().includes(panel), background: extension().backgroundState, page: await inView(panel, state).catch((x) => String(x)) })}`);
+    });
     await inView(panel, "const b = d.getElementById('table-window'); content.setTimeout(() => b.click(), 0);");
     const view = await waitFor(() => tableViews()[0], "the table window", 15000, 50);
     await loaded(view);

@@ -41,8 +41,11 @@ function setUp() {
   ready = ready.then(async () => {
     const { open, language } = await settings();
     await useLanguage(language);
-    // null: the popup of the manifest; "": no popup, the click is an event
-    await browser.composeAction.setPopup({ popup: open === "window" ? "" : null });
+    // null: the popup of the manifest; "": no popup, the click is an event. Its answer is not waited for: the
+    // value counts at once, but the mail program answers when every compose window has drawn its next frame,
+    // and one that closes before that draws none. All that comes after would then wait for ever: the entries of
+    // each menu (inTurn) and what a command has to say (report).
+    browser.composeAction.setPopup({ popup: open === "window" ? "" : null }).catch((e) => console.error(e));
     // The mail program keeps the entries while this page sleeps. Made anew at each waking, they would come
     // late into the menu that woke it.
     const made = [language, browser.i18n.getUILanguage()].join();

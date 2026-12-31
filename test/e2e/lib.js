@@ -292,7 +292,10 @@ function ctrlClick(d, el) {
 }
 // Right-clicks an element of the message and answers the menu when it holds what belongs to that place: the
 // background page is asked when the menu opens and then has the entries of the add-on built anew (fitMenu
-// in src/background.js), so ours go out of the open menu and come in again.
+// in src/background.js), so ours go out of the open menu and come in again. When they do not come, the error
+// says how far it got: "shown", when the mail program told the add-on of the menu; "rebuilt", when the mail
+// program was asked to build the entries anew and whether it still knew the menu; "next", whether the menu after
+// that gets its entries (if not, something in the background page never ended).
 async function openContextMenu(win, el) {
   const menu = win.document.getElementById("msgComposeContext");
   const ours = (nodes) => [...nodes].some((n) => /^editbird/.test(n.id));
@@ -301,22 +304,39 @@ async function openContextMenu(win, el) {
   win.focus();
   win.document.getElementById("messageEditor").focus();
   let fitted = false;
-  const start = Date.now(), seen = [];
-  const watch = new win.MutationObserver((records) => {
-    for (const r of records) seen.push(`${Date.now() - start} ms -${[...r.removedNodes].map((n) => n.id)} +${[...r.addedNodes].map((n) => n.id)}`);
-    if (records.some((r) => ours(r.removedNodes)) && ours(menu.children)) fitted = true;
-  });
-  watch.observe(menu, { childList: true });
+  const start = Date.now(), seen = [], told = [], rebuilt = [];
+  const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+  const extension = ExtensionParent.GlobalManager.getExtension(ENV.addonId), builder = ExtensionParent.apiManager.global.gMenuBuilder;
+  const rebuild = builder.rebuildMenu, onTold = () => told.push(`${Date.now() - start} ms`);
+  let watch = null;
   try {
+    builder.rebuildMenu = function (...args) {
+      rebuilt.push(`${Date.now() - start} ms, menu ${this.contextData ? "known" : "not known"}`);
+      return rebuild.apply(this, args);
+    };
+    extension.on("webext-menu-shown", onTold);
+    watch = new win.MutationObserver((records) => {
+      for (const r of records) seen.push(`${Date.now() - start} ms -${[...r.removedNodes].map((n) => n.id)} +${[...r.addedNodes].map((n) => n.id)}`);
+      if (records.some((r) => ours(r.removedNodes)) && ours(menu.children)) fitted = true;
+    });
+    watch.observe(menu, { childList: true });
     rightClick(editorDoc(win), el);
     await waitFor(() => menu.state === "open", "the context menu", 8000, 20);
-    await waitFor(() => fitted, "the entries of that place", 15000, 20).catch((e) => {
-      const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
-      throw new Error(`${e.message}: menu ${menu.state}, background ${ExtensionParent.GlobalManager.getExtension(ENV.addonId).backgroundState}, `
-        + `focus ${win.document.activeElement?.id}, active ${Services.focus.activeWindow === win}, seen ${JSON.stringify(seen)}`);
+    await waitFor(() => fitted, "the entries of that place", 15000, 20).catch(async (e) => {
+      const state = `${e.message}: menu ${menu.state}, background ${extension.backgroundState}, focus ${win.document.activeElement?.id}, `
+        + `active ${Services.focus.activeWindow === win}, seen ${JSON.stringify(seen)}, shown ${JSON.stringify(told)}, rebuilt ${JSON.stringify(rebuilt)}`;
+      menu.hidePopup();
+      await sleep(300);
+      fitted = false;
+      rightClick(editorDoc(win), el);
+      const next = await waitFor(() => fitted, "the next menu", 12000, 20).catch(() => false);
+      menu.hidePopup();
+      throw new Error(`${state}, next ${next ? "has them" : "has none either"}`);
     });
   } finally {
-    watch.disconnect();
+    watch?.disconnect();
+    builder.rebuildMenu = rebuild;
+    extension.off("webext-menu-shown", onTold);
   }
   return menu;
 }
