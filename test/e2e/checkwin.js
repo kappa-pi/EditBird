@@ -600,6 +600,28 @@ async function suite() {
         closeAll();
       }
     }
+    // The same for a request that is not asked again: the window is there and the background page does not know it.
+    const win = await freshWin(), made = [];
+    write(win, several());
+    await backgroundPage();
+    const watch = { observe(w, topic) {
+      if (topic === "domwindowopened" && made.push(w) === 1) extension().terminateBackground({ disableResetIdleForTest: true });
+    } };
+    Services.ww.registerNotification(watch);
+    try {
+      const said = await csEval(win, "return browser.runtime.sendMessage({cs: 'checkWin.open'}).then(() => 'ok', (e) => e.message)");
+      await idle(await waitFor(() => checkViews()[0], "the check window", 20000, 50));
+      win.focus();
+      await waitFor(() => Services.focus.activeWindow === win, "the message in front", 8000, 50);
+      await runOpening(win, "check.window");
+      await waitFor(() => Services.focus.activeWindow === made[0], "the check window in front", 5000, 50).catch(() => null);
+      t.ok("a window that the background page does not know: in front after one request, no second one",
+        /Receiving end does not exist/.test(said) && Services.focus.activeWindow === made[0] && made.length === 1,
+        [said, Services.focus.activeWindow?.location.href, made.length]);
+    } finally {
+      Services.ww.unregisterNotification(watch);
+      for (const w of made) w.close();
+    }
   });
 
   await step("stored", async () => {

@@ -6,7 +6,8 @@
 // its window opens (a machine that is slow or was asleep): the compose script hears that nobody listens and asks
 // again (CS.commands.send), and the page that wakes knows nothing of the window that is there or on its way.
 // So a window with the same address is taken; and as the address shows only when the page loads, the opening is
-// written down before, and whoever finds that waits for the window.
+// written down before, with its time, and whoever finds that waits for the window. The page that was put to rest
+// cannot take its note back: one that is older than the wait counts for nothing.
 
 const WAIT_MS = 5000, STEP_MS = 50;
 const key = (url) => `opening:${url}`;
@@ -19,8 +20,8 @@ async function windowWith(url) {
 // path: the page and its query, from the root of the add-on. Answers the window.
 export async function openOnce(path, options, wait = WAIT_MS) {
   const url = browser.runtime.getURL(path);
-  const coming = key(url) in await browser.storage.session.get(key(url));
-  const end = Date.now() + (coming ? wait : 0);
+  const begun = (await browser.storage.session.get(key(url)))[key(url)] ?? 0;
+  const end = Math.min(begun, Date.now()) + wait; // a clock that was set back makes the wait no longer
   let found = await windowWith(url);
   while (!found && Date.now() < end) {
     await new Promise((resolve) => { setTimeout(resolve, STEP_MS); });
@@ -28,9 +29,10 @@ export async function openOnce(path, options, wait = WAIT_MS) {
   }
   if (found) {
     await browser.storage.session.remove(key(url));
+    await browser.windows.update(found.id, { focused: true }); // the one who asks may be in the message by now
     return found;
   }
-  await browser.storage.session.set({ [key(url)]: true });
+  await browser.storage.session.set({ [key(url)]: Date.now() });
   try {
     return await browser.windows.create({ type: "popup", url, ...options });
   } finally {

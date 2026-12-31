@@ -891,7 +891,8 @@ async function suite() {
       const took = [];
       let source, got;
       // The work has to be under the limit each time. The time has to be too, but a busy machine makes it
-      // longer: then the paste is made again, up to three times in all.
+      // longer: after one paste over the limit two more are made, and a second one over it is a failure.
+      const slow = () => took.filter((x) => x.ms >= LIMIT).length;
       do {
         fixture(win, SOURCE);
         caret(win);
@@ -899,7 +900,8 @@ async function suite() {
         const w0 = await worked();
         got = await timed(clip(under));
         took.push({ ms: got.ms, work: Math.round(await worked() - w0) });
-      } while (got.ms >= LIMIT && took.at(-1).work < LIMIT && took.length < 3);
+        if (took.length > 1) t.note(`paste repeated: ${name}, ${got.ms} ms, work ${took.at(-1).work} ms`);
+      } while (slow() === 1 && took.every((x) => x.work < LIMIT) && took.length < 3);
       await sleep(300);
       const body = editorDoc(win).body.innerHTML, ed = editorOf(win);
       let steps = 0;
@@ -911,7 +913,7 @@ async function suite() {
       t.note(`${name}, under: ${elements} elements, ${cells} cells, ${clip(under).length} characters, `
         + took.map((x) => `${x.ms} ms, work ${x.work} ms`).join("; again: "));
       t.ok(name + ", just under the size: cleaned, one undo step, the message back exactly, under 4 s", got.taken && steps === 1
-        && html(win) === source && body.length > source.length + 1000 && !/class="?(Mso|xl|c1)|<o:p|<style/.test(body) && got.ms < LIMIT && took.every((x) => x.work < LIMIT),
+        && html(win) === source && body.length > source.length + 1000 && !/class="?(Mso|xl|c1)|<o:p|<style/.test(body) && slow() < 2 && took.every((x) => x.work < LIMIT),
       { ...got, took, steps, elements, cells, length: body.length });
       fixture(win, SOURCE);
       caret(win);

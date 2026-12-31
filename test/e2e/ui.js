@@ -902,7 +902,7 @@ async function suite() {
       item.doCommand();
       menu.hidePopup();
       await waitFor(done || (() => html(win) !== h0), "the entry to do its work", 8000, 50).catch(() => null);
-      await sleep(300); // a second step would come now
+      await sleep(600); // a second step would come now
       return { there, steps: countUndo(win).n - n0 };
     };
     await fixture(win, SOURCE.replace("beta", "<i>beta</i>"));
