@@ -28,7 +28,10 @@ async function suite() {
       + "const v = await (async () => { " + code + " })(); out = {ok: true, v: v === undefined ? null : v}; } "
       + "catch (e) { out = {ok: false, e: String(e) + ' ' + e.stack}; } sendAsyncMessage('" + name + "', JSON.stringify(out)); })();";
     mm.loadFrameScript("data:application/javascript;charset=utf-8," + encodeURIComponent(script), false);
-    const raw = await waitFor(() => got, "answer of the page", 15000, 20);
+    const raw = await waitFor(() => got, "answer of the page", 15000, 20).catch((e) => {
+      const now = { page: specOf(view), type: view.viewType, there: views().includes(view), background: extension().backgroundState };
+      throw new Error(`${e.message}: ${JSON.stringify(now)}, asked: ${code.slice(0, 80)}`);
+    });
     mm.removeMessageListener(name, listener);
     const out = JSON.parse(raw);
     if (!out.ok) throw new Error("in page: " + out.e);
@@ -38,8 +41,7 @@ async function suite() {
   const ready = (view) => waitFor(() => inView(view, "const v = (i, k) => (d.getElementById(i) || {})[k]; "
     + "return !!(v('size', 'value') || v('condition', 'textContent') || (d.querySelector('h1') || {}).textContent);"), "the page", 20000, 200);
   async function background(code, data = null) {
-    await extension().wakeupBackground();
-    const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    const view = await backgroundPage();
     return inView(view, "const b = content.wrappedJSObject.browser, clone = (x) => Cu.cloneInto(x, content); " + code, data);
   }
 
@@ -123,7 +125,7 @@ async function suite() {
   };
   const words = (win) => editorDoc(win).body.textContent.replace(/\u00a0/g, " ");
 
-  await background("await b.storage.local.clear();");
+  await step("the settings at the start", () => background("await b.storage.local.clear();"));
 
   // ---- the popup: marks U and C for five controls ----
   const FIVE = [
@@ -428,7 +430,8 @@ async function suite() {
     + "if (!tip.beginInputTransactionForTests(content)) throw new Error('no input transaction'); const CODES = {Tab: 9, Enter: 13, Escape: 27}; "
     + "const press = (key, up = true) => { const e = new content.KeyboardEvent('', {key, keyCode: CODES[key] || key.toUpperCase().charCodeAt(0)}); "
     + "const f = key.length > 1 ? tip.KEY_NON_PRINTABLE_KEY : 0; tip.keydown(e, f); if (up) tip.keyup(e, f); }; "
-    + "const wait = (ms) => new Promise((r) => content.setTimeout(r, ms)), id = (i) => d.getElementById(i); ";
+    + "const wait = (ms) => new Promise((r) => content.setTimeout(r, ms)), id = (i) => d.getElementById(i); "
+    + "const until = async (f) => { for (let i = 0; i < 250 && !f(); i++) await wait(20); }; ";
   const keys = (view, code, data) => inView(view, TIP + code, data);
   const inMessage = (w) => Services.focus.focusedWindow === editorDoc(w).defaultView;
   const LEAVE = {
@@ -475,8 +478,8 @@ async function suite() {
       let got = await keys(view, "const a = id('size'), was = a.value; a.focus(); a.select(); press('3'); await wait(60); press('Escape'); await wait(60); const now = a.value; "
         + "id('grow').focus(); await wait(700); return [was, now, d.hasFocus()];");
       t.ok(name + ": Escape puts the value back and takes nothing", got[0] === got[1] && got[2] && html(win) === h0, { got, h: html(win) });
-      got = await keys(view, "const a = id('size'), was = a.value; a.focus(); a.select(); press('x'); press('Enter'); await wait(700); const one = a.value; "
-        + "const b = id('space-before'), wasB = b.value; b.focus(); b.select(); press('x'); press('Enter'); await wait(700); return [was, one, wasB, b.value, id('notice').textContent];");
+      got = await keys(view, "const a = id('size'), was = a.value; a.focus(); a.select(); press('x'); press('Enter'); await until(() => a.value !== 'x'); const one = a.value; "
+        + "const b = id('space-before'), wasB = b.value; b.focus(); b.select(); press('x'); press('Enter'); await until(() => b.value !== 'x'); await wait(200); return [was, one, wasB, b.value, id('notice').textContent];");
       t.ok(name + ": a wrong value goes, the sentence stays", got[0] === got[1] && got[2] === got[3] && !!got[4] && html(win) === h0, got);
       got = await keys(view, "const a = id('size-pick'); a.focus(); a.dispatchEvent(new content.KeyboardEvent('keydown', {key: 'ArrowDown', bubbles: true})); a.value = '9'; "
         + "a.dispatchEvent(new content.Event('change', {bubbles: true})); id('bold').focus(); await wait(300); return a.value;");
@@ -625,24 +628,37 @@ async function suite() {
   });
 
   await step("follow", async () => {
+    // The user goes to a message and from there to the pinned window, which then names that message. A
+    // command from it gives the keyboard back to the message when it is over.
+    const goTo = async (target, subject) => {
+      target.document.getElementById("msgSubject").value = subject;
+      focusEditor(target);
+      await waitFor(() => inMessage(target), "the keyboard in " + subject, 8000, 20);
+      pin.xulBrowser.ownerDocument.defaultView.top.focus();
+      await waitFor(() => inView(pin, "return d.hasFocus();"), "the keyboard in the pinned window", 8000, 50);
+      const named = () => inView(pin, "return d.getElementById('serves').textContent;");
+      await waitFor(async () => (await named()) === subject, "the pinned window to name " + subject, 8000, 50);
+      return shows(pin, { bold: "false", italic: "false" });
+    };
+    const over = (target) => waitFor(() => inMessage(target), "the keyboard back in the message", 8000, 20);
     const second = await openCompose();
     await commandsReady(second);
     await fixture(second);
-    focusEditor(second);
-    await sleep(700);
+    await goTo(second, "Second");
     let h0 = html(second);
     const first = html(win);
     await act(pin, ["click", "bold"]);
     let h1 = await changed(second, h0);
-    t.ok("follow: the second window when it has the focus", /<b>beta<\/b>|font-weight: bold/.test(h1) && html(win) === first, { h1, first: html(win) });
+    t.ok("follow: the second window when it has the focus", /<b>beta<\/b>|font-weight: bold/.test(h1) && html(win) === first, { h1, first: html(win), panel: await screen(pin) });
+    await over(second);
     await fixture(win);
-    focusEditor(win);
-    await sleep(700);
+    await goTo(win, "First");
     h0 = html(win);
     const other = html(second);
     await act(pin, ["click", "italic"]);
     h1 = await changed(win, h0);
-    t.ok("follow: back to the first", /<i>beta<\/i>|font-style: italic/.test(h1) && html(second) === other, { h1, other: html(second) });
+    t.ok("follow: back to the first", /<i>beta<\/i>|font-style: italic/.test(h1) && html(second) === other, { h1, other: html(second), panel: await screen(pin) });
+    await over(win);
     closeNoSave(second);
     await sleep(500);
     t.ok("follow: the pinned window stays while a compose window is open", !!panelView(true));
@@ -857,14 +873,7 @@ async function suite() {
   });
 
   // ---- the context menu ----
-  const openMenu = async (on = "p") => {
-    const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");
-    focusEditor(win);
-    rightClick(d, d.querySelector(on));
-    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
-    await sleep(200);
-    return menu;
-  };
+  const openMenu = (on = "p") => openContextMenu(win, editorDoc(win).querySelector(on));
   await step("context menu", async () => {
     await fixture(win);
     const menu = await openMenu();
@@ -881,20 +890,21 @@ async function suite() {
 
   await step("context menu: painter, clear all and pictures", async () => {
     const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAADCAIAAAA7ljmRAAAAEElEQVR4nGM4oKAARww4OQDxpwwBoePZqAAAAABJRU5ErkJggg==";
-    // selects the text of an element and right-clicks it
-    const choose = async (on, name) => {
+    // selects the text of an element, right-clicks it and waits until the entry has done its work
+    const choose = async (on, name, done = null) => {
       const d = editorDoc(win), el = d.querySelector(on);
       if (on !== "img") d.defaultView.getSelection().selectAllChildren(el);
-      const menu = await openMenu(on), n0 = countUndo(win).n;
+      const menu = await openMenu(on), n0 = countUndo(win).n, h0 = html(win);
       const item = ours(menu).find((e) => e.id.endsWith(`_${name}`));
       const there = item && !item.hidden && !item.parentNode.parentNode.hidden;
       item.doCommand();
       menu.hidePopup();
-      await sleep(900);
+      await waitFor(done || (() => html(win) !== h0), "the entry to do its work", 8000, 50).catch(() => null);
+      await sleep(300); // a second step would come now
       return { there, steps: countUndo(win).n - n0 };
     };
     await fixture(win, SOURCE.replace("beta", "<i>beta</i>"));
-    const none = await choose("b", "painter-pick");
+    const none = await choose("b", "painter-pick", async () => (await painter(win)) !== "idle");
     const one = await choose("i", "painter-apply");
     t.ok("menu: copy and paste formatting", none.steps === 0 && one.steps === 1 && isPainted(win, "beta"), [none, one, html(win)]);
     const all = await choose("p:last-child b", "clear-all");
@@ -1075,8 +1085,10 @@ async function suite() {
     await fixture(win);
     for (const [asleep, isWindowLast] of [[false, false], [true, false], [false, true], [true, true]]) {
       let installed = 0;
-      await run(win, "blocks.window");
-      const library = await waitFor(() => pageView("/ui/library/"), "the window", 15000, 100);
+      await runOpening(win, "blocks.window");
+      const library = await waitFor(() => pageView("/ui/library/"), "the window", 15000, 100).catch((e) => {
+        throw new Error(`${e.message}: ${JSON.stringify({ asleep, isWindowLast, pages: views().map(specOf), background: extension().backgroundState })}`);
+      });
       await background("await b.tabs.create(clone({url: b.runtime.getURL('ui/options/options.html')}));");
       const options = await waitFor(() => pageView("/ui/options/"), "the options", 15000, 100);
       await sleep(500);

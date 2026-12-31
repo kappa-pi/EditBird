@@ -18,7 +18,9 @@ async function suite() {
   const redo = async (win) => { cmd(win, "cmd_redo"); await sleep(60); };
   const run = (win, id, args) => csEval(win, "return await CS.commands.run(arg.id, arg.args)", { id, args });
   const badge = (win) => (win.document.querySelector("[id*='composeAction']") || {}).getAttribute?.("badge") || "";
+  // arg: the names of the parts to run, for looking into one of them
   const step = async (name, fn) => {
+    if (arg && !arg.includes(name)) return;
     try { await fn(); } catch (e) { t.ok(name + " ran", false, String(e) + " " + (e.stack || "")); }
   };
   function fixture(win, source) {
@@ -797,20 +799,14 @@ async function suite() {
     t.ok("panel: the last paste again", /<b>two<\/b>/.test(h1) && countUndo(win).n === 1, h1);
     await close();
 
-    const menu = win.document.getElementById("msgComposeContext");
     fixture(win, SOURCE);
-    win.focus();
-    win.document.getElementById("messageEditor").focus();
-    rightClick(editorDoc(win), editorDoc(win).querySelector("p"));
-    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
-    await sleep(400);
+    const menu = await openContextMenu(win, editorDoc(win).querySelector("p"));
     const entries = [...menu.querySelectorAll("menu, menuitem")].filter((e) => /editbird/.test(e.id) && /paste/.test(e.id));
     t.ok("context menu: six paste entries", entries.filter((e) => e.localName === "menuitem").length === 6, entries.map((e) => e.id));
     menu.hidePopup();
 
     await csEval(win, "await browser.storage.local.clear(); return true;");
-    await extension().wakeupBackground();
-    const back = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    const back = await backgroundPage();
     const options = await openPage("/ui/options/options.html", () => inView(back, "const b = content.wrappedJSObject.browser; "
       + "await b.windows.create(Cu.cloneInto({type: 'popup', url: b.runtime.getURL('ui/options/options.html'), width: 500, height: 500}, content));"));
     const values = await inView(options, "return ['pasteWord', 'pasteExcel', 'pasteOther'].map((i) => d.getElementById(i).value);");
@@ -831,7 +827,7 @@ async function suite() {
   // kind of clip: just under the limit it is cleaned, in one undo step that gives the message back,
   // within a time that a loaded machine keeps too; just over it is left to the mail program.
   await step("sizes", async () => {
-    const MOST = { elements: 14000, cells: 8000, chars: 5000000 };
+    const MOST = { elements: 14000, cells: 8000, chars: 5000000 }, LIMIT = 4000;
     const excel = clips.excel.html, word = clips.word.html;
     const line = /<tr height=19[\s\S]*?<\/tr>/.exec(excel)[0];
     const around = (text, unit) => ({ before: text.slice(0, text.indexOf(unit)), after: text.slice(text.indexOf(unit) + unit.length) });
@@ -871,6 +867,9 @@ async function suite() {
       return browser.runtime.sendMessage !== real;`);
     const said = (win) => csEval(win, "const notice = window.csSaid; window.csSaid = null; return notice;");
     const win = await freshWin();
+    // The work: what the main thread of the program has computed, in ms. Unlike the time it does not grow
+    // when other programs take the processor.
+    const worked = async () => (await ChromeUtils.requestProcInfo()).threads.find((x) => x.name === "MainThread").cpuTime / 1e6;
     const timed = (text) => csEval(win, `
       const event = new window.ClipboardEvent("paste", {bubbles: true, cancelable: true});
       event.clipboardData.setData("text/html", arg);
@@ -889,10 +888,18 @@ async function suite() {
         over = under + 1;
       }
       const clip = (n) => kind.before + kind.unit.repeat(n) + kind.after;
-      fixture(win, SOURCE);
-      caret(win);
-      const source = html(win);
-      const got = await timed(clip(under));
+      const took = [];
+      let source, got;
+      // The work has to be under the limit each time. The time has to be too, but a busy machine makes it
+      // longer: then the paste is made again, up to three times in all.
+      do {
+        fixture(win, SOURCE);
+        caret(win);
+        source = html(win);
+        const w0 = await worked();
+        got = await timed(clip(under));
+        took.push({ ms: got.ms, work: Math.round(await worked() - w0) });
+      } while (got.ms >= LIMIT && took.at(-1).work < LIMIT && took.length < 3);
       await sleep(300);
       const body = editorDoc(win).body.innerHTML, ed = editorOf(win);
       let steps = 0;
@@ -901,10 +908,11 @@ async function suite() {
         steps += 1;
       }
       const [elements, cells] = counted(clip(under));
-      t.note(`${name}, under: ${elements} elements, ${cells} cells, ${clip(under).length} characters, ${got.ms} ms`);
+      t.note(`${name}, under: ${elements} elements, ${cells} cells, ${clip(under).length} characters, `
+        + took.map((x) => `${x.ms} ms, work ${x.work} ms`).join("; again: "));
       t.ok(name + ", just under the size: cleaned, one undo step, the message back exactly, under 4 s", got.taken && steps === 1
-        && html(win) === source && body.length > source.length + 1000 && !/class="?(Mso|xl|c1)|<o:p|<style/.test(body) && got.ms < 4000,
-      { ...got, steps, elements, cells, length: body.length });
+        && html(win) === source && body.length > source.length + 1000 && !/class="?(Mso|xl|c1)|<o:p|<style/.test(body) && got.ms < LIMIT && took.every((x) => x.work < LIMIT),
+      { ...got, took, steps, elements, cells, length: body.length });
       fixture(win, SOURCE);
       caret(win);
       await said(win);

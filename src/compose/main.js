@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 // Compose script entry point: answers the messages of the other parts of the add-on.
+// The last file of the list in the manifest. The mail program puts the files in one after the other, and
+// what else goes on runs between them; so when this one answers and learns the kind of the window, which
+// lets commands run, all commands are there.
 //   {cs: "run", id, args}  runs a command and answers {ok, steps, notice, error}; with typed: true
 //                          only while the message has the keyboard, else the answer is null
 //   {cs: "state"}          answers the formatting at the selection, pasteNext, the mode chosen for the

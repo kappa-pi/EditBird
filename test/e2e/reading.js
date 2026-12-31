@@ -241,7 +241,7 @@ async function suite() {
     return JSON.parse(got);
   }
   async function background(code) {
-    await ExtensionParent.GlobalManager.getExtension(ENV.addonId).wakeupBackground();
+    await backgroundPage();
     return inPage((v) => v.viewType === "background", code);
   }
   const setting = async (value) => {

@@ -252,11 +252,10 @@ async function optionsPage(t) {
   closeAll();
   const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
   const extension = ExtensionParent.GlobalManager.getExtension(ENV.addonId);
-  await extension.wakeupBackground();
   const viewOf = (match) => waitFor(() => [...extension.views].find((v) => v.xulBrowser?.messageManager && match(v)),
     "a page of the add-on", 15000, 100);
   async function inPage(match, code) {
-    const mm = (await viewOf(match)).xulBrowser.messageManager;
+    const mm = (await (match === background ? backgroundPage() : viewOf(match))).xulBrowser.messageManager;
     const name = "cs-e2e-" + Math.random().toString(36).slice(2);
     let got = null;
     const listener = (m) => { got = m.data; };

@@ -7,6 +7,7 @@
 // closed with its compose window.
 
 import { belongs } from "./shared/give-back.js";
+import { openOnce } from "./shared/open-once.js";
 
 const SIZE = { width: 520, height: 640 };
 const key = (tabId) => `checkWin:${tabId}`;
@@ -34,11 +35,7 @@ export function openCheckWindow(tabId) {
       await browser.runtime.sendMessage({ cs: "checkWin.again", tab: tabId }).catch(() => null);
       return there.id;
     }
-    const created = await browser.windows.create({
-      type: "popup",
-      url: browser.runtime.getURL(`ui/check/check.html?tab=${tabId}`),
-      ...SIZE,
-    });
+    const created = await openOnce(`ui/check/check.html?tab=${tabId}`, SIZE);
     await browser.storage.session.set({ [key(tabId)]: created.id });
     await belongs(created.id, tabId);
     return created.id;

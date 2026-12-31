@@ -37,8 +37,7 @@ async function suite() {
     return out.v;
   }
   async function background(code, data = null) {
-    await extension().wakeupBackground();
-    const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    const view = await backgroundPage();
     return inView(view, "const b = content.wrappedJSObject.browser, clone = (x) => Cu.cloneInto(x, content); " + code, data);
   }
   const stored = async () => (await background("return JSON.stringify(await b.storage.local.get(null))").then(JSON.parse));
@@ -619,21 +618,13 @@ async function suite() {
   const ours = (menu) => [...menu.querySelectorAll("menu, menuitem")]
     .filter((e) => e.id.startsWith("editbird") && !e.hidden && !e.closest("[hidden]"));
   const focusEditor = (win) => { win.focus(); win.document.getElementById("messageEditor").focus(); };
-  const openMenu = async (win, el) => {
-    const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");
-    focusEditor(win);
-    rightClick(d, el);
-    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
-    await sleep(400);
-    return menu;
-  };
   await step("context menu", async () => {
     await closeLib().catch(() => {});
     await library();
     const win = await freshWin();
     const d = await fixture(win, "<p>menu words here</p>");
     await select(win, ["menu words", 0], ["menu words", 10]);
-    let menu = await openMenu(win, d.querySelector("p"));
+    let menu = await openContextMenu(win, d.querySelector("p"));
     const labels = ours(menu).map((e) => e.getAttribute("label"));
     t.note("context menu on a selection: " + JSON.stringify(labels));
     const item = ours(menu).find((e) => e.id.endsWith("_blocks-save"));
@@ -646,7 +637,7 @@ async function suite() {
     await press(view, "props-cancel");
     await closeLib();
     await caret(win, "menu words", 2);
-    menu = await openMenu(win, d.querySelector("p"));
+    menu = await openContextMenu(win, d.querySelector("p"));
     t.ok("menu: no Save selection without a selection", !ours(menu).some((e) => e.id.endsWith("_blocks-save")),
       ours(menu).map((e) => e.getAttribute("label")));
     t.ok("menu: the Quick Parts window is offered", ours(menu).some((e) => e.id.endsWith("_blocks-window")));

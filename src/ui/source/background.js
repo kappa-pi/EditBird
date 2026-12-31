@@ -7,6 +7,7 @@
 
 import { validBounds } from "./model.js";
 import { belongs } from "../shared/give-back.js";
+import { openOnce } from "../shared/open-once.js";
 
 // compose tab id -> the window made here for it. In storage.session, as the event page sleeps.
 const KEY = "sourceWindows";
@@ -32,7 +33,7 @@ async function show(tabId) {
     return;
   }
   const { sourceBounds } = await browser.storage.local.get("sourceBounds");
-  const opened = await browser.windows.create({ type: "popup", url: `ui/source/source.html?tab=${tabId}`, ...validBounds(sourceBounds) });
+  const opened = await openOnce(`ui/source/source.html?tab=${tabId}`, validBounds(sourceBounds));
   await keep({ ...await made(), [tabId]: opened.id });
   await belongs(opened.id, tabId);
 }

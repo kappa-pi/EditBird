@@ -53,7 +53,12 @@ async function suite() {
     + "const optionOf = (id, k) => [...d.getElementById(id).options].find((o) => o.getAttribute('data-i18n') === k).value; "
     + "const rest = () => new Promise((r) => content.setTimeout(r, 120)); ";
   const loaded = (view) => waitFor(() => inView(view, "return !!(d.querySelector('.paper td') || (d.getElementById('new-rows') && "
-    + "!d.getElementById('new-rows').closest('[hidden]')) || (d.getElementById('notice') || {}).textContent);"), "the window to draw", 20000, 50);
+    + "!d.getElementById('new-rows').closest('[hidden]')) || (d.getElementById('notice') || {}).textContent);"), "the window to draw", 20000, 50).catch(async (e) => {
+    const state = "return {ready: d.readyState, body: d.body && d.body.childElementCount, busy: d.body && d.body.getAttribute('aria-busy'), "
+      + "retry: shown(d.getElementById('retry')), title: d.title};";
+    throw new Error(`${e.message}: ${JSON.stringify({ spec: specOf(view), there: tableViews().includes(view), windows: tableViews().length, background: extension().backgroundState,
+      page: await inView(view, state).catch((x) => String(x)) })}`);
+  });
   const page = (view) => inView(view, "const n = d.getElementById('notice'), q = d.getElementById('question'); "
     + "return {notice: n ? n.textContent : '', question: q && shown(q) ? q.textContent : '', cells: cells().map((c) => c.textContent), "
     + "apply: !!(d.getElementById('apply') || {}).disabled, lang: d.documentElement.lang};");
@@ -61,7 +66,7 @@ async function suite() {
   // Runs the command of the list in the compose window and answers the window that opened for it.
   async function openWindow(win, { fresh = false } = {}) {
     const before = new Set(tableViews());
-    await csEval(win, "return CS.commands.run('table.window', arg)", { fresh });
+    await runOpening(win, "table.window", { fresh });
     const view = await waitFor(() => tableViews().find((v) => !before.has(v)), "the table window", 20000, 50);
     await loaded(view);
     return view;
@@ -616,8 +621,7 @@ async function suite() {
       body(win).includes("#3366ff") && cell().isEqualNode(was), cell().outerHTML);
     // the data of these pictures is no picture: the check before sending would stop the message
     const sendCheck = async (value) => {
-      await extension().wakeupBackground();
-      const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+      const view = await backgroundPage();
       await inView(view, `await content.wrappedJSObject.browser.storage.local.set(Cu.cloneInto({settings: {sendCheck: "${value}"}}, content));`);
     };
     await sendCheck("off");
@@ -1001,6 +1005,29 @@ async function suite() {
     }
   });
 
+  // Two keys: the amounts as numbers from the largest on, equal ones by the name. The header row stays.
+  await step("a sort", async () => {
+    const row = ([name, amount]) => `<tr>${CELL(name)}${CELL(amount)}</tr>`;
+    const table = (rows) => `<p>before</p>${TABLE.replace(/<tbody>.*<\/tbody>/, () => `<tbody>${rows.map(row).join("")}</tbody>`)}<p>after</p>`;
+    const HEAD = ["name", "amount"], [a, b, c, d] = [["a", "9"], ["b", "10"], ["c", "10"], ["d", "100"]];
+    const win = await fixture(table([HEAD, c, a, d, b]));
+    const before = body(win), view = await openWindow(win);
+    await press(view, "d.getElementById('sort').click();");
+    await press(view, "choose('sort-column-1', '1'); choose('sort-type-1', 'number'); choose('sort-direction-1', 'desc'); "
+      + "choose('sort-column-2', '0'); choose('sort-type-2', 'text'); choose('sort-direction-2', 'asc'); d.getElementById('sort-ok').click();");
+    const want = [HEAD, d, b, c, a];
+    const seen = await waitFor(async () => { const now = await page(view); return now.cells.join() === want.flat().join() ? now : null; }, "the sorted table", 8000, 50)
+      .catch(() => page(view));
+    t.ok("a sort: the window shows the new order and no form", seen.cells.join() === want.flat().join()
+      && !(await inView(view, "return !!d.querySelector('[role=dialog]');")), seen);
+    t.ok("a sort: the message is changed only by OK", body(win) === before && countUndo(win).n === 0, sdiff(body(win), before));
+    await okay(view);
+    await waitFor(() => body(win) !== before, "the change", 8000, 50).catch(() => null);
+    t.ok("a sort: the rows in their order, all else as it was", body(win) === table(want), sdiff(body(win), table(want)));
+    oneStep("a sort", win, before);
+    eml.push(await sendLaterTo(win, "tablewin-sort"));
+  });
+
   // A refusal of the sort: the form comes back with the reason and with what was chosen.
   await step("a sort that is refused", async () => {
     const rows = ["date", "12/31/2025", "01/02/2025"].map((text) => `<tr>${CELL(text)}${CELL("x")}</tr>`).join("");
@@ -1024,25 +1051,15 @@ async function suite() {
 
   // ---- the ways in ----
   const ours = (menu) => [...menu.querySelectorAll("menuitem")].filter((e) => /_table-(window|new)$/.test(e.id));
-  const openMenu = async (win, el) => {
-    const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");
-    win.focus();
-    win.document.getElementById("messageEditor").focus();
-    rightClick(d, el);
-    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
-    await sleep(500);
-    return menu;
-  };
   const visible = (menu) => ours(menu).filter((e) => !e.hidden).map((e) => e.getAttribute("label"));
 
   await step("context menu", async () => {
     const win = await fixture(MESSAGE, "p");
     const d = editorDoc(win);
-    let menu = await openMenu(win, d.querySelector("p"));
+    let menu = await openContextMenu(win, d.querySelector("p"));
     const off = visible(menu);
     menu.hidePopup();
-    await sleep(300);
-    menu = await openMenu(win, d.querySelectorAll("td")[4]);
+    menu = await openContextMenu(win, d.querySelectorAll("td")[4]);
     const on = visible(menu);
     t.ok("menu: new table everywhere, table properties on a table only",
       JSON.stringify(off) === '["New table…"]' && JSON.stringify(on) === '["Table properties…","New table…"]', [off, on]);

@@ -109,6 +109,13 @@ test("the compose scripts run as classic scripts in the manifest order", async (
   assert.deepEqual(pasted.warnings.filter((w) => /fallback|lists-typed/.test(w.id)).length, 0);
 });
 
+// The mail program puts the files in one after the other. main.js lets commands run, so it comes last: a
+// command of a later file would be unknown for a moment in a window that opens.
+test("the compose script that lets commands run is the last one", async () => {
+  const { js } = JSON.parse(await readFile(`${srcDir}/manifest.json`, "utf8")).compose_scripts[0];
+  assert.equal(js.at(-1), "compose/main.js");
+});
+
 test("the package holds the source files byte for byte", async () => {
   const [, atn] = (await build()).map((p) => unzipSync(p.bytes));
   for (const name of Object.keys(atn).filter((n) => n !== "LICENSE" && n !== "THIRD_PARTY.md")) {

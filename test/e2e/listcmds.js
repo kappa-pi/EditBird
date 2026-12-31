@@ -504,6 +504,28 @@ async function suite() {
     eml.push(await sendLaterTo(win, "lists-all"));
   });
 
+  // ---- a window that opens: as soon as commands may run, all of them are there ----
+  // The mail program puts the compose scripts in one after the other, with other work between them.
+  await step("a window that opens", async () => {
+    const names = await commandNames(), first = [];
+    for (let i = 0; i < 4; i++) {
+      const before = new Set(composeWindows());
+      const opening = openCompose(), until = Date.now() + 20000;
+      let missing = null;
+      while (missing === null && Date.now() < until) {
+        try {
+          const context = contentScriptContext(composeWindows().find((w) => !before.has(w)));
+          missing = JSON.parse(Cu.evalInSandbox("JSON.stringify(typeof CS === 'object' && CS.commands && CS.commands.isPlainText() !== null ? "
+            + JSON.stringify(names) + ".filter((id) => !CS.commands.has(id)) : null)", context.cloneScope));
+        } catch { /* no window, no message or no script in it yet */ }
+        await sleep(1);
+      }
+      first.push(missing);
+      closeNoSave(await opening);
+    }
+    t.ok("a window that opens: no command is unknown when commands may run", names.length > 40 && first.every((m) => m && m.length === 0), { of: names.length, first });
+  });
+
   // ---- the compose scripts put into the window a second time ----
   await step("the scripts a second time", async () => {
     await open();
@@ -512,8 +534,9 @@ async function suite() {
       Cu.evalInSandbox(await IOUtils.readUTF8(PathUtils.join(ENV.addonDir, ...file.split("/"))), contentScriptContext(win).cloneScope, "latest", file, 1);
     }
     await commandsReady(win);
-    const known = await csEval(win, "return ['list.bullets', 'legal.apply', 'style.apply'].map((id) => CS.commands.has(id))");
-    t.ok("second time: the commands are there", known.every(Boolean), known);
+    const names = await commandNames();
+    const lost = await csEval(win, "return arg.filter((id) => !CS.commands.has(id))", names);
+    t.ok("second time: all commands are there", names.length > 40 && lost.length === 0, { of: names.length, lost });
     await key("second time: Tab", ul(items("a", "b")), caret("b", 0), "Tab", {}, ul(li("a" + made("ul", "circle", li("b")))));
     await exact("second time: numbering", p("abc"), caret("abc"), "list.numbers", {}, made("ol", "decimal", li("abc")));
     t.ok("second time: the state", (await state()).kind === "number", await state());
@@ -525,9 +548,7 @@ async function suite() {
     const menu = win.document.getElementById("msgComposeContext");
     const shown = async (selector, text) => {
       caretAt(d, text, 0);
-      rightClick(d, d.querySelector(selector));
-      await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
-      await sleep(400);
+      await openContextMenu(win, d.querySelector(selector));
       const ours = [...menu.querySelectorAll("menu, menuitem")].filter((e) => /^editbird/.test(e.id) && !e.hidden);
       return ours;
     };

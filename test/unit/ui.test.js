@@ -138,8 +138,7 @@ test("the pinned window follows the compose window that had the focus last", () 
   assert.equal(f.current(), null);
 });
 
-const commands = () => {
-  const context = vm.createContext({ CS: {} });
+const commands = (context = vm.createContext({ CS: {} })) => {
   vm.runInContext(read("compose/commands.js"), context);
   vm.runInContext(read("compose/paste-hook.js"), context);
   vm.runInContext(read("compose/painter.js"), context);
@@ -153,6 +152,16 @@ const commands = () => {
   vm.runInContext(read("compose/source-window.js"), context);
   return context.CS.commands;
 };
+
+// Both the mail program and the background page put the scripts into a window that opens while the add-on starts.
+test("compose scripts that are put in twice keep every command and the kind of the window", () => {
+  const context = vm.createContext({ CS: {} }), once = commands(context);
+  once.setPlainText(false);
+  const twice = commands(context);
+  for (const id of ["font.bold", "painter.pick", "picture.border", "picture.window", "paste.next", "style.apply", "list.bullets",
+    "table.window", "blocks.window", "check.window", "source.window"]) assert.ok(twice.has(id), id);
+  assert.equal(twice.isPlainText(), false);
+});
 
 test("a message that meets the background page going to rest is sent again, any other error is not", async () => {
   const LOST = "Could not establish connection. Receiving end does not exist.";

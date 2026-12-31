@@ -8,6 +8,7 @@
 
 import { belongs } from "../shared/give-back.js";
 import { contactsOfVCard } from "../shared/mention.js";
+import { openOnce } from "../shared/open-once.js";
 import { validSettings } from "../shared/settings.js";
 import { insertContent, plan } from "./model.js";
 
@@ -32,7 +33,7 @@ async function show(compose, save, block) {
   const query = new URLSearchParams({ window: compose });
   if (save) query.set("save", "1");
   if (block) query.set("block", block);
-  const opened = await browser.windows.create({ type: "popup", url: `ui/library/library.html?${query}`, ...SIZE });
+  const opened = await openOnce(`ui/library/library.html?${query}`, SIZE);
   created.set(compose, opened.id);
   const [tab] = await browser.tabs.query({ active: true, windowId: compose });
   if (tab) await belongs(opened.id, tab.id);

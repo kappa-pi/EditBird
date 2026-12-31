@@ -496,10 +496,7 @@ async function suite() {
   await step("context menu", async () => {
     load("<p>abc</p>");
     caretAt(d, "abc");
-    const menu = win.document.getElementById("msgComposeContext");
-    rightClick(d, d.querySelector("p"));
-    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
-    await sleep(200);
+    const menu = await openContextMenu(win, d.querySelector("p"));
     const ours = [...menu.querySelectorAll("menu, menuitem")].filter((e) => /^editbird/.test(e.id));
     const labels = ours.map((e) => e.getAttribute("label"));
     t.ok("menu: the styles are there", ["Styles", "Normal", "Heading 1", "Heading 3", "Title", "Quote", "Code", "Emphasis", "Strong", "Back to Normal"]

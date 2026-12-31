@@ -63,7 +63,7 @@ async function suite() {
 
   async function openWindow(win) {
     const before = new Set(checkViews());
-    await csEval(win, "return CS.commands.run('check.window')");
+    await runOpening(win, "check.window");
     const view = await waitFor(() => checkViews().find((v) => !before.has(v)), "the check window", 20000, 50);
     await idle(view);
     return view;
@@ -482,13 +482,14 @@ async function suite() {
   await step("changed", async () => {
     const win = await freshWin();
     write(win, '<p style="font-size: 14px">one</p><p style="font-size: 16px">two</p>');
-    const view = await openWindow(win);
+    const written = body(win).firstElementChild, view = await openWindow(win);
     caretAt(editorDoc(win), "two", 3);
     typeText(win, " typed");
-    const typed = html(win);
+    const typed = html(win), first = body(win).firstElementChild;
     await onFinding(view, 0, "fix");
     let seen = await page(view);
-    t.ok("changed: asked, nothing is changed", seen.ask && seen.apply && html(win) === typed, seen);
+    t.ok("changed: asked, nothing is changed", seen.ask && seen.apply && html(win) === typed,
+      { ...seen, windows: checkViews().length, typed, now: html(win), isSame: first === body(win).firstElementChild, wasSame: first === written, fixes: (await report(win)).map((i) => [i.id, i.path, i.fix]) });
     await press(view, "#ask-read");
     seen = await page(view);
     t.ok("changed: Check again reads the message as it is", !seen.ask && seen.rows === 2, seen);
@@ -545,8 +546,7 @@ async function suite() {
     const tabs = [await tabIn(viewOne), await tabIn(viewTwo)];
     const answered = (tab, cs) => inView(viewOne, "const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(arg.tab, "
       + "Components.utils.cloneInto(arg.message, page)); return answer.ok ? 'ok' : answer.error;", { tab, message: { cs } });
-    await extension().wakeupBackground();
-    const back = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    const back = await backgroundPage();
     const got = [await answered(tabs[0], "checkWin.read"), await answered(tabs[1], "checkWin.read"),
       await answered(tabs[1], "checkWin.fixAll"), await inView(back, "const page = content.wrappedJSObject; const answer = await page.browser.tabs.sendMessage(arg.tab, "
       + "Components.utils.cloneInto(arg.message, page)); return answer.ok ? 'ok' : answer.error;", { tab: tabs[0], message: { cs: "checkWin.read" } })];
@@ -563,6 +563,43 @@ async function suite() {
     closeNoSave(one);
     await waitFor(() => checkViews().length === 1, "the window of the closed compose window", 10000, 100).catch(() => null);
     t.ok("compose window closed: its check window closes, the other stays", checkViews().length === 1 && checkViews()[0] === viewTwo, checkViews().length);
+  });
+
+  // The background page is put to rest between a window that opens and the answer to the compose script, as it
+  // happens on a slow machine: the script asks again, and the page that wakes has to know of that window.
+  await step("rest", async () => {
+    for (const id of ["check.window", "table.window", "source.window", "blocks.window"]) {
+      const win = await freshWin(), made = [];
+      write(win, several());
+      await csEval(win, `const send = browser.runtime.sendMessage.bind(browser.runtime); window.csAnswers = [];
+        browser.runtime.sendMessage = (message, ...more) => {
+          const sent = send(message, ...more);
+          if (/open$/i.test(message.cs)) sent.then(() => window.csAnswers.push("ok"), (e) => window.csAnswers.push(e.message));
+          return sent;
+        };`);
+      const answers = (count) => waitFor(async () => {
+        const found = await csEval(win, "return window.csAnswers");
+        return found.length >= count && found;
+      }, `${count} answers to ${id}`, 20000, 50);
+      await backgroundPage();
+      const watch = { observe(w, topic) {
+        if (topic === "domwindowopened" && made.push(w) === 1) extension().terminateBackground({ disableResetIdleForTest: true });
+      } };
+      Services.ww.registerNotification(watch);
+      try {
+        await runOpening(win, id);
+        const got = await answers(2);
+        t.ok(`${id}, the background page goes to rest while the window opens: asked again, one window`,
+          /Receiving end does not exist/.test(got[0]) && got[1] === "ok" && made.length === 1, [got, made.length]);
+        await runOpening(win, id);
+        await answers(3);
+        t.ok(`${id} after that: the same window`, made.length === 1, made.length);
+      } finally {
+        Services.ww.unregisterNotification(watch);
+        for (const w of made) w.close();
+        closeAll();
+      }
+    }
   });
 
   await step("stored", async () => {

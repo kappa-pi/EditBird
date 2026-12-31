@@ -34,10 +34,7 @@ async function suite() {
   const press = (view, id) => inView(view, `const e = d.getElementById("${id}"); if (!e) throw new Error("no ${id}"); `
     + "content.setTimeout(() => e.click(), 0); return true;");
   const items = (view) => inView(view, "return [...d.querySelectorAll('#pictures li')].map((li) => li.firstChild.textContent);");
-  const backgroundView = async () => {
-    await extension().wakeupBackground();
-    return waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
-  };
+  const backgroundView = backgroundPage;
   const background = async (code) => {
     const view = await backgroundView();
     return inView(view, "const b = content.wrappedJSObject.browser; " + code);

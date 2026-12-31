@@ -48,6 +48,20 @@ async function installAddon() {
   await sleep(500);
 }
 
+// The background page of the add-on, awake. It goes to rest after a while without an event, and to one that
+// is on its way there wakeupBackground() does nothing: what is asked of it then is never answered. So its
+// time begins anew first, as with an event, and it counts only when it runs.
+async function backgroundPage() {
+  const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+  return waitFor(async () => {
+    const extension = ExtensionParent.GlobalManager.getExtension(ENV.addonId);
+    extension.emit("background-script-reset-idle", { reason: "event" });
+    await extension.wakeupBackground();
+    return extension.backgroundState === "running"
+      && [...extension.views].find((v) => v.viewType === "background" && v.xulBrowser?.messageManager);
+  }, "background page", 30000, 50);
+}
+
 // ---- compose windows ----
 function composeWindows() { return [...Services.wm.getEnumerator("msgcompose")]; }
 function mainWindow() { return Services.wm.getMostRecentWindow("mail:3pane"); }
@@ -117,6 +131,23 @@ async function csEval(win, body, arg = null) {
 
 // Waits until the compose script knows the kind of window: commands answer "not-ready" before.
 const commandsReady = (win) => waitFor(() => csEval(win, "return CS.commands.isPlainText() !== null"), "the commands", 15000, 50);
+
+// Runs a command that opens a window; one that is refused is said here and not waited for.
+async function runOpening(win, id, args = {}) {
+  const result = await csEval(win, "return CS.commands.run(arg.id, arg.args)", { id, args });
+  if (!result.ok) throw new Error(`${id} opens no window: ${JSON.stringify(result)}`);
+  return result;
+}
+// The commands that the compose scripts register by name, as the source has them.
+async function commandNames() {
+  const { js } = JSON.parse(await IOUtils.readUTF8(PathUtils.join(ENV.addonDir, "manifest.json"))).compose_scripts[0];
+  const names = [];
+  for (const file of js.filter((f) => f.startsWith("compose/"))) {
+    const source = await IOUtils.readUTF8(PathUtils.join(ENV.addonDir, ...file.split("/")));
+    names.push(...[...source.matchAll(/\bregister\("([\w.]+)"/g)].map((m) => m[1]));
+  }
+  return names;
+}
 
 // In a reply the add-on puts its own header in when the window has opened. The compose script says when
 // that is over, so a case does not start in the middle of it.
@@ -253,6 +284,36 @@ function mouse(d, type, el, button, count, modifiers) {
 // Ctrl+click on a cell: Gecko's own cell selection.
 function ctrlClick(d, el) {
   for (const t of ["mousemove", "mousedown", "mouseup"]) mouse(d, t, el, 0, t === "mousemove" ? 0 : 1, 2);
+}
+// Right-clicks an element of the message and answers the menu when it holds what belongs to that place: the
+// background page is asked when the menu opens and then has the entries of the add-on built anew (fitMenu
+// in src/background.js), so ours go out of the open menu and come in again.
+async function openContextMenu(win, el) {
+  const menu = win.document.getElementById("msgComposeContext");
+  const ours = (nodes) => [...nodes].some((n) => /^editbird/.test(n.id));
+  await waitFor(() => menu.state === "closed", "the last context menu to close", 8000, 20);
+  await backgroundPage(); // one that goes to rest just as the menu opens never fits it
+  win.focus();
+  win.document.getElementById("messageEditor").focus();
+  let fitted = false;
+  const start = Date.now(), seen = [];
+  const watch = new win.MutationObserver((records) => {
+    for (const r of records) seen.push(`${Date.now() - start} ms -${[...r.removedNodes].map((n) => n.id)} +${[...r.addedNodes].map((n) => n.id)}`);
+    if (records.some((r) => ours(r.removedNodes)) && ours(menu.children)) fitted = true;
+  });
+  watch.observe(menu, { childList: true });
+  try {
+    rightClick(editorDoc(win), el);
+    await waitFor(() => menu.state === "open", "the context menu", 8000, 20);
+    await waitFor(() => fitted, "the entries of that place", 15000, 20).catch((e) => {
+      const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+      throw new Error(`${e.message}: menu ${menu.state}, background ${ExtensionParent.GlobalManager.getExtension(ENV.addonId).backgroundState}, `
+        + `focus ${win.document.activeElement?.id}, active ${Services.focus.activeWindow === win}, seen ${JSON.stringify(seen)}`);
+    });
+  } finally {
+    watch.disconnect();
+  }
+  return menu;
 }
 function rightClick(d, el) {
   mouse(d, "mousemove", el, 0, 0, 0);

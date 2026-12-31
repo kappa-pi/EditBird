@@ -596,11 +596,7 @@ async function suite() {
     d.body.innerHTML = "<p>alpha beta</p>";
     clearUndo(win);
     selText(d, "beta", "beta");
-    const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
-    const extension = ExtensionParent.GlobalManager.getExtension(ENV.addonId);
-    await extension.wakeupBackground(); // the background page sleeps when idle
-    await waitFor(() => [...extension.views].some((v) => v.viewType === "background"), "background page", 15000, 100);
-    const view = [...extension.views].find((v) => v.viewType === "background");
+    const view = await backgroundPage();
     const mm = view.xulBrowser.messageManager;
     const answer = new Promise((resolve) => {
       const got = (m) => { mm.removeMessageListener("cs-e2e", got); resolve(m.data); };

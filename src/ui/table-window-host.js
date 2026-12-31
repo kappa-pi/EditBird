@@ -4,6 +4,7 @@
 
 import { belongs } from "./shared/give-back.js";
 import { inTime } from "./shared/in-time.js";
+import { openOnce } from "./shared/open-once.js";
 
 // The background side of the table window: one window for each compose window, the news that a
 // compose window or a table is gone, and the menu entry that shows on a table only.
@@ -32,11 +33,7 @@ export function openTableWindow(tabId, fresh = false) {
       await pass({ cs: fresh ? "tableWin.fresh" : "tableWin.show", tab: tabId });
       return there.id;
     }
-    const created = await browser.windows.create({
-      type: "popup",
-      url: browser.runtime.getURL(`ui/table/table.html?tab=${tabId}${fresh ? "&new=1" : ""}`),
-      ...SIZE,
-    });
+    const created = await openOnce(`ui/table/table.html?tab=${tabId}${fresh ? "&new=1" : ""}`, SIZE);
     await browser.storage.session.set({ [key(tabId)]: created.id });
     await belongs(created.id, tabId);
     return created.id;

@@ -9,6 +9,9 @@
 // compose/replace.js; when a command runs, compose/state.js too.
 (function (CS) {
   "use strict";
+  // Put in a second time: files that serve once do not register again, so the commands that are there stay.
+  if (CS.commands) return;
+
   const registry = new Map();
   const register = (id, command) => registry.set(id, command);
 

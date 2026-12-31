@@ -37,8 +37,7 @@ async function suite() {
     return out.v;
   }
   const background = async (code) => {
-    await extension().wakeupBackground();
-    const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    const view = await backgroundPage();
     return inView(view, code);
   };
   const optionsView = () => views().find((v) => specOf(v).includes("/ui/options/options.html"));

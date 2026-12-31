@@ -38,8 +38,7 @@ async function suite() {
     return out.v;
   }
   async function background(code, data = null) {
-    await extension().wakeupBackground();
-    const view = await waitFor(() => views().find((v) => v.viewType === "background"), "background page", 15000, 100);
+    const view = await backgroundPage();
     return inView(view, "const b = content.wrappedJSObject.browser, clone = (x) => Cu.cloneInto(x, content); " + code, data);
   }
   const winId = (win) => extension().windowManager.getWrapper(win).id;

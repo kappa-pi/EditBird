@@ -147,12 +147,7 @@ async function suite() {
 
   await step("context menu and panel", async () => {
     await fixture(win, `<p>alpha <img src="${FOUR}" alt="from the menu" width="80" height="40"> end</p>`, 1);
-    const d = editorDoc(win), menu = win.document.getElementById("msgComposeContext");
-    win.focus();
-    win.document.getElementById("messageEditor").focus();
-    rightClick(d, d.querySelector("img"));
-    await waitFor(() => menu.state === "open", "the context menu", 8000, 100);
-    await sleep(200);
+    const menu = await openContextMenu(win, editorDoc(win).querySelector("img"));
     const item = [...menu.querySelectorAll("menuitem")].find((e) => e.id.endsWith("_picture-window"));
     t.ok("context menu on a picture: the entry is there", !!item && !item.hidden && !item.parentNode.parentNode.hidden, item?.getAttribute("label"));
     item.doCommand();
