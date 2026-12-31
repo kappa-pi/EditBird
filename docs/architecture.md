@@ -90,6 +90,9 @@ commands do, which is why those are level B.
 - The background page rests after a while without work. A message that reaches it in that moment fails with
   "Receiving end does not exist", and the next one wakes it. `CS.commands.send` sends it again, at most twice;
   `CS.commands.say(result)` hands the background page what came of a command.
+- `composeAction.setPopup` without a tab is answered when every compose window has drawn its next frame. A window
+  that closes before that draws none, and the answer never comes. So the background page does not wait for it when
+  it wakes; the value itself counts at once.
 - Level B replaces the content of the block that holds the selection, not the bare selection: over
   the bare selection Gecko turns the spaces beside it into non-breaking ones.
 - At a caret, a character command inserts an empty `<span>` with the style and puts the caret in it. The
@@ -159,7 +162,10 @@ by side effect:
 
 There is no `import` and no `export` in those folders.
 
-- In the compose window the files are listed in `compose_scripts` in load order.
+- In the compose window the files are listed in `compose_scripts` in load order. `compose/main.js` is the last
+  one: the mail program puts the files in one after the other, with other work between them, and main.js lets
+  commands run, so all commands are registered by then. The background page may put the files in a second time;
+  `compose/commands.js` then keeps the commands that are there.
 - Extension pages under `src/ui/` load the files they need with `<script src>` before their own
   module.
 - Unit tests load them with `import` and use `globalThis.CS`.

@@ -112,10 +112,12 @@ cannot undo an insertion with most of it loose between blocks:
 - A list directly in a list that has an item before it goes into that item, and Word's lower levels go into the item
   above. They do not take the colour of that item: a colour set around the lists is written on the inner one, and
   without such a colour the item's colour (with its fill) moves to the item's own text, so its number or bullet has
-  the colour of the message. Other formats of the item, such as bold, or a fill without a colour, still reach the
-  list below.
-- A margin of a list item in em, rem or % becomes pt: em from the nearest text size that the clip names in pt (12 pt
-  when it names none), rem from 12 pt, % from the width at the caret less 30 pt for each list around the item.
+  the colour of the message. A fill moves to the item's own text whenever a list below has none of its own, with or
+  without a colour: it is then behind the words, not over the whole line. Other formats of the item, such as bold, still
+  reach the list below.
+- A margin of a list item in em, rem or % becomes pt: em from the text size of the item (sizes in em, rem and % are
+  counted from the one around, 12 pt when the clip names none; those of `<font size>`, `<small>` and `<big>` are not
+  counted), rem from 12 pt, % from the width at the caret less 30 pt for each list around the item.
   In a table or a quote of the clip a margin in % is left out. On other elements margins in these units are left out.
 - Every other element goes and its content stays.
 
@@ -267,7 +269,9 @@ One limit on elements alone would have to be about 8,400 for the slowest kind, l
 paragraphs can have; hence the two numbers. A long style block costs little (100 rows with a style
 block of 100,000, 500,000 and 2,000,000 characters: 0.07, 0.19 and 0.64 s) and is not counted by
 itself. `test/e2e/paste.js` has a case just under and just over for each of these kinds, and fails when
-a paste just under takes 4 s or 2,011 cells take more than half of the limit of the mail program.
+a paste just under needs 4 s of work of the program's main thread, or when two of three take 4 s (after one over 4 s
+two more are made, each with a line "paste repeated" in the log), or when 2,011 cells take more than half of the limit
+of the mail program.
 
 ### Pictures
 

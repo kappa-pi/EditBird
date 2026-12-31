@@ -34,7 +34,12 @@ colour, the recent colours (up to eight, in one row) and highlight. **Paragraph*
 line spacing (multiple or exact), space before and after and the horizontal line. Mentions have no control:
 `@` in the text of the message lists names (`docs/mentions.md`).
 
-The popup is at most 600 px high. The line for what an answer has to say has a height limit of its own and
+The popup is at most 600 px high. Below its button the popup takes the room there is and scrolls
+(`ui/panel/room.js`); the mail program itself would cut it at the edge of the screen. Where there is clearly more room
+above the button (20 px), the mail program puts it at the top of the screen and over the button: there it has the whole
+height of the screen. Where the two rooms are nearly the same it takes the room below, as the page cannot know the
+height of the button and so not the side the mail program chooses. While it scrolls, a control that gets the keyboard
+stops below the tabs and the notice, whatever the height of the notice. The line for what an answer has to say has a height limit of its own and
 scrolls inside itself. With the longest sentence shown and eight recent colours the Format text tab is 567 px
 in English and 570 px in Greek, the Styles tab 540 px and 567 px. A new row on either tab, and a longer
 sentence, has to be measured in Greek.
@@ -81,6 +86,15 @@ and hand it on; they go at the first use.
 A window that a button of the panel opens has the keyboard. When a window of the add-on closes, whatever opened it,
 the message has the keyboard at its old place, also when the subject or an address field had it before
 (`ui/shared/give-back.js`): whoever opens a window stores which message it belongs to, and the background page focuses the compose window and sends its tab `{cs: "focus"}`.
+
+The check, table, source and Quick Parts windows are opened by `openOnce` in `ui/shared/open-once.js`. The
+background page can be put to rest while its window opens; the compose script then asks again, and `openOnce` takes
+the window with the same address, or waits for the one that is written down as on its way (`opening:<address>` in
+`storage.session`), instead of opening a second one. The note means "on its way and not loaded yet": the page of the
+window takes it back as its first step (`pageLoaded` in the same file; a new window that `openOnce` opens has to call
+it too). While it is there, a request waits up to 5 s for the window. Only a window that was closed before it loaded
+leaves its note behind; after two minutes that counts for nothing. A window that is found is brought to the front; if
+it was closed in that moment, a new one opens.
 
 ## Updates
 
@@ -187,7 +201,9 @@ shortcuts in the Add-ons Manager follow the language of the mail program.
 
 `test/unit/ui.test.js` covers the pure parts, the texts and the manifest's shortcuts.
 `test/e2e/ui.js` drives the popup, the pinned window, the menu, the shortcuts and the options page in
-a running mail program.
+a running mail program. The first line of a suite names the display scale at its start and whether the preference
+`layout.css.devPixelsPerPx` is set. `ui` takes back the scale that a killed run of it left; a scale set on purpose
+stays.
 
 ## winmail.dat in a shown message
 
@@ -333,6 +349,11 @@ The panel and every window take their colours from one set, `ui/shared/theme.css
 colours to add-ons; under a theme with colours of its own (`ui/shared/theme.js` asks `browser.theme`) the
 system colours are used (`Canvas`, `CanvasText`, `Field`, `AccentColor`, `LinkText`), not those of the theme.
 
+Every page of a window also links `ui/shared/fit.js`: a window larger than the screen is made as large as the
+screen and moved into it when it opens. A window that fits is not touched. A window that was made as large as the
+screen is stored with the size it was asked for (`keptBounds` in `ui/shared/settings.js`), so the pinned window and
+the source window have that size again where there is room.
+
 Text has a contrast of at least 4.5 : 1 in every state, also when disabled. What shows message content (the
 table, the picture, a Quick Part) stays white, with an edge that is seen in dark.
 
@@ -345,7 +366,10 @@ sheets in the message; those of a quote only inside quotes), and the background
 page puts a style sheet of the origin "user" into the window (`scripting.insertCSS`): text that has the editor's own
 colour is shown in black on a pale fill (17 : 1 and more), links in the colour they have on a light page. A window
 has one such sheet; when the fills change the old one is taken back. The message is looked at once for each frame
-drawn, however many changes it had. A half-clear fill is judged with the fills it lies on, a gradient by its worst
+drawn, however many changes it had. Only the new or changed elements, with what is in them and round them, are looked
+at. The whole message is looked at when one of them brings a fill or colour that is not known yet, when more than 60
+elements changed, when the page or its text colour changed, or when a style sheet in the message fills and the change
+can let its rules reach other elements. A half-clear fill is judged with the fills it lies on, a gradient by its worst
 place. A page with its own text colour keeps that; only its links take the colour for light pages.
 
 - The sheet is not in the document. The message is stored and sent byte for byte as without it.

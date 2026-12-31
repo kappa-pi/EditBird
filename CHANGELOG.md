@@ -27,7 +27,8 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   and the window shows it there. A picture in such a line that gets a caption stays on the right too.
   Words behind the picture after a line break follow the caption without an empty line. A table on the right in
   your own text that is selected and deleted with Delete or Backspace leaves no empty right-aligned line behind, also
-  when it stands there with other tables.
+  when it stands there with other tables, or when its line has an id of its own: then no line is left at all where a
+  paragraph of yours stands before or behind it.
 - Pasted text keeps a line spacing of this add-on in both forms, so classic Outlook shows it too.
 - "Check for Outlook" names nine more things that show in another way, most of them in classic Outlook, in old and
   pasted text too: a line spacing without that second form, one in per cent with larger letters in it, a table placed
@@ -92,6 +93,25 @@ The first full release. It gathers the parts of 0.1 to 0.5 below and adds what f
   This was tried on two shapes of it: a style within the selection, and a meta at the start of the next line.
 - "Table properties", chosen while the table window is open, takes the table at the caret. What was set up there
   or not yet applied is not thrown away: the window says so.
+- In a dark theme a long message is as quick to write as before the fills were shown readable: a change looks at what
+  changed and what stands round it, not at the whole message.
+- Pasted lists: the fill of an item stays behind its own words also when it has no text colour, and no longer runs over the
+  list below it. A margin in em is counted from the item's text size also when that size is itself in em, rem or %.
+- A message window that opens while the mail program or the add-on is starting has all commands of the add-on. Before,
+  some of them (the table, Quick Parts, picture, source and "Check for Outlook" windows, the format painter, "Paste
+  as") could be missing there until the window was closed, and lists, styles and "Check for Outlook" for a moment in
+  every window that opened.
+- "Check for Outlook", the table window, the source window and the Quick Parts window open once for a message, and one
+  that is open behind the message comes to the front. Before, on a slow machine two of the same could open, and the
+  older one then said that the message had changed.
+- On a small screen or with a large display scale the windows of the add-on are no larger than the screen, so their
+  title bar and their last row of buttons are in sight, and the popup of the "Format" button scrolls instead of being
+  cut at the edge of the screen; its tabs and its notice stay in sight. A popup that clearly has the room is whole as
+  before.
+- The pinned window and the source window keep the size you gave them when they are opened on a smaller screen.
+- The menu of the right mouse button no longer stays without the entries for a list, a table, a picture or selected
+  text: that could happen when another message window closed in the moment in which the add-on woke up, and the
+  menus after it stayed that way too. The same held back what a command had to say.
 
 ## 0.5: Quick Parts, numbering, replies and mail
 

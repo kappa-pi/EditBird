@@ -346,7 +346,9 @@ sentence, and stays in the storage. The window opens also when the storage does 
   are not written into the message unless the place is changed.
 - A table on the right that is selected and deleted or typed over takes its block along. For Delete and Backspace
   `compose/commands.js` does the same where the block has an `id`, and takes one of several tables out of such a block
-  without leaving a line. Both only in the writer's own text: in a quote, a forwarded message or a signature, and
+  without leaving a line. The caret then goes to the start of the paragraph behind the block, else to the end of the one
+  before (`deleteBlock`); where no paragraph of the writer's own is beside it, the mail program's own line stays for the
+  caret. Ctrl+Delete deletes the next word, not the table, as the mail program does. Both only in the writer's own text: in a quote, a forwarded message or a signature, and
   where a table of the block holds a quote, the editor does what it does by itself. "Delete Table" in
   the mail program's own menu leaves an empty right-aligned line: its event does not tell it from the deletion
   of a row.

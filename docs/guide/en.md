@@ -269,7 +269,7 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
 - After a change in a quote the source can have one more line break behind the quote. The message looks the
   same.
 - The source window is not in the right-click menu.
-- An update of the add-on waits until its windows are closed. If the add-on is loaded again or switched off
+- An update of the add-on waits until its windows are closed, the pinned window among them. If the add-on is loaded again or switched off
   while a window of it is open, the window closes and changes not applied are lost.
 - A forwarded message keeps its winmail.dat when not everything in it could be taken.
 - No command changes anything inside quoted text, a forwarded message or a signature. Three things can:
@@ -296,7 +296,9 @@ the panel is written as tab > group > button. The guide in Greek is [el.md](el.m
   was not tried.
 - The last changes in Thunderbird 161: the full tests were last run there on the add-on as it was before them.
 - macOS and Linux: the tests in the mail program ran on Windows.
-- Betterbird 153 with Windows in light mode since the last changes, and a display scaling other than 125 %.
+- The light mode and the display scaling of Windows itself, other than dark mode at 125 %. The panel and the windows
+  were tested on Betterbird 153 in the light theme and at scales of 100 to 300 % as settings of the mail program, not
+  of Windows, and not all of that again after the last changes.
 - How Gmail, Apple Mail, Outlook on the web and the new Outlook for Windows show the messages. In classic Outlook
   a set of test messages was looked at.
 - A winmail.dat written by Outlook itself. The files used in the tests were made for them, so a real one may show
