@@ -8,12 +8,12 @@
 // textContent only.
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
-import { validSettings } from "../shared/settings.js";
+import { keptBounds, validSettings } from "../shared/settings.js";
 import { createEditor } from "./editor.js";
 import { BIG, createFlow } from "./flow.js";
 import {
   counts, find, fontStep, isMatch, lineStarts, lintText, locate, partName, positionAt, problemText, removedTexts,
-  replaceAll, validPrefs,
+  replaceAll, validBounds, validPrefs,
 } from "./model.js";
 
 const CHECK_MS = 700;
@@ -25,7 +25,7 @@ async function start() {
   const { CS } = window;
   const $ = (id) => document.getElementById(id);
   const tabId = Number(new URLSearchParams(window.location.search).get("tab"));
-  const stored = await browser.storage.local.get(["settings", "sourceView"]);
+  const stored = await browser.storage.local.get(["settings", "sourceView", "sourceBounds"]);
   await useLanguage(validSettings(stored.settings).language);
   localize(document);
   const prefs = validPrefs(stored.sourceView);
@@ -445,15 +445,14 @@ async function start() {
   browser.tabs.onRemoved.addListener((id) => {
     if (id === tabId) flow.composeGone();
   });
-  let bounds = "";
+  let bounds = validBounds(stored.sourceBounds);
   const saving = window.setInterval(async () => {
     const own = await browser.windows.getCurrent().catch(() => null);
     if (!own) return;
-    const { left, top, width, height } = own;
-    const now = JSON.stringify({ left, top, width, height });
-    if (now === bounds) return;
-    bounds = now;
-    await browser.storage.local.set({ sourceBounds: { left, top, width, height } });
+    const sourceBounds = keptBounds(own, bounds, window.screen);
+    if (JSON.stringify(sourceBounds) === JSON.stringify(bounds)) return;
+    bounds = sourceBounds;
+    await browser.storage.local.set({ sourceBounds });
   }, 1000);
 
   // Which message this is about. Only the answer to the last question counts.

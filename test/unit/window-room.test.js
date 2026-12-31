@@ -9,16 +9,25 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import { roomFor } from "../../src/ui/panel/room.js";
+import { keptBounds } from "../../src/ui/shared/settings.js";
 
 test("a popup with room for 600 px has no limit", () => {
   assert.equal(roomFor({ top: 208, from: 0, tall: 1040 }), null);
   assert.equal(roomFor({ top: 900, from: 0, tall: 1040 }), null, "above the button");
 });
 
-test("a popup takes the room on the larger side of its button", () => {
+test("a popup takes the room below its button, or the height of the screen when it goes above", () => {
   assert.equal(roomFor({ top: 207.5, from: 0, tall: 570 }), 359);
-  assert.equal(roomFor({ top: 367.5, from: 0, tall: 570 }), 336);
+  assert.equal(roomFor({ top: 367.5, from: 0, tall: 570 }), 567, "above");
   assert.equal(roomFor({ top: 247.5, from: 40, tall: 570 }), 359, "a task bar at the top");
+});
+
+test("the side of the button changes where the mail program changes it", () => {
+  // two places beside each other, 1 px apart, as measured at 300 % and at 222 %
+  assert.equal(roomFor({ top: 302.33, from: 0, tall: 580 }), 274, "278.83 px below, 277.17 above: below");
+  assert.equal(roomFor({ top: 303.33, from: 0, tall: 580 }), 577, "277.83 px below, 278.17 above: above");
+  assert.equal(roomFor({ top: 403.65, from: 0, tall: 783 }), 376, "380.30 px below, 378.70 above: below");
+  assert.equal(roomFor({ top: 404.95, from: 0, tall: 783 }), null, "378.95 px below, 380.05 above: above, and 600 px have room");
 });
 
 test("a button that is not on the screen, or no numbers: no limit", () => {
@@ -55,6 +64,15 @@ test("a window that is larger than the screen is made to fit and moved into it",
 test("a second screen beside the first", async () => {
   const second = { availLeft: 1920, availTop: 40, availWidth: 800, availHeight: 500 };
   assert.deepEqual(await fitted({ width: 900, height: 400, left: 1870, top: 90 }, second), [[7, { left: 1920, top: 90, width: 800, height: 400 }]]);
+});
+
+test("a window as large as the screen is stored with the size it was asked for", () => {
+  const asked = { width: 760, height: 560 }, at = { left: 10, top: 0 }, screen = { availWidth: 612, availHeight: 435 };
+  assert.deepEqual(keptBounds({ ...at, width: 612, height: 435 }, asked, screen), { ...at, ...asked });
+  assert.deepEqual(keptBounds({ ...at, width: 612, height: 435 }, asked, { availWidth: 612.5, availHeight: 435.4 }), { ...at, ...asked }, "a screen with fractions");
+  assert.deepEqual(keptBounds({ ...at, width: 500, height: 435 }, asked, screen), { ...at, width: 500, height: 560 }, "made narrower by the user");
+  assert.deepEqual(keptBounds({ ...at, width: 700, height: 500 }, asked, { availWidth: 1920, availHeight: 1040 }), { ...at, width: 700, height: 500 }, "there is room");
+  assert.deepEqual(keptBounds({ ...at, width: 1920, height: 1040 }, asked, { availWidth: 1920, availHeight: 1040 }), { ...at, width: 1920, height: 1040 }, "made larger by the user");
 });
 
 test("the window of the mail program and a maximised one are never changed", async () => {

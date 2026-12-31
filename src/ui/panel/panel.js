@@ -9,7 +9,7 @@
 import { ACTIONS } from "../shared/actions.js";
 import { belongs } from "../shared/give-back.js";
 import { localize, msg, useLanguage } from "../shared/i18n.js";
-import { addRecent, validRecent, validSettings, PICTURE_BORDER_STYLES, validBorderStyles } from "../shared/settings.js";
+import { addRecent, keptBounds, validBounds, validRecent, validSettings, PICTURE_BORDER_STYLES, validBorderStyles } from "../shared/settings.js";
 import {
   CASES, FONTS, HIGHLIGHTS, SIZES, SPACINGS, TEXT_COLORS, follower, lineChoice, parseColor, parseNumber, pressed,
   sentences, showNumber,
@@ -664,13 +664,12 @@ async function follow() {
   // the background page asks whether the window is there already
   browser.runtime.onMessage.addListener((message) => (message?.cs === "pinned?" ? Promise.resolve({ windowId: own.id }) : undefined));
 
-  let bounds = "";
+  let bounds = validBounds((await browser.storage.local.get("toolBounds")).toolBounds);
   setInterval(async () => {
-    const { left, top, width, height } = await browser.windows.get(own.id);
-    const now = JSON.stringify({ left, top, width, height });
-    if (now === bounds) return;
-    bounds = now;
-    await browser.storage.local.set({ toolBounds: { left, top, width, height } });
+    const toolBounds = keptBounds(await browser.windows.get(own.id), bounds, screen);
+    if (JSON.stringify(toolBounds) === JSON.stringify(bounds)) return;
+    bounds = toolBounds;
+    await browser.storage.local.set({ toolBounds });
   }, 1000);
 }
 
@@ -731,6 +730,17 @@ function limit(room) {
   document.body.tabIndex = -1; // what scrolls is a stop of the Tab key otherwise, and Tab stayed on it
 }
 
+// In a popup that scrolls the tabs and the notice stand over the controls: one that gets the keyboard is
+// scrolled to a place below them, however many lines the notice has.
+function keepBelowHead() {
+  const head = [document.querySelector("header"), document.getElementById("notice")];
+  const watch = new ResizeObserver(() => {
+    const end = Math.max(...head.map((e) => e.getBoundingClientRect().bottom));
+    document.documentElement.style.setProperty("--head", `${Math.ceil(end)}px`);
+  });
+  for (const e of head) watch.observe(e);
+}
+
 async function start() {
   if (!pinned) {
     const over = await target();
@@ -742,7 +752,10 @@ async function start() {
   if (pinned) document.body.dataset.pinned = "";
   else await keepInSight();
   build();
-  if (!pinned) gates();
+  if (!pinned) {
+    gates();
+    keepBelowHead();
+  }
   arrange({ h, row });
   localize();
   document.title = msg("extensionName");

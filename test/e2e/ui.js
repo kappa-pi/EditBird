@@ -13,6 +13,20 @@ async function suite() {
     try { await fn(); } catch (e) { t.ok(name + " ran", false, String(e) + " " + (e.stack || "").slice(0, 200)); }
   };
 
+  // ---- the display scale ----
+  // "a low screen" sets another one for a moment and writes down here what there was. What a run left that was
+  // killed in that moment is taken back at the start; a scale the program runs at on purpose has no such mark.
+  const SCALE = "layout.css.devPixelsPerPx", SCALE_BEFORE = "editbird.test.scaleBefore";
+  const setScale = (value) => (value ? Services.prefs.setStringPref(SCALE, value) : Services.prefs.clearUserPref(SCALE));
+  async function scaleBack() {
+    if (!Services.prefs.prefHasUserValue(SCALE_BEFORE)) return false;
+    setScale(Services.prefs.getStringPref(SCALE_BEFORE));
+    Services.prefs.clearUserPref(SCALE_BEFORE);
+    await sleep(1500);
+    return true;
+  }
+  if (await scaleBack()) t.note("the display scale of a run that was killed is taken back: now " + mainWindow().devicePixelRatio);
+
   // ---- extension pages ----
   const views = () => [...extension().views].filter((v) => v.xulBrowser && v.xulBrowser.messageManager);
   const specOf = (v) => v.xulBrowser.currentURI?.spec || v.uri?.spec || "";
@@ -1080,16 +1094,18 @@ async function suite() {
   // A display scale at which the screen is 500 px high, by a preference of the mail program: the popup and the
   // windows of the add-on do not go over its edges, and what does not fit is scrolled to.
   await step("a low screen", async () => {
-    const PREF = "layout.css.devPixelsPerPx", main = mainWindow(), had = Services.prefs.getStringPref(PREF, "");
+    const main = mainWindow();
     // the mail program makes its windows fit such a screen and stores their size: they get theirs back
     const size = (w) => [Math.round(w.outerWidth), Math.round(w.outerHeight)], own = [size(main), size(win)];
-    Services.prefs.setStringPref(PREF, String(main.devicePixelRatio * main.screen.availHeight / 500));
+    Services.prefs.setStringPref(SCALE_BEFORE, Services.prefs.getStringPref(SCALE, ""));
+    setScale(String(main.devicePixelRatio * main.screen.availHeight / 500));
     try {
       await sleep(1500);
       closeAll();
       win = await freshWin();
       win.resizeTo(620, 400);
       const seen = [], stops = [];
+      let under = null;
       for (const at of [0, 180]) {
         win.moveTo(0, at);
         await sleep(500);
@@ -1100,6 +1116,14 @@ async function suite() {
           await sleep(150);
           stops.push(await inView(view, "return d.activeElement.id;"));
         }
+        // a notice of three lines and more, and the keyboard from the last control to the first
+        if (at === 0) {
+          under = await inView(view, "const n = d.getElementById('notice'), wait = () => new Promise((r) => content.setTimeout(r, 200)), out = []; "
+            + "for (const times of [2, 4]) { n.textContent = 'A sentence that stands in the notice of the popup, about as long as this one. '.repeat(times); await wait(); "
+            + "for (const e of [...d.querySelectorAll('button, input, select')].reverse()) { if (e.closest('header') || e.disabled || !e.getClientRects().length) continue; "
+            + "e.focus(); const more = n.getBoundingClientRect().bottom - e.getBoundingClientRect().top; if (more > 0.5) out.push([times, e.id, Math.round(more)]); } } "
+            + "const high = Math.round(n.getBoundingClientRect().height); n.textContent = ''; d.body.scrollTop = 0; await wait(); return [high, out];");
+        }
         for (const tab of ["tab-text", "tab-styles", "tab-insert"]) {
           await act(view, ["click", tab]);
           await sleep(700);
@@ -1107,13 +1131,18 @@ async function suite() {
             + "for (const e of d.querySelectorAll('button, input, select')) { if (!e.getClientRects().length) continue; e.scrollIntoView({block: 'nearest'}); "
             + "const r = e.getBoundingClientRect(), hit = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2), y = content.mozInnerScreenY; "
             + "if (!(hit && (hit === e || e.contains(hit))) || y + r.bottom > end + 1 || y + r.top < from) out.push(e.id || e.textContent); } "
-            + "return [Math.round(content.mozInnerScreenY - from), content.innerHeight, content.screen.availHeight, out];")]);
+            + "return [Math.round(content.mozInnerScreenY - from), content.innerHeight, content.screen.availHeight, out, d.body.scrollHeight];")]);
         }
         await closePopup();
       }
       t.note("low screen, popup: " + JSON.stringify(seen));
       t.ok("low screen: the popup ends at the edge of the screen and every control can be reached", seen.length === 6
         && seen.every(([, , top, high, tall, out]) => top >= 0 && top + high <= tall + 1 && tall <= 502 && out.length === 0), seen);
+      // above the button the mail program puts it at the top of the screen, over the button too
+      const above = seen.filter(([at]) => at === 180);
+      t.ok("low screen: above its button the popup is as high as its content or as the screen", above.length === 3
+        && above.every(([, , , high, tall, , content]) => high >= Math.min(content, tall - 4)), above);
+      t.ok("low screen: a control that gets the keyboard stands below the notice, however long that is", under?.[0] > 50 && under[1].length === 0, under);
       t.ok("low screen: Tab goes from control to control in the popup, not to what scrolls", stops.length === 8
         && [stops.slice(0, 4), stops.slice(4)].every((four) => four[0] === "tab-text" && new Set(four).size === 4 && !four.includes("")), stops);
       const sizes = [];
@@ -1131,10 +1160,10 @@ async function suite() {
       }
       t.ok("low screen: a window that is larger than the screen is made to fit, its title bar in sight",
         sizes.every(([x, y, w, h, wide, tall]) => x >= -1 && y >= -1 && x + w <= wide + 1 && y + h <= tall + 1), sizes);
+      const { toolBounds } = JSON.parse(await background("return JSON.stringify(await b.storage.local.get(clone('toolBounds')));"));
+      t.ok("low screen: the size the pinned window was asked for is kept, not the one of the screen", toolBounds?.width === 380 && toolBounds?.height === 700, toolBounds);
     } finally {
-      if (had) Services.prefs.setStringPref(PREF, had);
-      else Services.prefs.clearUserPref(PREF);
-      await sleep(1500);
+      await scaleBack();
       const small = size(main);
       for (const [w, [wide, tall]] of [[main, own[0]], [win, own[1]]]) if (!w.closed) w.resizeTo(wide, tall);
       await sleep(500);

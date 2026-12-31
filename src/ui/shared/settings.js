@@ -36,6 +36,13 @@ export function validBounds(value) {
   return out;
 }
 
+// What is stored of a window as it stands, "asked" being what it was opened with. A window that was made as
+// large as the screen (fit.js) keeps the size it was asked for, and has it again where there is room.
+export function keptBounds({ left, top, width, height }, asked, screen) {
+  const size = (now, want, room) => (want > now && now >= Math.floor(room) - 1 ? want : now);
+  return { left, top, width: size(width, asked.width, screen.availWidth), height: size(height, asked.height, screen.availHeight) };
+}
+
 export const RECENT_MOST = 8;
 const HEX = /^#[0-9a-f]{6}$/;
 

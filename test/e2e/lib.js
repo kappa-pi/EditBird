@@ -31,9 +31,13 @@ const FRACTIONS = PROGRAM.major >= 161;
 const VIEW_SIZE = FRACTIONS
   ? "[[content.innerWidth, content.scrollMaxX], [content.innerHeight, content.scrollMaxY]].map(([size, more]) => (more ? size : Math.round(size)))"
   : "[content.innerWidth, content.innerHeight]";
+// The display scale when the suite begins, and whether a preference of the program sets it: a run that was
+// killed can have left one.
+const SCALE_AT_START = ((pref) => `scale ${Math.round(100 * Services.wm.getMostRecentWindow("mail:3pane")?.devicePixelRatio)} %, ${pref} `
+  + (Services.prefs.prefHasUserValue(pref) ? Services.prefs.getStringPref(pref) : "not set"))("layout.css.devPixelsPerPx");
 // The first line of every suite; run.py puts it there.
 const programLine = () => `NOTE program: ${PROGRAM.name} ${PROGRAM.version}, window sizes `
-  + (FRACTIONS ? "with fractions: a view that cannot be scrolled counts in whole pixels" : "in whole pixels, taken as they are");
+  + (FRACTIONS ? "with fractions: a view that cannot be scrolled counts in whole pixels" : "in whole pixels, taken as they are") + `; ${SCALE_AT_START}`;
 
 // ---- add-on ----
 // Installs (or re-installs) src/ as a temporary add-on. It is gone at the next start.
