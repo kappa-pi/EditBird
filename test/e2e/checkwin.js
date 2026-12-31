@@ -600,7 +600,42 @@ async function suite() {
         closeAll();
       }
     }
-    // The same for a request that is not asked again: the window is there and the background page does not know it.
+    // The same for a request that is not asked again. The window that has loaded takes back what was written down of
+    // its opening, so when it is closed the next request has nothing to wait for.
+    const written = async () => inView(await backgroundPage(), "const all = await content.wrappedJSObject.browser.storage.session.get(null); "
+      + "return Object.keys(all).filter((k) => k.startsWith('opening:')).map((k) => k.replace(/^.*[/]/, ''));");
+    for (const [id, cs, file] of [["check.window", "checkWin.open", "check.html"], ["table.window", "tableWin.open", "table.html"],
+      ["source.window", "source.open", "source.html"], ["blocks.window", "library.open", "library.html"]]) {
+      const win = await freshWin(), made = [];
+      write(win, several());
+      await backgroundPage();
+      const watch = { observe(w, topic) {
+        if (topic === "domwindowopened" && made.push(w) === 1) extension().terminateBackground({ disableResetIdleForTest: true });
+      } };
+      Services.ww.registerNotification(watch);
+      try {
+        const said = await csEval(win, "return browser.runtime.sendMessage({cs: arg}).then(() => 'ok', (e) => e.message)", cs);
+        const view = await waitFor(() => views().find((v) => specOf(v).includes(`/${file}`)), `the window of ${id}`, 20000, 50);
+        await waitFor(() => inView(view, "await rest(); return d.readyState === 'complete';"), "the page to load", 20000, 50);
+        const left = await written();
+        t.ok(`${id}, its opening was lost: nothing is written down once it has loaded`, /Receiving end does not exist/.test(said) && !left.length, [said, left]);
+        made[0].close();
+        await waitFor(() => made[0].closed, "the window to close", 8000, 20);
+        const t0 = Date.now();
+        await runOpening(win, id);
+        await waitFor(() => made.length === 2, "the next window", 15000, 10).catch(() => null);
+        const ms = Date.now() - t0;
+        t.ok(`${id}, closed and asked for again: there at once`, made.length === 2 && ms < 2000, [made.length, ms]);
+        t.note(`${id}, closed and asked for again: ${ms} ms`);
+        await waitFor(() => views().some((v) => specOf(v).includes(`/${file}`)), "the next window to load", 20000, 50);
+        await sleep(500);
+      } finally {
+        Services.ww.unregisterNotification(watch);
+        for (const w of made) w.close();
+        closeAll();
+      }
+    }
+    // The window is there and the background page does not know it.
     const win = await freshWin(), made = [];
     write(win, several());
     await backgroundPage();

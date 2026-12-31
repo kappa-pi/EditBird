@@ -45,6 +45,7 @@ test("the page lists the report, names its controls and keeps the keyboard", asy
   const tab = composeTab();
   const page = await openPage(tab);
   assert.deepEqual(page.sent[0], [7, { cs: "checkWin.read" }]);
+  assert.deepEqual(page.removed, ["opening:https://extension.invalid/ui/check/check.html?tab=7"]);
   assert.equal($(page, "h1").textContent, en.checkReportTitle.message);
   assert.match($(page, "#summary").textContent, /^Findings: \d+\. Will not arrive: \d+\..*102 kB\.$/);
   // every heading says how many findings its group has

@@ -7,6 +7,7 @@
 // docs/library-window.md.
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
+import { pageLoaded } from "../shared/open-once.js";
 import { validSettings } from "../shared/settings.js";
 import { answerError, composeLink } from "./link.js";
 import * as model from "./model.js";
@@ -877,4 +878,5 @@ async function start() {
   if (asked.has("save")) await act(saveSelection);
 }
 
+pageLoaded();
 export const ready = start();

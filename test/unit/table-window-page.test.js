@@ -50,6 +50,7 @@ async function open(side, { query = "tab=3", storage = {}, boot = false, broken 
     storage: {
       local: broken ? { get: refuse, set: refuse }
         : { get: async () => structuredClone(storage), set: store },
+      session: { remove: async () => {} },
       onChanged: { addListener: (listener) => listeners.storage.push(listener) },
     },
     tabs: {

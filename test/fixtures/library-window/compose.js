@@ -61,6 +61,7 @@ export function fakeMail(more = {}) {
           onChanged.emit(Object.fromEntries(Object.keys(values).map((n) => [n, {}])), "local");
         },
       },
+      session: { remove: async () => {} },
       onChanged,
     },
     windows: {

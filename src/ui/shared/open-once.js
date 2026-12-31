@@ -6,10 +6,12 @@
 // its window opens (a machine that is slow or was asleep): the compose script hears that nobody listens and asks
 // again (CS.commands.send), and the page that wakes knows nothing of the window that is there or on its way.
 // So a window with the same address is taken; and as the address shows only when the page loads, the opening is
-// written down before, with its time, and whoever finds that waits for the window. The page that was put to rest
-// cannot take its note back: one that is older than the wait counts for nothing.
+// written down before, and whoever finds that waits for the window. It means "on its way and not loaded yet": the
+// page of the window takes it back as its first step (pageLoaded), whatever became of the background page.
+// A background page that rests by itself does so 30 s or more after its last call, so a note of that age still
+// counts. Only the note of a window that was closed before it loaded stays: after OLD_MS it counts for nothing.
 
-const WAIT_MS = 5000, STEP_MS = 50;
+const WAIT_MS = 5000, STEP_MS = 50, OLD_MS = 120000;
 const key = (url) => `opening:${url}`;
 
 async function windowWith(url) {
@@ -17,11 +19,20 @@ async function windowWith(url) {
   return all.find((w) => w.tabs?.some((tab) => tab.url === url)) ?? null;
 }
 
+// For the page of such a window, as its first step.
+export async function pageLoaded() {
+  try {
+    await browser.storage.session.remove(key(window.location.href));
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 // path: the page and its query, from the root of the add-on. Answers the window.
 export async function openOnce(path, options, wait = WAIT_MS) {
   const url = browser.runtime.getURL(path);
   const begun = (await browser.storage.session.get(key(url)))[key(url)] ?? 0;
-  const end = Math.min(begun, Date.now()) + wait; // a clock that was set back makes the wait no longer
+  const end = Date.now() + (Date.now() - begun < OLD_MS ? wait : 0);
   let found = await windowWith(url);
   while (!found && Date.now() < end) {
     await new Promise((resolve) => { setTimeout(resolve, STEP_MS); });
@@ -29,13 +40,14 @@ export async function openOnce(path, options, wait = WAIT_MS) {
   }
   if (found) {
     await browser.storage.session.remove(key(url));
-    await browser.windows.update(found.id, { focused: true }); // the one who asks may be in the message by now
-    return found;
+    // To the front: the one who asks may be in the message by now. Refused: it was closed just now, so a new one opens.
+    if (await browser.windows.update(found.id, { focused: true }).then(() => true, () => false)) return found;
   }
   await browser.storage.session.set({ [key(url)]: Date.now() });
   try {
     return await browser.windows.create({ type: "popup", url, ...options });
-  } finally {
-    await browser.storage.session.remove(key(url));
+  } catch (e) {
+    await browser.storage.session.remove(key(url)); // no page will do it
+    throw e;
   }
 }

@@ -42,7 +42,7 @@ const messenger = {
     getMessage: (name, subs = []) => (en[name]?.message ?? "").replace(/\$(\d)/g, (all, n) => subs[n - 1] ?? ""),
     getUILanguage: () => "en-US",
   },
-  storage: { local: { get: async () => ({ ...stored }), set: async (values) => Object.assign(stored, values) } },
+  storage: { local: { get: async () => ({ ...stored }), set: async (values) => Object.assign(stored, values) }, session: { remove: async () => {} } },
   tabs: { sendMessage: async (id, m) => (id === 5 ? side.send(m) : undefined), onRemoved: { addListener: (fn) => listeners.push(fn) } },
   compose: { getComposeDetails: async () => ({ subject }) },
   runtime: { onMessage: { addListener: (fn) => listeners.push(fn) }, getURL: (p) => p },

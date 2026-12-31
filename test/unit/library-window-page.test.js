@@ -58,7 +58,7 @@ async function openPage({ data = stored(BLOCKS), query = "window=1", ...more } =
   };
   window.URL.revokeObjectURL = () => {};
   window.HTMLAnchorElement.prototype.click = function () { page.downloaded = this.download; };
-  Object.assign(globalThis, { window, document: window.document, messenger: mail.messenger });
+  Object.assign(globalThis, { window, document: window.document, messenger: mail.messenger, browser: mail.messenger });
   const module = await import(`../../src/ui/library/library.js?page=${++opened}`);
   await module.ready;
 

@@ -6,7 +6,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openOnce } from "../../src/ui/shared/open-once.js";
+import { openOnce, pageLoaded } from "../../src/ui/shared/open-once.js";
 
 const PATH = "ui/check/check.html?tab=7", URL = "ext://ui/check/check.html?tab=7";
 let session, windows, create, front;
@@ -33,11 +33,21 @@ function start() {
     return made;
   };
 }
+// What the page of a window does as its first step.
+function load(url = URL) {
+  globalThis.window = { location: { href: url } };
+  return pageLoaded();
+}
+const ago = (ms) => { session[`opening:${URL}`] = Date.now() - ms; };
 
 test("a window that opened leaves nothing written down; another request takes it, another message gets its own", async () => {
   start();
   const first = await openOnce(PATH, { width: 5 });
   assert.deepEqual(first.what, { type: "popup", url: URL, width: 5 });
+  assert.deepEqual(Object.keys(session), [`opening:${URL}`]); // the address may not show yet: the page takes it back
+  await load(URL.replace("7", "70"));
+  assert.deepEqual(Object.keys(session), [`opening:${URL}`]);
+  await load();
   assert.deepEqual(session, {});
   assert.equal(await openOnce(PATH, {}), first);
   assert.equal((await openOnce(PATH.replace("7", "70"), {})).id, 2);
@@ -72,21 +82,51 @@ test("the background page went to rest before a window came: the second request 
   const t0 = Date.now();
   assert.equal((await openOnce(PATH, {}, 200)).id, 2);
   assert.ok(Date.now() - t0 >= 190, "it waits for the window that may be on its way");
-  assert.deepEqual(session, {});
 });
 
-test("an opening that was written down longer ago than the wait is over: the window opens at once", async () => {
+test("the background page rests 30 s or more after its last call: the second request still waits for the address", async () => {
   start();
-  create = () => new Promise(() => {}); // the background page goes to rest, the user closes the window
-  openOnce(PATH, {}, 100);
-  await new Promise((resolve) => { setTimeout(resolve, 150); });
-  assert.deepEqual(Object.keys(session), [`opening:${URL}`]);
+  ago(31000);
+  const made = { id: 1, tabs: [{ url: "about:blank" }] };
+  windows = [made];
+  create = () => assert.fail("a second window");
+  setTimeout(() => { made.tabs[0].url = URL; }, 200);
+  assert.equal(await openOnce(PATH, {}), made);
+});
+
+test("a window that loaded and was closed: the next one opens at once, also after its opening was lost", async () => {
+  start();
+  create = () => new Promise(() => {}); // the background page goes to rest
+  openOnce(PATH, {});
+  await new Promise((resolve) => { setTimeout(resolve, 5); });
+  await load();
   const made = { id: 3, tabs: [{ url: URL }] };
   create = () => made;
   const t0 = Date.now();
-  assert.equal(await openOnce(PATH, {}, 100), made);
-  assert.ok(Date.now() - t0 < 50, `${Date.now() - t0} ms`);
-  assert.deepEqual(session, {});
+  assert.equal(await openOnce(PATH, {}, 500), made);
+  assert.ok(Date.now() - t0 < 100, `${Date.now() - t0} ms`);
+});
+
+test("an opening of more than two minutes ago counts for nothing: its window was closed before it loaded", async () => {
+  start();
+  ago(121000);
+  const t0 = Date.now();
+  assert.equal((await openOnce(PATH, {}, 500)).id, 1);
+  assert.ok(Date.now() - t0 < 100, `${Date.now() - t0} ms`);
+});
+
+test("the window is closed in the moment it is found: a new one opens", async () => {
+  start();
+  windows = [{ id: 9, tabs: [{ url: URL }] }];
+  const api = globalThis.browser.windows, { update } = api;
+  api.update = async () => { throw new Error("Invalid window ID: 9"); };
+  const made = { id: 10, tabs: [{ url: URL }] };
+  create = () => made;
+  try {
+    assert.equal(await openOnce(PATH, {}), made);
+  } finally {
+    api.update = update;
+  }
 });
 
 test("the clock was set back after an opening was written down: no longer wait than the one for a new one", async () => {

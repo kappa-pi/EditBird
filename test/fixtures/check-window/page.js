@@ -121,7 +121,7 @@ export async function openPage(tab, { language = "en", search = "?tab=7", send }
   const html = read("../../../src/ui/check/check.html");
   const dom = new JSDOM(html, { url: `https://extension.invalid/ui/check/check.html${search}` });
   const { window } = dom;
-  const state = { window, document: window.document, closed: 0, listeners: [], sent: [] };
+  const state = { window, document: window.document, closed: 0, listeners: [], sent: [], removed: [] };
   window.close = () => { state.closed += 1; };
   globalThis.window = window;
   globalThis.document = window.document;
@@ -129,7 +129,7 @@ export async function openPage(tab, { language = "en", search = "?tab=7", send }
   globalThis.messenger = {
     i18n: { getMessage: (name, subs = []) => lookup(language === "el" ? el : en)(name, ...subs), getUILanguage: () => language },
     runtime: { getURL: (path) => path, onMessage: { addListener: (f) => state.listeners.push(f) } },
-    storage: { local: { get: async () => ({}) } },
+    storage: { local: { get: async () => ({}) }, session: { remove: async (name) => { state.removed.push(name); } } },
     tabs: {
       sendMessage: async (id, message) => {
         state.sent.push([id, message]);
@@ -137,6 +137,7 @@ export async function openPage(tab, { language = "en", search = "?tab=7", send }
       },
     },
   };
+  globalThis.browser = globalThis.messenger;
   loaded += 1;
   for (const script of window.document.querySelectorAll("script[src]")) {
     await import(`../../../src/ui/check/${script.getAttribute("src")}?page=${loaded}`);

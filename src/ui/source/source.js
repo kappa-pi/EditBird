@@ -8,6 +8,7 @@
 // textContent only.
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
+import { pageLoaded } from "../shared/open-once.js";
 import { keptBounds, validSettings } from "../shared/settings.js";
 import { createEditor } from "./editor.js";
 import { BIG, createFlow } from "./flow.js";
@@ -472,4 +473,5 @@ async function start() {
   return { flow, editor, stop: () => window.clearInterval(saving) };
 }
 
+pageLoaded();
 export const ready = start();

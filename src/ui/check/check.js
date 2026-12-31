@@ -6,6 +6,7 @@
 // controls to model.js. Text of the message is only ever set as text.
 
 import { localize, msg, useLanguage } from "../shared/i18n.js";
+import { pageLoaded } from "../shared/open-once.js";
 import { validSettings } from "../shared/settings.js";
 import { canvasAdapter } from "../picture/draw.js";
 import { drawBorder } from "./border.js";
@@ -203,4 +204,5 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+pageLoaded();
 start();
