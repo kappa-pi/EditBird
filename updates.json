@@ -1,7 +1,18 @@
 {
   "addons": {
     "editbird@kappa-pi.github.io": {
-      "updates": []
+      "updates": [
+        {
+          "version": "1.0.0",
+          "update_link": "https://github.com/kappa-pi/EditBird/releases/download/v1.0.0/editbird-1.0.0-github.xpi",
+          "update_hash": "sha256:4eee9d33163de71d06fcd78b43ee550f5dbc1082d93204e5d3ec5a0e8efafb68",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "153.0"
+            }
+          }
+        }
+      ]
     }
   }
 }
