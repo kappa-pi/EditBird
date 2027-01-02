@@ -12,7 +12,7 @@
     "updateUrl": "https://raw.githubusercontent.com/kappa-pi/EditBird/main/updates.json"
   },
   "scripts": {
-    "test": "node --max-old-space-size=4096 --test \"test/unit/*.test.js\"",
+    "test": "node --max-old-space-size=2048 --test \"test/unit/*.test.js\"",
     "lint": "eslint .",
     "build": "node tools/build.mjs",
     "lint:output": "node tools/lint-output.mjs test/fixtures/pass.eml test/fixtures/reply.eml",

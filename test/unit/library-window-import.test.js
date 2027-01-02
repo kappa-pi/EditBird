@@ -160,12 +160,13 @@ function checkStore(store, seen, what) {
   }
 }
 
-test(`${FILES} random and hostile files: no exception, only sound blocks come in`, () => {
+test(`${FILES} random and hostile files: no exception, only sound blocks come in`, async () => {
   const r = random(20260);
   const seen = new WeakSet();
   const count = { refusedFiles: 0, usedFiles: 0, added: 0, replaced: 0, refused: 0 };
   let store = CS.blocks.emptyStore();
   for (let i = 0; i < FILES; i++) {
+    if (i % 50 === 0) await new Promise(setImmediate); // the documents that are done can go
     const text = makeFile(r, i);
     const what = `file ${i}`;
     let read;
@@ -213,10 +214,11 @@ function randomLibrary(r, number) {
   return store;
 }
 
-test(`${LIBRARIES} random libraries: export, then import into an empty one, gives the same library`, () => {
+test(`${LIBRARIES} random libraries: export, then import into an empty one, gives the same library`, async () => {
   const r = random(7);
   let blocks = 0;
   for (let i = 0; i < LIBRARIES; i++) {
+    if (i % 50 === 0) await new Promise(setImmediate); // the documents that are done can go
     const store = randomLibrary(r, i);
     blocks += store.blocks.length;
     const text = model.exportFile(store);
